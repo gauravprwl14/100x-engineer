@@ -26,8 +26,8 @@ Review root CR (out-dir), first match wins:
   ~/.config/pr-review/config.json {"out": ...}  >  <parent of the main repo>/code-review/<repo>/.
 <repo> is the name in the remote URL (else the folder name); a worktree maps to its main
 repo through `git rev-parse --git-common-dir`. With no local clone, or when that parent is
-itself inside a git work tree (never write into another repo), CR is
-~/.config/pr-review/reviews/<host>/<owner>/<repo>/. $PR_REVIEW_HOME replaces ~/.config/pr-review.
+itself inside a git work tree that does not gitignore `<repo>` (never write into another repo),
+CR is ~/.config/pr-review/reviews/<host>/<owner>/<repo>/. $PR_REVIEW_HOME replaces ~/.config/pr-review.
 
 User decisions (set by `/pr-review adjust`, kept across re-reviews):
   item.user   = {decision: post|skip, edited: [fields], original: {field: old value}, note, by, at}
@@ -789,6 +789,11 @@ def fallback_cr(slug, name):
     host, owner, repo = slug if slug else ("local", "local", name or "unknown")
     return config_home() / "reviews" / host / owner / repo
 
+def is_ignored_by_parent(parent, child):
+    """True when `parent` is a git-backed workspace that gitignores `child`."""
+    rel = os.path.relpath(child, parent)
+    return any(git(parent, "check-ignore", p) is not None for p in (rel, rel.rstrip("/") + "/"))
+
 def resolve_cr(repo=None, url=None, out=None):
     """(CR, rule) — see the module docstring for the order."""
     if out: return pathlib.Path(out).expanduser().resolve(), "--out"
@@ -809,7 +814,7 @@ def resolve_cr(repo=None, url=None, out=None):
     if not top:
         return fallback_cr(slug, name).resolve(), "no local clone: user fallback"
     parent = top.parent
-    if git(parent, "rev-parse", "--is-inside-work-tree") == "true":
+    if git(parent, "rev-parse", "--is-inside-work-tree") == "true" and not is_ignored_by_parent(parent, top):
         return fallback_cr(slug, name).resolve(), "parent of the repo is inside a git work tree: user fallback"
     return (parent / DEFAULT_DIR / name).resolve(), f"default <parent>/{DEFAULT_DIR}/<repo>"
 

@@ -19,7 +19,8 @@ high-density; unstructured length is the defect, not length itself.
 AI-assisted work; an agent repeats a mistake that a rule could prevent.
 
 **Do not fire when:** the request is to write human-facing docs (README,
-CONTRIBUTING) — those have different readers and different failure modes.
+CONTRIBUTING) — those have different readers and different failure modes; or to set up a
+parent folder above multiple sibling repositories, R&D spikes and worktrees (→ `workspace`).
 
 ## Use AGENTS.md as the real file
 

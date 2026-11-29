@@ -25,9 +25,25 @@ def _has_policy(cwd):
     return (pathlib.Path(top.stdout.strip()) / POLICY).is_file()
 
 
+def _build_workspace_bridge_line(cwd, plugin_root):
+    """When `cwd` is an external worktree of a repo inside a workspace, point at the
+    workspace instruction file that ancestor directory walking could not see."""
+    scripts_dir = str(pathlib.Path(plugin_root) / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import workspace
+    located = workspace.find_workspace(cwd)
+    if not located or located.get("via") != "worktree-bridge":
+        return None
+    inst = located.get("instructions") or located["workspace"]
+    repo_name = pathlib.Path(located["main_repo"]).name if located.get("main_repo") else "repo"
+    return (f"100x: external worktree of `{repo_name}` — parent workspace rules are at "
+            f"{inst} (read before cross-repo, port or routing choices).")
+
+
 def main(payload=None):
-    root = os.environ.get("CLAUDE_PLUGIN_ROOT") or \
-        str(pathlib.Path(__file__).resolve().parent.parent)
+    plugin_root = str(pathlib.Path(__file__).resolve().parent.parent)
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT") or plugin_root
     lines = [
         "The 100x-engineer plugin is installed.",
         "Start any engineering task with the `/100x:100x` router skill; it "
@@ -43,8 +59,12 @@ def main(payload=None):
         "to 3 lines — see docs/WRITING.md.",
     ]
     cwd = (payload or {}).get("cwd") if isinstance(payload, dict) else None
-    if isinstance(cwd, str) and os.path.isdir(cwd) and not _has_policy(cwd):
-        lines.append(NO_POLICY)
+    if isinstance(cwd, str) and os.path.isdir(cwd):
+        if not _has_policy(cwd):
+            lines.append(NO_POLICY)
+        bridge = _build_workspace_bridge_line(cwd, plugin_root)
+        if bridge:
+            lines.append(bridge)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                    "additionalContext": "\n".join(lines)}}
 

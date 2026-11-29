@@ -82,6 +82,8 @@ Skills run in the order listed. Agents are this plugin's subagents (`100x:<name>
 
 Every intent that builds or reviews runs `100x baseline show --work <type> --tier <tier>` for each
 work type touched: its A items are applied, its in-tier B items listed, its C items asked.
+When a request sets up, consolidates or spans multiple sibling repositories, R&D folders or
+external worktrees, load `workspace` (`100x workspace init | check | status | locate`).
 
 ## When to orchestrate
 
