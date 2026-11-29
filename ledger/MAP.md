@@ -6,4 +6,10 @@ A blank cell is not automatically wrong — a small change needs no PRD. It is a
 
 | feature | PRD | spec | decisions | RCA | reviews |
 |---|---|---|---|---|---|
+| **SAFETY.md** | — | — | [ADR-0005](../decisions/ADR-0005-plugin-may-fetch-and-push-refs-100x-only-gh-stays-read-only-supersedes-adr-0002-scope.md) | — | — |
+| **explain** | — | — | [ADR-0007](../decisions/ADR-0007-explain-leads-with-a-system-map-the-agent-writes-as-data-and-the-engine-lays-out-an-offline-old-vs-new-picture-bench-gates-it.md), [ADR-0008](../decisions/ADR-0008-explain-pages-say-what-happens-in-plain-sentences-first-an-opt-in-readable-layout-one-name-per-thing-a-map-that-fits-its-column-and-a-one-key-way-back.md), [ADR-0009](../decisions/ADR-0009-explain-part-cards-and-pages-behind-them-an-about-card-per-map-part-a-page-per-part-a-reader-asks-about-and-a-checked-way-back.md) | — | — |
 | **login** | — | [login](../specs/login/spec.md) | [ADR-0001](../decisions/ADR-0001-session-strategy-for-login.md) | — | — |
+| **pr-review** | — | — | [ADR-0002](../decisions/ADR-0002-gh-cli-for-pr-review-confined-to-skill-steps.md), [ADR-0010](../decisions/ADR-0010-pr-review-runs-a-structure-pass-inside-the-pr-reviewer-switchable-per-repo.md) | — | — |
+| **screen-patterns** | — | [screen-patterns](../specs/screen-patterns/spec.md) | [ADR-0003](../decisions/ADR-0003-screen-pattern-checklists-are-keyed-by-behaviour-family-and-role-checks-are-section-7-rows.md) | — | — |
+| **work-continuity** | [work-continuity](../prds/work-continuity/prd.md) | — | [ADR-0004](../decisions/ADR-0004-shared-work-record-lives-in-an-opt-in-private-git-ref-refs-100x-work.md), [ADR-0006](../decisions/ADR-0006-work-record-is-private-plain-files-in-config-100x-work-backed-up-by-the-owner-s-own-setup-the-plugin-never-pushes.md) | — | — |
+| **workspace** | — | — | [ADR-0011](../decisions/ADR-0011-workspace-uses-git-backed-docs-root-with-gitignored-repos-and-git-common-dir-worktree-bridge.md) | — | — |

@@ -649,6 +649,21 @@
     {
       "prompt": "is my work record backed up after switching laptops",
       "expect": "work-doctor"
+    },
+    {
+      "prompt": "set up a parent workspace folder for our sibling repositories, R&D spikes and worktrees",
+      "expect": "workspace",
+      "reject": [
+        "agent-instructions",
+        "orchestrate"
+      ]
+    },
+    {
+      "prompt": "consolidate scattered project clones into one multi-repo workspace with local-only repo guards",
+      "expect": "workspace",
+      "reject": [
+        "agent-instructions"
+      ]
     }
   ]
 }

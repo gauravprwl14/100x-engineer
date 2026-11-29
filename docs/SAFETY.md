@@ -89,6 +89,7 @@ them, with a warning that says how to settle it.
 | `pr_review.py` (`init`, `render`, `feature`, `merge`, `mark-posted`, `index`, `context --refresh`) | `CONTEXT.md`, `INDEX.md`, `_meta/*` (created only when missing), rendered review files, `review.json` | the review root `CR` resolved by `pr_review out-dir`: by default `<parent of the clone>/code-review/<repo>/`, else `~/.config/pr-review/reviews/…` — outside the reviewed repo, so the records-root containment above does not apply | scope: the folder it is pointed at; `init` never overwrites; `context --refresh` rewrites only the `<!-- auto -->` blocks |
 | `pr_snapshot.py` | exported head/base trees, `.diff`, `PINS.md` | `--dest` | scope: one directory; the clone only receives `git fetch` (objects and remote refs), never a checkout |
 | `pr_suggest.py` | `suggestion-checks.json`; with `--write`, `review.json` | the PR folder given | work copy in `tempfile.TemporaryDirectory()`; `--cmd` runs as argv, no shell |
+| `workspace.py init` | `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/INDEX.md`, `research/INDEX.md`, `.gitignore`, `.100x.json` | the workspace folder given | `--dry-run`, refuses `$HOME` and `/`, never overwrites existing files, written via `safe_write_text`; `check`, `status` and `locate` are read-only |
 | everything else | nothing | — | read-only |
 
 **Every record write is contained.** Writers go through `_paths.safe_write_text`: the
