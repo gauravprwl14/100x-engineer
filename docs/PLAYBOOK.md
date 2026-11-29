@@ -28,8 +28,9 @@ why its examples live at `specs/login`, `decisions/` and `ledger/`.
 | 10 | [10. Write a PRD or architecture proposal](#10-write-a-prd-or-architecture-proposal) | options analysis: fit as a pass/fail filter, then weighted scores, always with a do-nothing option | 18 lines |
 | 11 | [11. QA: test plan and coverage](#11-qa-test-plan-and-coverage) | a plan generated from AC ids, and proof every AC has a `<feature>/AC-<n>`-tagged test | 17 lines |
 | 12 | [12. Audit: is the reasoning recorded?](#12-audit-is-the-reasoning-recorded) | the traceability matrix: which features have which records | 10 lines |
-| 13 | [Diagram detail levels](#diagram-detail-levels) | which of the three levels to use, and their node budgets | 11 lines |
-| 14 | [What still needs a human](#what-still-needs-a-human) | the six defect classes no tool detects anywhere | 7 lines |
+| 13 | [13. Set up or consolidate a multi-repo workspace](#13-set-up-or-consolidate-a-multi-repo-workspace) | one parent folder for sibling repos, R&D spikes, reviews and worktrees, plus external-worktree bridging | 28 lines |
+| 14 | [Diagram detail levels](#diagram-detail-levels) | which of the three levels to use, and their node budgets | 11 lines |
+| 15 | [What still needs a human](#what-still-needs-a-human) | the six defect classes no tool detects anywhere | 7 lines |
 
 ## 0. Start here: say it in plain English
 
@@ -341,6 +342,36 @@ cat <root>/ledger/MAP.md                       # feature x record-type grid
 100x ledger stats      # growth; when to shard
 100x ledger shard      # past 40 records per directory
 ```
+
+---
+
+## 13. Set up or consolidate a multi-repo workspace
+
+When work spans ≥2 repositories, a private/never-pushed corpus, R&D spikes (`research/`),
+or heavy worktree and PR-review workflows (`workspace`).
+
+```bash
+# preview, then scaffold AGENTS.md, CLAUDE.md (@AGENTS.md), README.md, .gitignore, .100x.json
+100x workspace init ~/Sites/projects/<name> --dry-run
+100x workspace init ~/Sites/projects/<name>                 # add --no-git for an unversioned root
+
+# enforce any repo marked local-only / never-push mechanically
+git -C ~/Sites/projects/<name>/<private-repo> remote set-url --push origin DISABLED
+
+# audit instructions, repo inventory, gitignore, local-only guards, worktrees and ports
+100x workspace check ~/Sites/projects/<name>                # GATE
+
+# offline table of branch, dirty count, local sync and verification receipt across checkouts
+100x workspace status ~/Sites/projects/<name>
+
+# resolve the workspace root from inside any child repo or external worktree (e.g. ~/.t3/worktrees/...)
+100x workspace locate --cwd .
+```
+
+Moving existing clones into a workspace without breaking linked worktrees, Python `.venv`
+shebangs, `launchd`/Docker mounts or agent memory: follow
+`skills/workspace/references/consolidate-repos.md`. In T3 Code, register `<workspace>/` in
+`local` mode and each runnable `<workspace>/<repo>/` in `worktree` mode.
 
 ---
 

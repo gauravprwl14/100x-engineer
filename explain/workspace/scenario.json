@@ -1,0 +1,382 @@
+{
+  "schema": 1,
+  "tier": "heavy",
+  "layout": "readable",
+  "title": "How the workspace skill and tool work",
+  "subject": {
+    "kind": "concept",
+    "repo": "gauravprwl14/100x-engineer",
+    "lede": "Part of the 100x plugin overview (explain/100x-plugin). When work spans multiple sibling repositories, a private local-only dataset, R&D spikes, code reviews and linked worktrees, no single child repository can own the whole picture. A workspace is the parent directory above them: one canonical AGENTS.md governs between-repo routing, ports and boundaries while each child repo still wins on its own code conventions, and a git-common-dir bridge keeps even external T3 Code worktrees connected."
+  },
+  "tldr": {
+    "what": "Gives multiple cooperating repositories, R&D spikes and worktrees one shared set of cross-repo rules, routing and mechanical health checks.",
+    "how": "Scaffolds a git-backed docs root that gitignores child clones, checks repo inventory, push guards, ports and worktrees, and bridges external worktrees at session start.",
+    "watch_out": "Child repositories own their internal lint and code rules; duplicating them in the parent workspace causes drift."
+  },
+  "context": {
+    "purpose": "Set up or consolidate a parent folder for sibling services, private local-only repositories, R&D experiments and PR reviews once, so every session and worktree knows where work goes, which ports belong to whom, and what may never be pushed.",
+    "why_now": "Modern agent workflows spawn isolated worktrees outside the parent folder (such as in T3 Code), silently dropping ancestor instruction files unless the workspace link is resolved through git metadata.",
+    "in_scope": [
+      "When to use a workspace versus a single repository or monorepo",
+      "Scaffolding root instructions, pointer files and gitignore boundaries safely",
+      "The mechanical checks that catch drift, unlisted clones, live push remotes on local-only repos, broken worktrees and port clashes",
+      "How external T3 Code and temporary worktrees find the parent workspace through git metadata",
+      "Why git-backed workspaces still keep PR review folders beside sibling clones",
+      "Every function in scripts/workspace.py and hooks/session_start.py in the Code reference"
+    ],
+    "out_of_scope": [
+      "Writing a single repository's internal rules (the agent-instructions skill)",
+      "Splitting one approved feature spec across parallel subagents (the orchestrate skill)",
+      "Inspecting live Docker Compose or OS process tables for undeclared ports"
+    ],
+    "entry_points": [
+      {"label": "100x workspace init [dir] [--no-git] [--dry-run]", "kind": "command", "scenario": "happy", "ev": "fn-init"},
+      {"label": "100x workspace check [dir] [--strict] [--json]", "kind": "command", "scenario": "happy", "ev": "fn-check"},
+      {"label": "100x workspace status [dir] [--json]", "kind": "command", "note": "prints branch, dirty count, local sync and receipt state across checkouts", "ev": "fn-status"},
+      {"label": "100x workspace locate [--cwd DIR] [--json]", "kind": "command", "scenario": "external-t3", "ev": "fn-locate"},
+      {"label": "SessionStart hook: session_start.py", "kind": "event", "scenario": "external-t3", "ev": "hook-bridge"}
+    ]
+  },
+  "terms": [
+    {"term": "workspace", "means": "A parent directory holding cooperating repositories, R&D spikes, playbooks, reviews and worktrees."},
+    {"term": "AGENTS.md", "means": "The canonical instruction file at the workspace root read across agent harnesses."},
+    {"term": "CLAUDE.md", "means": "A one-line pointer to AGENTS.md so Claude Code and other tools never drift."},
+    {"term": "local-only", "means": "A child git repository holding private or licensed material that must never push to any remote."},
+    {"term": "worktree", "means": "An extra git checkout of a repository on its own branch, sharing git history with the main clone."},
+    {"term": "external worktree", "means": "A linked worktree placed outside the workspace folder, such as inside T3 Code's cache or a temp folder."},
+    {"term": "git-common-dir", "means": "Git's pointer from any linked worktree back to the main clone's git directory."},
+    {"term": "SessionStart", "means": "The hook run when a new or resumed Claude session starts in a directory."},
+    {"term": "gitignore", "means": "The workspace root file that excludes child clones, worktrees, reviews and local harnesses from workspace git."},
+    {"term": "ARCHIVE", "means": "A prefix marking a frozen historical worktree folder that must never hold uncommitted edits."}
+  ],
+  "outline": [
+    {
+      "title": "run_check(args): workspace verification, as pseudocode",
+      "scenario": "happy",
+      "lines": [
+        {"code": "primary, unmasked = check_pointer_and_sections(ws_root, findings)", "says": "Confirm root AGENTS.md and CLAUDE.md do not drift, and check that projects, precedence and work routing are present.", "steps": [3], "ev": "fn-sections"},
+        {"code": "check_links_and_secrets(ws_root, findings)", "says": "Verify every relative link and import exists on disk, and reject tokens or pipe-to-shell commands.", "steps": [4], "ev": "fn-links"},
+        {"code": "check_repos_and_gitignore(ws_root, unmasked, repos, findings)", "says": "Ensure every child git clone is listed in Projects and excluded by the workspace gitignore.", "steps": [4], "ev": "fn-repos"},
+        {"code": "check_local_only_repos(unmasked, repos, findings)", "says": "Verify every local-only repository has no active push remote or blocks pushes with a hook.", "steps": [5], "ev": "fn-local"},
+        {"code": "for repo in repos: check_repo_worktrees(ws_root, repo, findings)", "says": "Inspect linked worktrees for broken paths, edits inside ARCHIVE folders, or external checkouts.", "steps": [6], "ev": "fn-wt"},
+        {"code": "check_port_collisions(ws_root, findings)", "says": "Flag any local port claimed by more than one distinct service.", "steps": [6], "ev": "fn-ports"}
+      ]
+    },
+    {
+      "title": "find_workspace(start_dir): ancestor and external worktree lookup",
+      "scenario": "external-t3",
+      "lines": [
+        {"code": "direct = walk_for_workspace(cur)", "says": "Walk parent folders upward toward home looking for an enclosing workspace root.", "steps": [1], "ev": "fn-find"},
+        {"code": "if direct: return {workspace: direct, via: 'ancestor'}", "says": "When the session sits inside the workspace tree, return it directly.", "steps": [1], "ev": "fn-find"},
+        {"code": "main_repo = find_main_checkout(cur)  # git rev-parse --git-common-dir", "says": "Otherwise ask git where this linked worktree's main clone lives on disk.", "steps": [2], "ev": "fn-main-co"},
+        {"code": "bridged = walk_for_workspace(main_repo)", "says": "Walk above that main clone to find the parent workspace and bridge its rules.", "steps": [3], "ev": "fn-find"}
+      ]
+    }
+  ],
+  "system": {
+    "title": "How a workspace connects sibling repos and worktrees",
+    "caption": "Boxes inside the workspace share ancestor instructions; external worktrees reconnect through git metadata.",
+    "cols": 2,
+    "items": [
+      {
+        "id": "you",
+        "label": "Engineer",
+        "sub": "runs init, check, status or opens a thread",
+        "kind": "actor"
+      },
+      {
+        "id": "ws_group",
+        "label": "Parent workspace",
+        "sub": "git-backed docs root",
+        "cols": 2,
+        "items": [
+          {
+            "id": "ws_docs",
+            "label": "Workspace root",
+            "sub": "AGENTS.md, CLAUDE.md, .gitignore",
+            "kind": "data",
+            "ev": ["marker"],
+            "about": {
+              "does": "Holds cross-repo routing, port tables, shared boundaries and cross-project ADRs.",
+              "takes": "Projects table, routing rules and service ports",
+              "gives": "One canonical AGENTS.md loaded across sessions",
+              "why": "Team repos cannot store personal playbooks, and scattered notes drift without git.",
+              "ev": ["marker", "skill-fire"]
+            }
+          },
+          {
+            "id": "cli",
+            "label": "Workspace CLI",
+            "sub": "init, check, status, locate",
+            "ev": ["fn-check"],
+            "about": {
+              "does": "Scaffolds new workspaces without overwriting files and runs mechanical checks.",
+              "takes": "Workspace directory or current checkout path",
+              "gives": "Scaffolded docs, check findings or a checkout status table",
+              "why": "Turns prose rules like never-push and gitignore isolation into fast checks.",
+              "ev": ["fn-init", "fn-check", "fn-status"]
+            }
+          },
+          {
+            "id": "repos",
+            "label": "Child repositories",
+            "sub": "remote services and local-only corpora",
+            "ev": ["fn-list-repos"],
+            "about": {
+              "does": "Independent git clones that each own their internal build, test and style rules.",
+              "takes": "Scoped code changes on feature branches",
+              "gives": "Service builds, tests and local-only data pipelines",
+              "why": "Each repository keeps its own git history and authority over internal conventions.",
+              "ev": ["fn-list-repos", "fn-local"]
+            }
+          },
+          {
+            "id": "pr_rev",
+            "label": "Review resolver",
+            "sub": "keeps code-review/ inside workspace",
+            "ev": ["pr-ignored"],
+            "about": {
+              "does": "Resolves where PR review artifacts live when a child repo sits under a git-backed workspace.",
+              "takes": "Child repository path and parent gitignore state",
+              "gives": "Review folder under code-review/repo/",
+              "why": "When the workspace gitignores child clones, reviews still belong in the workspace.",
+              "ev": ["pr-ignored", "pr-resolve"]
+            }
+          }
+        ]
+      },
+      {
+        "id": "ext_group",
+        "label": "Outside workspace tree",
+        "sub": "T3 Code or temp checkouts",
+        "cols": 1,
+        "items": [
+          {
+            "id": "wt_ext",
+            "label": "External worktree",
+            "sub": "~/.t3/worktrees/repo/t3-*",
+            "kind": "external",
+            "ev": ["skill-t3"]
+          },
+          {
+            "id": "hook",
+            "label": "Session hook",
+            "sub": "bridges workspace at SessionStart",
+            "ev": ["hook-bridge"],
+            "about": {
+              "does": "Detects when a session starts in an external worktree and points it to parent workspace rules.",
+              "takes": "Session working directory",
+              "gives": "One context line naming the workspace AGENTS.md path",
+              "why": "Directory ancestry stops at ~/.t3/worktrees, so without a bridge the session forgets workspace rules.",
+              "ev": ["hook-bridge", "fn-main-co"]
+            }
+          }
+        ]
+      }
+    ],
+    "links": [
+      {"from": "you", "to": "cli", "label": "init or check", "style": "call", "n": 1, "ev": ["fn-init"]},
+      {"from": "cli", "to": "ws_docs", "label": "scaffold & audit", "style": "data", "n": 2, "ev": ["fn-sections"]},
+      {"from": "cli", "to": "repos", "label": "gitignore & push check", "style": "call", "n": 3, "ev": ["fn-repos"]},
+      {"from": "wt_ext", "to": "hook", "label": "session starts", "style": "call", "n": 4, "ev": ["hook-main"]},
+      {"from": "hook", "to": "repos", "label": "git-common-dir", "style": "data", "n": 5, "ev": ["fn-main-co"]},
+      {"from": "hook", "to": "ws_docs", "label": "read AGENTS.md", "style": "data", "n": 5, "ev": ["hook-bridge"]},
+      {"from": "pr_rev", "to": "ws_docs", "label": "check-ignore", "style": "call", "n": 6, "ev": ["pr-ignored"]},
+      {"from": "repos", "to": "ws_docs", "label": "unignored clone risk", "style": "risk", "ev": ["fn-repos"]}
+    ],
+    "journey": [
+      {
+        "title": "Scaffold or check the workspace",
+        "why": "You run workspace init or workspace check on a parent folder holding sibling clones, R&D spikes and worktrees.",
+        "scenario": "happy"
+      },
+      {
+        "title": "Verify one source of truth and work routing",
+        "why": "The CLI checks that AGENTS.md is canonical, CLAUDE.md is a pointer, child repos win inside their code, and a routing table says where work goes."
+      },
+      {
+        "title": "Audit child clones, gitignore and local-only guards",
+        "why": "Every child clone must be listed, excluded from workspace git, free of port clashes, and blocked from pushing when marked local-only."
+      },
+      {
+        "title": "Start a session inside an external T3 worktree",
+        "why": "Opening a thread in T3 Code places the worktree outside the workspace folder, where normal parent-folder lookup cannot see AGENTS.md.",
+        "scenario": "external-t3"
+      },
+      {
+        "title": "Bridge back through git-common-dir",
+        "why": "The SessionStart hook and locate command follow git-common-dir back to the main clone inside the workspace and surface AGENTS.md."
+      },
+      {
+        "title": "Keep PR reviews inside the workspace",
+        "why": "Because the git-backed workspace ignores child clones, the review resolver recognizes it as a workspace and writes reviews under code-review/."
+      }
+    ]
+  },
+  "diagrams": [
+    {
+      "id": "use-cases",
+      "title": "Three workspace use cases",
+      "kind": "mindmap",
+      "source": "mindmap\n  root((workspace))\n    Multi-service platform\n      sibling team clones\n      startup order and ports\n      DTO to client codegen\n      local test harnesses\n    Product plus R and D hub\n      live product repo\n      local-only corpus\n      dated research spikes\n      cross-repo decisions\n    T3 Code and worktrees\n      root in local mode\n      repos in worktree mode\n      git-common-dir bridge",
+      "caption": "Use a workspace whenever work crosses repo boundaries, mixes push policies, or combines product code with R&D and review artifacts.",
+      "ev": ["skill-fire", "skill-t3"]
+    },
+    {
+      "id": "bridge-seq",
+      "title": "How an external T3 worktree finds workspace rules",
+      "kind": "sequence",
+      "source": "sequenceDiagram\n  participant T as External worktree (~/.t3/worktrees)\n  participant H as SessionStart / workspace locate\n  participant G as Main clone .git\n  participant W as Workspace AGENTS.md\n  T->>H: cwd outside workspace\n  H->>G: git rev-parse --git-common-dir\n  G-->>H: acme/api/.git\n  H->>W: walk parents above api\n  W-->>T: inject acme/AGENTS.md path",
+      "caption": "Ancestor walking from ~/.t3/worktrees misses the workspace; git-common-dir reconnects it in one hop.",
+      "ev": ["hook-bridge", "fn-main-co", "fn-find"]
+    }
+  ],
+  "nodes": [
+    {"id": "you", "role": "client", "label": "Engineer"},
+    {"id": "cli", "role": "service", "label": "Workspace CLI", "ref": "scripts/workspace.py", "ev": "fn-check"},
+    {"id": "ws_docs", "role": "store", "label": "Workspace root", "ref": "skills/workspace/SKILL.md", "ev": "marker"},
+    {"id": "repos", "role": "service", "label": "Child repositories", "ref": "scripts/workspace.py:105", "ev": "fn-list-repos"},
+    {"id": "wt_ext", "role": "external", "label": "External worktree", "ref": "skills/workspace/SKILL.md:54", "ev": "skill-t3"},
+    {"id": "hook", "role": "edge", "label": "Session hook", "ref": "hooks/session_start.py:28", "ev": "hook-bridge"},
+    {"id": "pr_rev", "role": "worker", "label": "Review resolver", "slots": 1, "ref": "scripts/pr_review.py:792", "ev": "pr-ignored"}
+  ],
+  "numbers": {
+    "pointer_cap": {"v": 12, "unit": "lines", "tag": "verified", "ev": "const-pointer"},
+    "git_timeout": {"v": 5, "unit": "s", "tag": "verified", "ev": "const-timeout"}
+  },
+  "evidence": {
+    "marker": {"at": "scripts/workspace.py:32", "anchor": "MARKER ="},
+    "const-timeout": {"at": "scripts/workspace.py:33", "anchor": "GIT_TIMEOUT_S = 5"},
+    "const-pointer": {"at": "scripts/workspace.py:34", "anchor": "POINTER_MAX_LINES = 12"},
+    "rx-prec": {"at": "scripts/workspace.py:41", "anchor": "PRECEDENCE_RX"},
+    "rx-route": {"at": "scripts/workspace.py:51", "anchor": "ROUTING_RX"},
+    "rx-local": {"at": "scripts/workspace.py:56", "anchor": "LOCAL_ONLY_RX"},
+    "fn-list-repos": {"at": "scripts/workspace.py:105", "anchor": "def list_child_repos"},
+    "fn-is-ws": {"at": "scripts/workspace.py:156", "anchor": "def is_workspace_root"},
+    "fn-main-co": {"at": "scripts/workspace.py:186", "anchor": "def find_main_checkout"},
+    "fn-find": {"at": "scripts/workspace.py:213", "anchor": "def find_workspace"},
+    "fn-init": {"at": "scripts/workspace.py:397", "anchor": "def run_init"},
+    "fn-sections": {"at": "scripts/workspace.py:451", "anchor": "def check_pointer_and_sections"},
+    "fn-links": {"at": "scripts/workspace.py:486", "anchor": "def check_links_and_secrets"},
+    "fn-repos": {"at": "scripts/workspace.py:512", "anchor": "def check_repos_and_gitignore"},
+    "fn-push": {"at": "scripts/workspace.py:535", "anchor": "def has_push_guard"},
+    "fn-local": {"at": "scripts/workspace.py:547", "anchor": "def check_local_only_repos"},
+    "fn-wt": {"at": "scripts/workspace.py:583", "anchor": "def check_repo_worktrees"},
+    "fn-ports": {"at": "scripts/workspace.py:648", "anchor": "def check_port_collisions"},
+    "fn-check": {"at": "scripts/workspace.py:662", "anchor": "def run_check"},
+    "fn-status": {"at": "scripts/workspace.py:745", "anchor": "def run_status"},
+    "fn-locate": {"at": "scripts/workspace.py:786", "anchor": "def run_locate"},
+    "skill-fire": {"at": "skills/workspace/SKILL.md:19", "anchor": "Fire when"},
+    "skill-t3": {"at": "skills/workspace/SKILL.md:54", "anchor": "T3 Code and external worktrees"},
+    "skill-local": {"at": "skills/workspace/SKILL.md:93", "anchor": "W-local-only"},
+    "hook-bridge": {"at": "hooks/session_start.py:28", "anchor": "def _build_workspace_bridge_line"},
+    "hook-main": {"at": "hooks/session_start.py:44", "anchor": "def main"},
+    "pr-ignored": {"at": "scripts/pr_review.py:792", "anchor": "def is_ignored_by_parent"},
+    "pr-resolve": {"at": "scripts/pr_review.py:797", "anchor": "def resolve_cr"},
+    "no-delete": {"absent": "any file or directory deletion call in workspace.py", "git_grep": "rmtree|unlink\\(|os\\.remove|os\\.rmdir", "path": "scripts/workspace.py", "hits": 0}
+  },
+  "initial": {
+    "stores": {"ws_docs": {"state": "empty"}}
+  },
+  "scenarios": [
+    {
+      "id": "happy",
+      "kind": "happy",
+      "title": "Initialize and verify a multi-repo workspace",
+      "steps": [
+        {"t": "You initialize a workspace above sibling clones", "d": "The folder already holds a service clone, a private local-only dataset repo, and an early prototype.", "do": [["send", "you", "cli", "100x workspace init"]], "ev": ["fn-init", "skill-fire"]},
+        {"t": "The CLI discovers child clones and writes non-destructively", "d": "It writes AGENTS.md, a CLAUDE.md pointer within {{pointer_cap}}, README.md, indexes and gitignore, keeping any existing file untouched.", "do": [["send", "cli", "repos", "scan child .git dirs"], ["db.write", "ws_docs", "state", "scaffolded"]], "ev": ["fn-list-repos", "fn-init", "no-delete"], "expect": {"store": {"ws_docs": {"state": "scaffolded"}}}},
+        {"t": "Check verifies single source of truth, precedence and routing", "d": "Root rules govern between-repo choices, child repos win inside their own code, and a routing table maps tasks to repos and lanes.", "do": [["send", "you", "cli", "100x workspace check"], ["db.read", "ws_docs", "state", "cur"]], "ev": ["fn-sections", "rx-prec", "rx-route"], "expect": {"vars": {"cur": "scaffolded"}}},
+        {"t": "Check verifies links, secrets, repo inventory and gitignore", "d": "Every child clone, worktree folder and local harness must be gitignored by the workspace git repo so git add never records submodules.", "do": [["send", "cli", "repos", "check-ignore each clone"]], "ev": ["fn-links", "fn-repos"]},
+        {"t": "Check enforces local-only push protection", "d": "Any child repo marked local-only must have no remote, a disabled push URL, or an executable pre-push hook.", "do": [["send", "cli", "repos", "verify push guard"]], "ev": ["fn-push", "fn-local", "skill-local"]},
+        {"t": "Check inspects worktrees and port tables", "d": "Broken prunable worktrees, dirty ARCHIVE checkouts and duplicate service ports fail the check; external worktrees emit a concise warning.", "do": [["send", "cli", "repos", "worktree list + ports"]], "ev": ["fn-wt", "fn-ports"]},
+        {"t": "PR reviews resolve inside the git-backed workspace", "d": "Because the parent workspace gitignores child clones, Review resolver keeps code-review/<repo>/ inside the workspace.", "do": [["send", "pr_rev", "ws_docs", "git check-ignore child"], ["reply", "ws_docs", "pr_rev", "ignored: use code-review/"]], "ev": ["pr-ignored", "pr-resolve"]},
+        {"t": "Check exits clean and status prints all active checkouts", "d": "Every git call finishes within {{git_timeout}} with zero network calls, skipping frozen ARCHIVE worktrees.", "do": [["reply", "cli", "you", "zero errors; status table ready"]], "ev": ["fn-check", "fn-status", "const-timeout"]}
+      ]
+    },
+    {
+      "id": "external-t3",
+      "kind": "edge",
+      "title": "Open a T3 Code thread in an external worktree",
+      "steps": [
+        {"t": "T3 Code opens a thread in an external worktree", "d": "The checkout lives under ~/.t3/worktrees, outside the workspace folder, so ancestor walking misses workspace AGENTS.md.", "do": [["send", "you", "wt_ext", "start thread in worktree"]], "ev": ["skill-t3"]},
+        {"t": "Session hook runs at startup with the worktree cwd", "d": "Direct ancestor lookup finds no workspace above ~/.t3/worktrees.", "do": [["send", "wt_ext", "hook", "SessionStart(cwd)"]], "ev": ["hook-main", "fn-find"]},
+        {"t": "Workspace lookup follows git-common-dir to the main clone", "d": "Git points back to the main repository's .git folder inside the workspace.", "do": [["send", "hook", "repos", "rev-parse --git-common-dir"], ["reply", "repos", "hook", "main clone path"]], "ev": ["fn-main-co"]},
+        {"t": "Lookup walks above the main clone to the workspace root", "d": "It finds the parent workspace's AGENTS.md without needing fragile relative ../ paths.", "do": [["db.read", "ws_docs", "state", "found"]], "ev": ["fn-find", "fn-is-ws"]},
+        {"t": "Session hook injects the workspace rules pointer", "d": "Non-Claude harnesses and T3 setup scripts get the exact same path by calling workspace locate.", "do": [["reply", "hook", "wt_ext", "read <workspace>/AGENTS.md"]], "ev": ["hook-bridge", "fn-locate"]}
+      ]
+    },
+    {
+      "id": "issue-hazards",
+      "kind": "issue",
+      "severity": "high",
+      "origin": "what-if",
+      "title": "What if prose alone guarded local-only repos and child clones?",
+      "fixed_by": ["fix-hazards"],
+      "steps": [
+        {"t": "A workspace tracks docs in git without ignoring a new clone", "d": "Someone clones a new service beside the others and forgets to update .gitignore.", "do": [["send", "you", "ws_docs", "git add ."], ["db.write", "ws_docs", "state", "broken-gitlink"]], "tag": "inferred"},
+        {"t": "A local-only dataset repo gains an origin remote", "d": "Markdown still says never push, while origin accepts pushes.", "do": [["send", "you", "repos", "remote add origin"], ["counter", "hazards", 1]], "tag": "inferred", "expect": {"counters": {"hazards": 1}}},
+        {"t": "Broken gitlinks land in workspace git and private data can push", "do": [["fail", "repos", "unguarded push remote"]], "tag": "inferred"}
+      ]
+    },
+    {
+      "id": "fix-hazards",
+      "kind": "fix",
+      "title": "Fix: workspace check blocks unignored clones and live local-only remotes",
+      "branch": {"from": "issue-hazards", "at": 1},
+      "steps": [
+        {"t": "Workspace check flags both the unlisted clone and missing gitignore", "d": "W-unlisted-repo and W-gitignore fail immediately before you commit workspace docs.", "do": [["send", "cli", "ws_docs", "check repos & gitignore"], ["db.write", "ws_docs", "state", "checked"]], "ev": ["fn-repos"], "expect": {"store": {"ws_docs": {"state": "checked"}}}},
+        {"t": "Workspace check flags the active push remote on the local-only repo", "d": "W-local-only fails until the remote is removed, pushurl is set to DISABLED, or a pre-push hook is installed.", "do": [["send", "cli", "repos", "check pushurl"], ["reply", "cli", "you", "fix: remote set-url --push origin DISABLED"]], "ev": ["fn-push", "fn-local"]},
+        {"t": "After updating gitignore and disabling push, check exits clean", "do": [["reply", "cli", "you", "zero errors"]], "ev": ["fn-check"]}
+      ]
+    }
+  ],
+  "decision": {
+    "options": [
+      {"id": "git-docs-bridge", "label": "Git-backed docs root ignoring child clones + git-common-dir bridge", "fit": "pass", "pros": ["Versions cross-repo rules and ADRs without coupling child git histories", "Bridges external T3 and temp worktrees automatically"], "cons": ["Needs .gitignore updated when a new child clone is added (enforced by check)"]},
+      {"id": "submodules", "label": "Git submodules at the parent root", "fit": "fail", "pros": ["Built into git"], "cons": ["Dirty gitlink commits on every branch switch", "Cannot mix org-owned remotes with never-pushed local repos cleanly"]},
+      {"id": "unversioned", "label": "Unversioned parent folder with prose rules and ../ paths", "fit": "fail", "pros": ["Zero setup"], "cons": ["No history on root rules or playbooks", "Breaks inside external worktrees like ~/.t3/worktrees"]}
+    ],
+    "chosen": "git-docs-bridge",
+    "deciding_factor": "Child repositories keep complete independence while cross-repo instructions gain version history, mechanical checks, and external-worktree continuity.",
+    "revisit_when": "Agent harnesses standardize cross-worktree workspace discovery natively.",
+    "source": "decisions/ADR-0011-workspace-uses-git-backed-docs-root-with-gitignored-repos-and-git-common-dir-worktree-bridge.md"
+  },
+  "checks": [
+    {"scenario": "happy", "step": 4, "q": "Why must a git-backed workspace gitignore every child repository?", "answer": "Otherwise running git add at the workspace root records broken gitlinks/submodules or leaks local harnesses."},
+    {"scenario": "external-t3", "step": 2, "q": "How does a session inside ~/.t3/worktrees find the parent workspace when directory ancestry misses it?", "answer": "It resolves git rev-parse --git-common-dir to locate the main clone inside the workspace, then walks above that main clone."},
+    {"scenario": "fix-hazards", "step": 2, "q": "What makes a local-only repository pass workspace check?", "answer": "Having no remote, setting remote pushurl to DISABLED, or having an executable .git/hooks/pre-push guard."}
+  ],
+  "compare": ["issue-hazards", "fix-hazards"],
+  "reference": [
+    {
+      "path": "scripts/workspace.py",
+      "symbols": [
+        "is_git_ignored", "list_child_repos", "is_workspace_root", "find_main_checkout",
+        "find_workspace", "run_init", "check_pointer_and_sections", "check_links_and_secrets",
+        "check_repos_and_gitignore", "has_push_guard", "check_local_only_repos",
+        "check_repo_worktrees", "check_port_collisions", "run_check", "run_status", "run_locate"
+      ],
+      "notes": {
+        "check_pointer_and_sections": "Checks AGENTS.md and CLAUDE.md pointer alignment plus precedence, Projects and routing sections.",
+        "check_links_and_secrets": "Verifies local markdown links and imports exist, and rejects secret tokens or pipe-to-shell commands.",
+        "check_repos_and_gitignore": "Flags unlisted child git clones and any clone, worktree or local harness not ignored by workspace git.",
+        "has_push_guard": "True when a local-only repo has an executable pre-push hook, no remotes, or disabled push URLs.",
+        "check_local_only_repos": "Ensures every child repo marked local-only or never-push cannot push to a live remote.",
+        "check_repo_worktrees": "Flags prunable worktrees and dirty ARCHIVE checkouts as errors, and external worktrees as a grouped warning.",
+        "check_port_collisions": "Flags any local port assigned to multiple distinct services across workspace tables.",
+        "run_init": "Scaffolds workspace docs, gitignore and .100x.json non-destructively, with --dry-run and --no-git.",
+        "run_check": "Runs all workspace checks and exits non-zero on errors (or warnings under --strict).",
+        "run_status": "Prints an offline table of branch, dirty files, upstream counts and verification receipts across checkouts.",
+        "run_locate": "Prints the resolved workspace root from any child directory or external worktree."
+      }
+    },
+    {
+      "path": "hooks/session_start.py",
+      "symbols": ["_build_workspace_bridge_line", "main"],
+      "notes": {
+        "main": "Builds SessionStart context lines, adding the external-worktree workspace pointer when bridged."
+      }
+    }
+  ]
+}

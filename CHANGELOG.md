@@ -35,6 +35,7 @@ review. Every new check warns and never blocks.
 | Bench cases 13-15 (build, test-plan and review a settings screen), a per-arm count of runs that called `plan_feature`, and `run.sh --old-ref` | `bench/` |
 | `session-alias` skill and `session_alias` tool: name the current session from what it covered, list names, and print the resume command (with `CLAUDE_CONFIG_DIR` for a `~/.cc-1` session); reads and writes the alias file ecc's `sessions` skill used, so its names keep resolving | `skills/session-alias/`, `scripts/session_alias.py`, `tests/test_session_alias.sh` |
 | `pr-review` structure pass: the PR reviewer checks approach, naming, placement and readability against the repo's closest existing analog, adds two coverage rows and `STR` items, and the Design lens also challenges a cheap-to-undo choice that has a simpler alternative; `"structure_pass": false` in `_meta/settings.json` turns it off | `skills/pr-review/references/structure-pass.md`, `decisions/ADR-0010-*` |
+| `workspace` skill and `workspace` tool (`init`, `check`, `status`, `locate`): scaffolds and audits multi-repo parent directories (`AGENTS.md` + `@AGENTS.md` pointer, child-repo precedence, work-routing table, `.gitignore` isolation, `local-only` push guards, worktree health, port collisions), bridges external worktrees via `--git-common-dir` in `SessionStart`, and keeps `<workspace>/code-review/<repo>/` in git-backed workspaces | `skills/workspace/`, `scripts/workspace.py`, `hooks/session_start.py`, `scripts/pr_review.py`, `tests/test_workspace.sh` |
 
 ### Changed
 

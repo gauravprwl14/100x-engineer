@@ -16,6 +16,7 @@ flowchart TD
   O --> S[session find]
   O --> E[explain engine]
   O --> P[PR review]
+  O --> WS[workspace]
 ```
 
 | page | what it answers | level |
@@ -30,6 +31,7 @@ flowchart TD
 | [session-find](session-find/index.html) ([md](session-find/explain.md)) | How a past session is found by keyword across transcripts, ranked, and where the search misses | part |
 | [explain-engine](explain-engine/index.html) ([md](explain-engine/explain.md)) | How these pages are checked against the code and built: anchors, absences, the reducer, the code reference | part |
 | [pr-review](pr-review/index.html) ([md](pr-review/explain.md)) | How a PR becomes SHA-pinned comments posted as a draft only after a yes, and why gh stays in the skill's steps | part |
+| [workspace](workspace/index.html) ([md](workspace/explain.md)) | How a parent workspace governs sibling repos, R&D spikes, local-only guards and ports, and bridges external T3/git worktrees back to root rules | part |
 | [work-continuity](work-continuity/index.html) ([md](work-continuity/explain.md)) | Why the work record exists and where it lives (the plan, from PR #10) | plan |
 
 Each folder holds `scenario.json` (the only hand-written file), `index.html` and `explain.md`

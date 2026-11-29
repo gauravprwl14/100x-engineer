@@ -82,6 +82,12 @@ rm decisions/ADR-0001-a-choice.md
 printf '# Musings\n' > decisions/musings.md
 expect 1 "another doc in decisions/ is still flagged" --only new-docs
 rm -r decisions
+mkdir -p explain/demo
+python3 -c 'print("# Demo\n\n" + "x" * 950 + "\n\n| generated | `100x flow build` from `scenario.json`; regenerate it, do not edit |\n")' > explain/demo/explain.md
+expect 0 "flow-generated explain/<page>/explain.md past 800 bytes is allowed" --only new-docs
+printf '# Hand notes\n' > explain/demo/notes.md
+expect 1 "unmarked markdown under explain/ is still flagged" --only new-docs
+rm -r explain
 
 # --- focused / silently-skipped tests ---
 git add -A >/dev/null 2>&1; git commit -qm wip2 >/dev/null 2>&1
