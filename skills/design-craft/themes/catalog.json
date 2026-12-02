@@ -7,7 +7,7 @@
       "Nutlope/hallmark@04977e1"
     ]
   },
-  "theme_count": 18,
+  "theme_count": 21,
   "themes": [
     {
       "id": "editorial-paper",
@@ -1604,6 +1604,267 @@
         "Dense multi-metric grids crowding calm single-focus breathing or check-in screens",
         "Springy overshoot bounces instead of slow ease-out transitions"
       ]
+    },
+    {
+      "id": "gallery-paper-monochrome",
+      "name": "Gallery Paper Monochrome",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "portfolio",
+        "creative-agency",
+        "photography",
+        "architecture",
+        "brand-studio"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://kaimarlow.framer.website/",
+        "https://artvyra.framer.website/",
+        "https://formtecture.framer.website/"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#fcfaf8",
+          "oklch": "oklch(98.6% 0.0034 67.8)"
+        },
+        "surface_1": {
+          "hex": "#f3f1ec",
+          "oklch": "oklch(95.8% 0.0070 88.6)"
+        },
+        "surface_2": {
+          "hex": "#e8e5de",
+          "oklch": "oklch(92.2% 0.0099 87.5)"
+        },
+        "border": {
+          "hex": "#d6d2c8",
+          "oklch": "oklch(86.4% 0.0143 88.7)"
+        },
+        "ink": {
+          "hex": "#121210",
+          "oklch": "oklch(18.1% 0.0040 106.8)"
+        },
+        "ink_muted": {
+          "hex": "#5a5954",
+          "oklch": "oklch(46.3% 0.0080 97.5)"
+        },
+        "accent": {
+          "hex": "#121210",
+          "oklch": "oklch(18.1% 0.0040 106.8)"
+        },
+        "accent_ink": {
+          "hex": "#fcfaf8",
+          "oklch": "oklch(98.6% 0.0034 67.8)"
+        }
+      },
+      "typography": {
+        "display": "Baskervville",
+        "body": "DM Sans",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 5.5,
+        "body_rem": 1.0625,
+        "h1_tracking": "-0.04em",
+        "display_weight": 400
+      },
+      "geometry": {
+        "radius_sm": "0px",
+        "radius_md": "2px",
+        "radius_lg": "4px",
+        "elevation_strategy": "flat",
+        "density": "airy",
+        "max_width_px": 1240
+      },
+      "anti_patterns": [
+        "Chromatic accent buttons or badges competing with editorial photography",
+        "Drop shadows or rounded 16px+ SaaS cards on a zero-radius gallery grid",
+        "Pure un-tinted #ffffff ground lacking warm paper neutrality",
+        "Heavy decorative animations that push LCP past 1.5s on image-led portfolios"
+      ],
+      "wcag_verified": {
+        "ink_on_bg": 18.01,
+        "ink_on_surface_1": 16.62,
+        "ink_on_surface_2": 14.91,
+        "ink_muted_on_bg": 6.74,
+        "ink_muted_on_surface_1": 6.22,
+        "accent_ink_on_accent": 18.01,
+        "accent_on_bg": 18.01
+      }
+    },
+    {
+      "id": "botanical-forest-dark",
+      "name": "Botanical Forest Dark",
+      "surfaces": [
+        "landing",
+        "web-app"
+      ],
+      "domains": [
+        "ai-agents",
+        "b2b-saas",
+        "operations",
+        "climate",
+        "developer-platform"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://metrivo.framer.website/",
+        "https://eventide.framer.ai/"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0e2920",
+          "oklch": "oklch(25.7% 0.0375 168.9)"
+        },
+        "surface_1": {
+          "hex": "#14352a",
+          "oklch": "oklch(30.0% 0.0440 168.9)"
+        },
+        "surface_2": {
+          "hex": "#1c4537",
+          "oklch": "oklch(35.6% 0.0526 168.4)"
+        },
+        "border": {
+          "hex": "#2a5b4a",
+          "oklch": "oklch(43.2% 0.0609 168.4)"
+        },
+        "ink": {
+          "hex": "#f2f5f1",
+          "oklch": "oklch(96.7% 0.0062 137.8)"
+        },
+        "ink_muted": {
+          "hex": "#a8c7b6",
+          "oklch": "oklch(80.2% 0.0410 161.4)"
+        },
+        "accent": {
+          "hex": "#8fd3ae",
+          "oklch": "oklch(81.1% 0.0867 159.9)"
+        },
+        "accent_ink": {
+          "hex": "#0e2920",
+          "oklch": "oklch(25.7% 0.0375 168.9)"
+        }
+      },
+      "typography": {
+        "display": "Bricolage Grotesque",
+        "body": "Instrument Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 4.75,
+        "body_rem": 1.0625,
+        "h1_tracking": "-0.035em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "4px",
+        "radius_md": "8px",
+        "radius_lg": "12px",
+        "elevation_strategy": "tonal-shift",
+        "density": "balanced",
+        "max_width_px": 1240
+      },
+      "anti_patterns": [
+        "Purple-to-cyan AI gradients or neon glowing orbs over deep forest grounds",
+        "White text on light sage/mint accent buttons instead of deep forest ink",
+        "Pure #000000 black containers that clash with deep botanical emerald",
+        "Generic dashboard wireframes in place of concrete operational flow diagrams"
+      ],
+      "wcag_verified": {
+        "ink_on_bg": 14.08,
+        "ink_on_surface_1": 12.15,
+        "ink_on_surface_2": 9.77,
+        "ink_muted_on_bg": 8.48,
+        "ink_muted_on_surface_1": 7.32,
+        "accent_ink_on_accent": 8.92,
+        "accent_on_bg": 8.92
+      }
+    },
+    {
+      "id": "atelier-linen-espresso",
+      "name": "Atelier Linen Espresso",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "furniture",
+        "ecommerce",
+        "interior-design",
+        "luxury-retail",
+        "craft"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://xn--auvrn-esa.framer.website/",
+        "https://scoop-store.framer.website/",
+        "https://palazzo.framer.website/"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f6f1e9",
+          "oklch": "oklch(96.0% 0.0119 79.8)"
+        },
+        "surface_1": {
+          "hex": "#eee6d9",
+          "oklch": "oklch(92.8% 0.0194 80.1)"
+        },
+        "surface_2": {
+          "hex": "#e3d8c7",
+          "oklch": "oklch(88.6% 0.0259 78.9)"
+        },
+        "border": {
+          "hex": "#cfc2ae",
+          "oklch": "oklch(81.9% 0.0310 78.7)"
+        },
+        "ink": {
+          "hex": "#1f1813",
+          "oklch": "oklch(21.6% 0.0147 57.4)"
+        },
+        "ink_muted": {
+          "hex": "#584c42",
+          "oklch": "oklch(42.5% 0.0228 62.0)"
+        },
+        "accent": {
+          "hex": "#85471e",
+          "oklch": "oklch(46.6% 0.1002 51.1)"
+        },
+        "accent_ink": {
+          "hex": "#fcf9f4",
+          "oklch": "oklch(98.3% 0.0074 80.7)"
+        }
+      },
+      "typography": {
+        "display": "Cormorant Garamond",
+        "body": "Hanken Grotesk",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 5.0,
+        "body_rem": 1.0625,
+        "h1_tracking": "-0.02em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "2px",
+        "radius_md": "6px",
+        "radius_lg": "10px",
+        "elevation_strategy": "tonal-shift",
+        "density": "airy",
+        "max_width_px": 1320
+      },
+      "anti_patterns": [
+        "Cold blue-gray shadows or crisp pure-white cards over warm linen grounds",
+        "Low-contrast warm taupe links (#8a7e72 on #eee6d9) that drop below 4.5:1 AA",
+        "Over-rounded pill-wall e-commerce cards competing with architectural photography",
+        "Generic discount badges or countdown timers on craft and luxury storefronts"
+      ],
+      "wcag_verified": {
+        "ink_on_bg": 15.59,
+        "ink_on_surface_1": 14.15,
+        "ink_on_surface_2": 12.45,
+        "ink_muted_on_bg": 7.39,
+        "ink_muted_on_surface_1": 6.71,
+        "accent_ink_on_accent": 6.85,
+        "accent_on_bg": 6.4
+      }
     }
   ]
 }

@@ -1,19 +1,22 @@
 # Anti-Slop Frontend & Mobile Design Corpus
 
 Empirical study behind `skills/design-craft/SKILL.md`, `skills/design-craft/themes/catalog.json`,
-and the deterministic `design_slop_check` / `design_theme` tools. Combines a live headless-Chrome
-measurement of **48 production websites** (32 Framer Marketplace templates + 16 flagship product
-sites) with a source-level audit of **7 pinned GitHub agent-skill repositories**.
+`skills/design-craft/references/patterns.md`, and the deterministic `design_slop_check` /
+`design_theme` tools. Combines a live headless-Chrome measurement of **48 production websites**
+(32 Framer Marketplace templates + 16 flagship product sites), a **20-template dual-viewport
+(`1440×900` + `390×844`) component, journey, scrim, and LCP audit**, and a source-level audit of
+**7 pinned GitHub agent-skill repositories**.
 
 ## Contents
 
 | # | section | what it answers | size |
 |---|---------|-----------------|------|
-| 1 | [Methodology and corpus](#methodology-and-corpus) | how the 48 live sites and 7 pinned repos were measured without external dependencies | ~25 lines |
+| 1 | [Methodology and corpus](#methodology-and-corpus) | how the 48 live sites, 20 dual-viewport audits, and 7 pinned repos were measured without external dependencies | ~25 lines |
 | 2 | [Live Framer and flagship measurements](#live-framer-and-flagship-measurements) | exact numbers on purple-accent scarcity, tinted OKLCH grounds, elevation ladders, type scale, and radii | ~40 lines |
 | 3 | [Cross-repo audit of anti-slop detectors](#cross-repo-audit-of-anti-slop-detectors) | which deterministic rules and false-positive guardrails come from each pinned repo | ~35 lines |
 | 4 | [Mobile and motion findings](#mobile-and-motion-findings) | why mobile apps fail as stretched web pages, why `ease-in` is banned on UI exits, and when to delete animations | ~30 lines |
 | 5 | [Reconciled tensions and design decisions](#reconciled-tensions-and-design-decisions) | how conflicting rules across repos were resolved into one progressive-disclosure router | ~25 lines |
+| 6 | [Wave 1 dual-viewport component, scrim, and engineering audit](#wave-1-dual-viewport-component-scrim-and-engineering-audit) | exact `n=20` component frequencies, 4 measured photo-scrim recipes, LCP/CLS spread, and real-world a11y gaps | ~45 lines |
 
 ## Methodology and corpus
 
@@ -55,7 +58,7 @@ The measured distribution contradicts default LLM styling on every major visual 
 | Median H1 / body ratio | **5.0×** | 3.58× | 4.38× (median H1 72px) | Flat `<2.0×` hierarchy |
 | Median card border-radius | 10px (`p25=0`, `p75=20`) | 6px (`p25=0`, `p75=12`) | Bimodal `0px` vs `12–20px` | Uniform `rounded-xl` everywhere |
 
-Key color findings used to construct `skills/design-craft/themes/catalog.json` (18 themes):
+Key color findings used to construct `skills/design-craft/themes/catalog.json` (21 themes — 18 initial + 3 Wave 1 additions filling monochrome gallery, dark botanical SaaS, and warm linen craft gaps):
 - **Absence of purple/indigo slop:** When live Framer sites use a chromatic accent, hues cluster in
   vermilion/orange (`H ≈ 32–44°`), forest/emerald (`H ≈ 154–162°`), and warm brass/ochre
   (`H ≈ 70–85°`), not indigo-to-violet gradients.
@@ -63,9 +66,10 @@ Key color findings used to construct `skills/design-craft/themes/catalog.json` (
   Linear `#08090a`, and Framer templates (`#f2f4ef`, `#f5f3ef`, `#161719`) carry subtle chroma
   (`0.005–0.015` in OKLCH) and step elevation via lightness (`tonal-shift` 22/48, `hairline` 9/48)
   rather than drop shadows (only 8/48).
-- **Programmatic theme verification:** All 18 distilled themes in `catalog.json` verify at
-  `ink/bg` `14.38–17.91:1`, `ink_muted/bg` `6.19–7.75:1`, `accent_ink/accent` `4.93–9.31:1`,
-  zero purple-indigo accents, zero pure `#000`/`#fff` grounds, and 18/18 live Google Fonts URLs.
+- **Programmatic theme verification:** All 21 distilled themes in `catalog.json` verify via
+  `design_theme verify` at `ink/bg` `>=14:1`, `ink_muted/bg` `>=6.1:1`, `accent_ink/accent`
+  `>=4.9:1`, zero purple-indigo accents, zero pure `#000`/`#fff` grounds, and 21/21 live HTTP 200
+  Google Fonts URLs.
 
 ## Cross-repo audit of anti-slop detectors
 
@@ -121,3 +125,38 @@ engineering contribution is **false-positive suppression**:
 3. **Deduplicated against `100x` baselines:** 320px reflow, loading/empty/error states, and
    form validation stay in `ui-baseline`; ARIA/focus semantics stay in `accessibility`;
    React layering stays in `frontend-architecture`.
+
+## Wave 1 dual-viewport component, scrim, and engineering audit
+
+A follow-up headless Chrome CDP audit measured **20 diverse live Framer Marketplace templates**
+across 15 verticals (`saas`, `ai`, `startup`, `agency`, `portfolio`, `ecommerce`, `architecture`,
+`restaurant`, `real-estate`, `photography`, `fintech`, `health`, `education`, `documentation`,
+`blog`, `app`) at both **`1440×900`** desktop and **`390×844`** mobile, injecting live
+`PerformanceObserver` telemetry for LCP/CLS and classifying components, journeys, and gradients
+into `skills/design-craft/references/patterns.md`:
+
+| Axis measured (`n=20`, LCP/CLS `n=15`) | Observed rate / median | Engineering implication |
+|---|---|---|
+| Purple/indigo AI gradients | **0/20 (0%)** | Confirms Wave 0 finding; functional photo scrims (`11/18`) and analogous spotlights (`7/18`) replace decorative gradients |
+| Monochrome / accent-on-neutral harmony | **19/20 (95%)** (`12` mono, `7` accent) | Added `gallery-paper-monochrome`, `botanical-forest-dark`, and `atelier-linen-espresso` to `catalog.json` (`18 → 21`) |
+| Tinted neutral grounds (`warm` 10, `cool` 6) | **16/20 (80%)** | Only `4/20` used raw `#000`/`#fff` |
+| Mobile `390px` horizontal overflow | **0/20 (0%)** (`19/20` redesigned) | Responsive layout is table stakes; `15/15` also held `CLS <= 0.1` (`median 0.0093`) |
+| Desktop `LCP <= 2500ms` | **7/15 (47%)** (`median 2656ms`, range `288–6012ms`) | Minimal layouts (`porta` `288ms`, `docly` `296ms`, `artvyra` `956ms`) outperform heavy hero canvases/scroll sequences (`4.2–6.0s`) by 5–20× |
+| `prefers-reduced-motion` rules present | **3/20 (15%)** | Visual templates routinely omit motion-safety fallbacks; `slop_check.py` must enforce them |
+| `:focus-visible` rules present | **8/20 (40%)** | Focus craft is systematically under-shipped on marketing templates |
+| `aria-expanded` / `aria-controls` present | **1/20 (5%)** (`eventide` only) | Interactive drawers, accordions, and sliders need explicit ARIA verification |
+| Sites with `>=1` image missing `alt` | **16/20 (80%)** | Alt-text hygiene fails on 4 in 5 templates |
+| Distinct `(font, size, weight)` styles | **median `20`** (range `9–34`) | Style sprawl (`>7` styles) is the #1 visual-discipline defect even on high-craft templates |
+
+Recurring patterns synthesized into `skills/design-craft/references/patterns.md`:
+- **Components (`n >= 3`):** `hero-poster` (`12`), `case-study-list` (`7`), `feature-cards` (`5`),
+  `hero-product-stage` (`5`), `feature-rows` (`3`); standout domain outliers (`n=1`) include
+  playable hero configurators (`scoop`, `palazzo`), live chaos→order SVG routing (`metrivo`),
+  persistent spatial floor rails (`formtecture`), and AI-ready docs bars (`docly`: `⌘K` +
+  `llms.txt` + `Copy page`).
+- **Four reusable photo-scrim & wash recipes:** bottom editorial scrim (`n=3`), dual top+bottom
+  edge scrim (`n=3`), directional `270deg` left-text scrim (`n=3`), and analogous radial spotlight
+  (`n=3`).
+- **Recurring contrast traps caught by DOM sweep:** white text on vermilion/coral accents
+  (`atlas-design` `#ffffff` on `#ff4112` = `3.49:1`; `platform` `#ffffff` on `#fa6e43` = `2.85:1`)
+  and light-gray captions on off-white (`2.54–2.85:1` across `inv-rix`, `lerova`, `docly`, `aldena`).

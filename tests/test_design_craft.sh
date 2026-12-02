@@ -15,9 +15,9 @@ run_theme() { "$ROOT/bin/100x" design_theme "$@" >"$TMP/out" 2>&1; }
 run_slop()  { "$ROOT/bin/100x" design_slop_check "$@" >"$TMP/out" 2>&1; }
 
 # ---------------------------------------------------------------------------
-# 1. design_theme: verify, list, deal, init, security guards, 18/18 strict
+# 1. design_theme: verify, list, deal, init, security guards, all catalog themes strict
 # ---------------------------------------------------------------------------
-run_theme verify && ok "design_theme verify passes WCAG & bg-chroma math on all 18 themes" \
+run_theme verify && ok "design_theme verify passes WCAG & bg-chroma math on all catalog themes" \
   || bad "design_theme verify failed"
 
 run_theme deal --surface landing --domain hospitality --json \
@@ -75,7 +75,7 @@ if errs:
     sys.exit(1)
 PY
 then
-  ok "all 18 catalog themes pass design_slop_check --strict (0 findings)"
+  ok "all catalog themes (21) pass design_slop_check --strict (0 findings)"
 else
   bad "one or more catalog themes failed design_slop_check --strict"
 fi

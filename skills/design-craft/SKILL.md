@@ -11,9 +11,11 @@ description: >
 AI-generated frontends look machine-made because models collapse onto one visual mean:
 pure `#000`/`#fff` or `slate-950` + indigo/purple gradients, `Inter` everywhere, eyebrow
 chips over 3-card grids, fake `99.9% / 10x` claims, and stretched web pages on phones.
-Our live measurement of 48 Framer templates and flagship sites (`research/38-findings-anti-slop-design-corpus.md`)
-found only 3% of Framer templates use purple/indigo accents, 59% tint their neutral grounds,
-and 83% use tonal shifts or hairlines instead of drop shadows.
+Our live measurement of 48 Framer templates and flagship sites plus a 20-template dual-viewport
+(`1440×900` + `390×844`) component/journey/LCP audit (`research/38-findings-anti-slop-design-corpus.md`)
+found only 3% of Framer templates use purple/indigo accents (0/20 in Wave 1), 59%–80% tint their
+neutral grounds, and 83% use tonal shifts or hairlines instead of drop shadows — while 85% miss
+`prefers-reduced-motion` and 53% blow past `2.5s` LCP from heavy hero canvases.
 
 This skill is a **progressive-disclosure router**: lock one OKLCH Theme DNA first, load
 only the matching surface reference so context stays lean, and run the deterministic slop
@@ -43,13 +45,15 @@ Pick the single matching surface before writing markup and read **only** that re
 | **Mobile (Expo / React Native)** | `skills/design-craft/references/mobile-expo.md` | Native `Stack`/`NativeTabs`/`@expo/ui`, `FlashList`, Reanimated worklets |
 | **Mobile (SwiftUI / Compose)** | `skills/design-craft/references/mobile-native.md` | HIG / Liquid Glass, Material 3 dynamic color, zero cross-platform costume |
 | **Motion (any surface)** | `skills/design-craft/references/motion.md` | `ease-out` enters/exits, springs, compositor-only, subtraction gate |
+| **Patterns & brief (on demand)** | `skills/design-craft/references/patterns.md` | Component → use-case matrix, journey blueprints, photo scrims, Mode C originality check |
 
 ## Rules
 
-1. **Lock a `DESIGN.md` Theme DNA before writing UI.** On greenfield work (or when no
-   `DESIGN.md` exists), deal 3 non-slop OKLCH candidates for the surface and domain via
-   `100x design_theme deal`, choose one, and write `DESIGN.md` + `:root` tokens before
-   building screens. Never start from raw Tailwind defaults.
+1. **Lock a `DESIGN.md` Theme DNA and pre-build brief before writing UI.** On greenfield work
+   (or when no `DESIGN.md` exists), deal 3 non-slop OKLCH candidates from our 21-theme catalog via
+   `100x design_theme deal`, choose one, run the Mode C originality check in `references/patterns.md`
+   (borrow `<=1` major system per source; define one ownable signature move), and write `DESIGN.md`
+   + `:root` tokens before building screens. Never start from raw Tailwind defaults.
    *Enforced by:* `100x design_theme deal --surface <surface> --domain <domain>` and
    `100x design_slop_check --only slop-token-drift-hex-sprawl`
 
@@ -124,7 +128,7 @@ Static checks are diff-scoped (~0.2s). Pass `--url` to add the live Chrome CDP s
 
 ## Sources
 
-- `research/38-findings-anti-slop-design-corpus.md` (48 live Framer templates & flagship sites measured via headless Chrome CDP)
+- `research/38-findings-anti-slop-design-corpus.md` (48 live Framer templates & flagship sites + 20-template dual-viewport component/journey/scrim/LCP audit via headless Chrome CDP)
 - `pbakaus/impeccable@2ef15b9:crates/foundation/src/registry.rs`, `pbakaus/impeccable@2ef15b9:crates/detect/src/regex_matchers.rs`, `pbakaus/impeccable@2ef15b9:skill/SKILL.src.md`
 - `Nutlope/hallmark@04977e1:skills/hallmark/references/gates.md`, `Nutlope/hallmark@04977e1:skills/hallmark/scripts/sloplint.mjs`, `Nutlope/hallmark@04977e1:skills/hallmark/scripts/sloplint-render.mjs`
 - `Leonxlnx/taste-skill@952435f:skills/taste-skill/SKILL.md`, `Leonxlnx/taste-skill@952435f:skills/taste-skill/scripts/copy-lint.mjs`, `Leonxlnx/taste-skill@952435f:skills/taste-skill/scripts/consistency.mjs`
