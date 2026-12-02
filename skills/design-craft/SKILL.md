@@ -59,8 +59,8 @@ Pick the single matching surface before writing markup and read **only** that re
    *Enforced by:* `100x design_slop_check --only slop-ai-gradient-palette,slop-glow-halo`
 
 3. **Use tinted OKLCH neutrals, a single disciplined accent, and 3-step surface ladders.**
-   Tint light/dark grounds (`chroma >= 0.005`) toward the theme's hue, avoid raw `#000`/`#fff`
-   outside token definitions, keep `gray-on-color` contrast violations at zero, and prefer
+   Tint light/dark grounds (`chroma >= 0.0015`, never pure `#000`/`#fff`) toward the theme's hue,
+   keep `gray-on-color` contrast violations at zero, and prefer
    tonal surface steps or 1px hairlines over heavy drop shadows and nested cards.
    *Enforced by:* `100x design_slop_check --only slop-pure-absolute-stock-swatch,slop-gray-on-color,slop-nested-cards-side-stripe,slop-glassmorphism-heavy-shadow`
 

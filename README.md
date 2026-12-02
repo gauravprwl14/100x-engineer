@@ -248,8 +248,8 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | plan and trace | `prd`, `plan_feature`, `baseline`, `decide`, `testplan`, `ledger`, `check_index` |
 | orchestrate | `plan_dag`, `agent_report` |
 | verify | `verified`, `verify_fingerprint`, `audit_ci_gates` |
-| diff checks | `bloat_check`, `craft_check`, `design_slop_check`, `design_theme`, `fails_without_fix`, `pr_scope`, `schema_check`, `perf_check`, `test_design_check`, `a11y_check`, `ui_baseline_check`, `appsec_check`, `fe_layers_check`, `vet_dep`, `review_scope` |
-| design and diagrams | `design_drift`, `diagram_from_code`, `check_diagrams` |
+| diff checks | `bloat_check`, `craft_check`, `design_slop_check`, `fails_without_fix`, `pr_scope`, `schema_check`, `perf_check`, `test_design_check`, `a11y_check`, `ui_baseline_check`, `appsec_check`, `fe_layers_check`, `vet_dep`, `review_scope` |
+| design and diagrams | `design_theme`, `design_drift`, `diagram_from_code`, `check_diagrams` |
 | understand and learn | `repo_map`, `flow`, `code_ref`, `explain_sync`, `stack_audit`, `rca`, `learn`, `check_claims`, `session_find`, `session_alias` |
 | writing (`docs/WRITING.md`, the `pr-description` skill) | `prose_check` |
 | PR review (the `pr-review` skill) | `pr_review`, `pr_review_gate`, `pr_snapshot`, `pr_suggest` |

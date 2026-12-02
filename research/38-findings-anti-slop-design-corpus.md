@@ -20,7 +20,7 @@ sites) with a source-level audit of **7 pinned GitHub agent-skill repositories**
 Two evidence streams were gathered locally on 2026-12-02:
 
 1. **Live rendered DOM & computed-style extraction (`1440×900`, headless Chrome CDP):**
-   `skills/design-craft/scripts/extract_framer_dna.mjs` visited **48 live URLs** (32 live Framer
+   An offline headless Chrome CDP collector visited **48 live URLs** (32 live Framer
    Marketplace demos across 9 categories — `saas`, `agency`, `architecture`, `fintech`,
    `ecommerce`, `hospitality`, `apps`, `publishing`, `portfolio` — plus 16 flagship product
    sites: `linear.app`, `stripe.com`, `vercel.com`, `raycast.com`, `resend.com`, `framer.com`,
@@ -28,6 +28,8 @@ Two evidence streams were gathered locally on 2026-12-02:
    `teenage.engineering`, `layers.to`, `posthog.com`, `mercury.com`). All 48/48 URLs succeeded
    with zero Cloudflare/CAPTCHA skips. Computed RGB values were converted to OKLCH and scored
    for WCAG 2.1 contrast, font scale, tracking, border-radius median, and shadow-vs-hairline use.
+   The one-off collector is not shipped in the plugin so the repository remains strictly Python
+   standard library and git only (`AGENTS.md` rule 12).
 
 2. **Source-level audit of 7 pinned GitHub skill repositories:**
    - `pbakaus/impeccable@2ef15b9` (62-rule Rust/CSS/HTML slop detector + 24 steering verbs)

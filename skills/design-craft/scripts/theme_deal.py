@@ -8,19 +8,21 @@ another plugin or repository without broken imports.
     theme_deal.py list [--surface S] [--polarity light|dark] [--domain D] [--json]
     theme_deal.py deal --surface landing|web-app|mobile-expo|mobile-native [--domain D] [--polarity P] [--count 3] [--json]
     theme_deal.py show <theme-id> [--json]
-    theme_deal.py init <theme-id> [--out DESIGN.md] [--css tokens.css] [--force]
+    theme_deal.py init <theme-id> [--out DESIGN.md] [--css tokens.css] [--dry-run] [--force]
     theme_deal.py verify [--json]
 """
 import argparse
 import json
-import math
+import os
 import pathlib
 import re
+import subprocess
 import sys
 
 SKILL_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_CATALOG = SKILL_ROOT / "themes" / "catalog.json"
 VALID_SURFACES = ("landing", "web-app", "mobile-expo", "mobile-native")
+MIN_BG_CHROMA = 0.0015
 
 
 def load_catalog(path=DEFAULT_CATALOG):
@@ -43,8 +45,10 @@ def hex_to_rgb(hx):
 
 def relative_luminance(hx):
     r, g, b = hex_to_rgb(hx)
+
     def lin(c):
         return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 
 
@@ -62,6 +66,70 @@ def parse_oklch(text):
     if m.group(2) == "%":
         l_val /= 100.0
     return l_val, float(m.group(3)), float(m.group(4))
+
+
+def _resolve_workspace_root():
+    r = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+    )
+    if r.returncode == 0 and r.stdout.strip():
+        return pathlib.Path(r.stdout.strip()).resolve(), True
+    return pathlib.Path.cwd().resolve(), False
+
+
+def _safe_write_target(raw_path, base_dir, label):
+    """Ensure write target stays inside base_dir and never follows symlinks."""
+    raw = pathlib.Path(raw_path)
+    if ".." in raw.parts:
+        sys.stderr.write(f"design_theme: refusing {label} {raw_path!r} (contains '..')\n")
+        return None
+    candidate = raw if raw.is_absolute() else (pathlib.Path.cwd() / raw)
+    # Walk every existing component from candidate up to base_dir to reject symlinks
+    cur = candidate
+    while True:
+        if cur.is_symlink():
+            sys.stderr.write(f"design_theme: refusing {label} {raw_path!r} (symlink at {cur})\n")
+            return None
+        if cur == cur.parent:
+            break
+        if cur.exists() and cur.resolve() == base_dir:
+            break
+        cur = cur.parent
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to(base_dir)
+    except ValueError:
+        sys.stderr.write(
+            f"design_theme: refusing {label} {raw_path!r} — resolves outside workspace root {base_dir}\n"
+        )
+        return None
+    return resolved
+
+
+def _safe_write_file(target, content, force, dry_run):
+    if target.is_symlink():
+        sys.stderr.write(f"design_theme: refusing symlink {target}\n")
+        return 2
+    if target.exists() and not force:
+        sys.stderr.write(f"design_theme: {target} already exists (pass --force to overwrite)\n")
+        return 1
+    if dry_run:
+        action = "overwrite" if target.exists() else "create"
+        print(f"dry-run: would {action} {target} ({len(content)} bytes)")
+        return 0
+    target.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(str(target), flags, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+    except OSError as exc:
+        sys.stderr.write(f"design_theme: failed writing {target}: {exc}\n")
+        return 2
+    print(f"wrote {target}")
+    return 0
 
 
 def score_theme(theme, surface=None, domain=None, polarity=None):
@@ -93,7 +161,6 @@ def score_theme(theme, surface=None, domain=None, polarity=None):
                 overlap = q_tokens & d_tokens
                 if overlap:
                     score += 12.0 * len(overlap)
-    # Tie-break gently by number of provenance sources and deterministic id
     score += min(len(theme.get("provenance", [])), 5) * 0.5
     return score
 
@@ -155,6 +222,9 @@ def cmd_list(args, catalog):
 
 
 def cmd_deal(args, catalog):
+    if args.count < 1:
+        sys.stderr.write("design_theme: --count must be >= 1\n")
+        return 2
     scored = []
     for t in catalog["themes"]:
         sc = score_theme(t, args.surface, args.domain, args.polarity)
@@ -315,21 +385,23 @@ def cmd_init(args, catalog):
     if not t:
         sys.stderr.write(f"design_theme: unknown theme '{args.theme_id}'\n")
         return 2
-    out_md = pathlib.Path(args.out)
-    if out_md.exists() and not args.force:
-        sys.stderr.write(f"design_theme: {out_md} already exists (pass --force to overwrite)\n")
-        return 1
-    out_md.parent.mkdir(parents=True, exist_ok=True)
-    out_md.write_text(render_design_md(t), encoding="utf-8")
-    print(f"wrote {out_md}")
+    base_dir, in_git = _resolve_workspace_root()
+    if not in_git and not args.dry_run:
+        # Still allow writing inside cwd when detached outside git, but never escape cwd
+        base_dir = pathlib.Path.cwd().resolve()
+    out_md = _safe_write_target(args.out, base_dir, "--out")
+    if out_md is None:
+        return 2
+    out_css = None
     if args.css:
-        out_css = pathlib.Path(args.css)
-        if out_css.exists() and not args.force:
-            sys.stderr.write(f"design_theme: {out_css} already exists (pass --force to overwrite)\n")
-            return 1
-        out_css.parent.mkdir(parents=True, exist_ok=True)
-        out_css.write_text(render_tokens_css(t), encoding="utf-8")
-        print(f"wrote {out_css}")
+        out_css = _safe_write_target(args.css, base_dir, "--css")
+        if out_css is None:
+            return 2
+    rc = _safe_write_file(out_md, render_design_md(t), args.force, args.dry_run)
+    if rc != 0:
+        return rc
+    if out_css is not None:
+        return _safe_write_file(out_css, render_tokens_css(t), args.force, args.dry_run)
     return 0
 
 
@@ -355,6 +427,9 @@ def cmd_verify(args, catalog):
             continue
         if bg.lower() in ("#000000", "#ffffff", "#000", "#fff"):
             failures.append(f"{tid}: pure un-tinted canvas {bg}")
+        bg_oklch = parse_oklch(p["bg"].get("oklch", ""))
+        if bg_oklch and bg_oklch[1] < MIN_BG_CHROMA:
+            failures.append(f"{tid}: bg chroma {bg_oklch[1]:.4f} < {MIN_BG_CHROMA}")
         checks = [
             ("ink/bg", contrast_ratio(ink, bg), 4.5),
             ("ink/surface_1", contrast_ratio(ink, s1), 4.5),
@@ -410,6 +485,7 @@ def main(argv=None):
     p_init.add_argument("theme_id")
     p_init.add_argument("--out", default="DESIGN.md")
     p_init.add_argument("--css", default="")
+    p_init.add_argument("--dry-run", action="store_true", help="Preview target paths without writing")
     p_init.add_argument("--force", action="store_true")
 
     p_ver = sub.add_parser("verify", help="Verify WCAG contrast and anti-slop invariants for all themes")

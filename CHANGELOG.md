@@ -5,14 +5,6 @@ All notable changes to this plugin. The format follows
 `.claude-plugin/plugin.json`'s `version`, which is what decides when an installed copy
 updates.
 
-## [0.4.0] - Unreleased
-
-### Added
-
-| what | where |
-|---|---|
-| `design-craft` anti-slop skill (progressive-disclosure surface router for landing, web-app, mobile-expo, mobile-native, and motion), 18 live-Framer-derived WCAG-verified OKLCH themes (`design_theme`), 22-rule deterministic static + headless Chrome CDP slop checker (`design_slop_check`), and empirical 48-site findings corpus; preloaded on `frontend-engineer` and `mobile-engineer` | `skills/design-craft/`, `scripts/design_theme.py`, `scripts/design_slop_check.py`, `research/38-findings-anti-slop-design-corpus.md`, `tests/test_design_craft.sh` |
-
 ## [0.3.0] - Unreleased
 
 Engineer agents now apply the coding and writing standards while they write, not only at
@@ -22,6 +14,7 @@ review. Every new check warns and never blocks.
 
 | what | where |
 |---|---|
+| `design-craft` anti-slop skill (progressive-disclosure surface router for landing, web-app, mobile-expo, mobile-native, and motion), 18 live-Framer-derived WCAG-verified OKLCH themes (`design_theme`), 22-rule deterministic static + headless Chrome CDP slop checker (`design_slop_check`), and empirical 48-site findings corpus; preloaded on `frontend-engineer` and `mobile-engineer` | `skills/design-craft/`, `scripts/design_theme.py`, `scripts/design_slop_check.py`, `research/38-findings-anti-slop-design-corpus.md`, `tests/test_design_craft.sh` |
 | One writing standard for PR descriptions, commits, review comments, replies, docs, chat answers and code comments: size proportional to the change, claims next to their proof, one evidence vocabulary and one severity scheme | `docs/WRITING.md` |
 | `prose_check`: 15 text rules (body budget, long paragraph, claim without evidence, filler, self-ticked box, review comment without severity or scenario, reply without a sha, and more) | `scripts/prose_check.py` |
 | `pr-description` skill | `skills/pr-description/` |
