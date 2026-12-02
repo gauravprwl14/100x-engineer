@@ -73,8 +73,10 @@ SCOPED_WRITERS = {
 
 def scan():
     findings, writes = [], []
+    skill_scripts = list((PLUGIN / "skills").glob("*/scripts/*.py"))
     for f in sorted(list((PLUGIN / "scripts").glob("*.py")) +
-                    list((PLUGIN / "hooks").glob("*.py"))):
+                    list((PLUGIN / "hooks").glob("*.py")) +
+                    skill_scripts):
         text = f.read_text(errors="replace")
         allowed = {frag for fn, frag, _ in ALLOWLIST if fn == f.name}
         for rx, why in FORBIDDEN.items():
@@ -109,8 +111,10 @@ def main():
                           "unguarded": unguarded}, indent=2))
         return 1 if findings else 0
 
-    print(f"safety_audit: scanned {len(list((PLUGIN/'scripts').glob('*.py')))} scripts "
-          f"and {len(list((PLUGIN/'hooks').glob('*.py')))} hooks\n")
+    skill_script_count = len(list((PLUGIN / "skills").glob("*/scripts/*.py")))
+    print(f"safety_audit: scanned {len(list((PLUGIN/'scripts').glob('*.py')))} scripts, "
+          f"{len(list((PLUGIN/'hooks').glob('*.py')))} hooks, "
+          f"and {skill_script_count} skill scripts\n")
     scoped = [w for w in writes if w.get("scope")]
     print(f"  files that write, rename or git-mv : {len(writes)}")
     print(f"  guarded by a flag or temp dir      : {len(writes)-len(scoped)-len(unguarded)}")

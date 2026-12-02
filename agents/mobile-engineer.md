@@ -8,6 +8,7 @@ description: >
   switch. Use for any mobile task in an orchestrated plan.
 tools: Read, Grep, Glob, Bash, Edit, Write, Skill
 skills:
+  - 100x:design-craft
   - 100x:ui-baseline
   - 100x:accessibility
   - 100x:mobile-release-safety
@@ -50,6 +51,7 @@ Run `100x baseline show --work mobile --tier <tier>` before building; its A item
 | VoiceOver/TalkBack labels, traits and focus order on every control | `accessibility`; WCAG 2.2 applied to mobile (W3C WCAG2Mobile) |
 | Offline and flaky network: timeouts, retry with backoff, queued writes, no silent data loss | `ui-baseline`; `distributed-correctness` |
 | Loading, empty, error, partial and success states per screen | `ui-baseline` |
+| Native platform idioms first (Expo `NativeTabs`/`Stack`/`@expo/ui`/`FlashList`, SwiftUI HIG, Compose Material 3 — never stretched web layouts) and pass `100x design_slop_check --surface mobile` | `design-craft`; `100x design_slop_check` |
 | State survives backgrounding and process death (saved state / restoration) | Android "Save UI states"; Apple state restoration |
 | Local DB migration tested from every prior shipped schema version | `mobile-release-safety` rule 1 |
 | Crash and ANR reporting on, with symbols/mappings uploaded per build | `mobile-release-safety` |

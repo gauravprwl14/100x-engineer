@@ -1,0 +1,62 @@
+# React Native & Expo Craft Reference
+
+### Stop Building "Stretched Web Pages on Phones"
+- **Redesign, never reskin:** If a native screenshot could pass for a shrunk web page, it failed. Replace multi-column grids, centered modals, `<select>` popovers, and hover menus with single-column stacks, native sheets, pickers, and long-press menus (`expo/skills@a857fb5:plugins/expo/skills/expo-web-to-native/references/native-patterns.md`).
+- **Reject "Native Slop" anti-patterns:**
+
+| Anti-Pattern Tell | Native Replacement | Citation |
+|---|---|---|
+| Custom `<Modal>` for picking/composing (*Web Modal*) | `presentation: 'formSheet'` or `@expo/ui` `BottomSheet` | `expo/skills@a857fb5:plugins/expo/skills/expo-design-system/references/native-slop.md` |
+| `headerShown: false` + custom `<Text>` title | Native `Stack` header + `headerLargeTitleEnabled` | `expo/skills@a857fb5:plugins/expo/skills/expo-design-system/references/native-slop.md` |
+| Rounded custom `tabBarStyle` (*Floating Pill*) | `NativeTabs` (system bar + liquid glass / M3) | `expo/skills@a857fb5:plugins/expo/skills/expo-design-system/references/native-slop.md` |
+| Every row in a shadowed box + `#E5E7EB` border | Grouped lists + semantic bg + `StyleSheet.hairlineWidth` | `expo/skills@a857fb5:plugins/expo/skills/expo-design-system/references/native-slop.md` |
+| Emoji icons (`🔥 ⚙️ ✨`) | SF Symbols (`expo-symbols`) + Material Icons (`md`) | `expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/references/icons.md` |
+| `TouchableOpacity` / uniform squish on rows | `Pressable` (buttons scale `0.97`; rows highlight bg) | `expo/skills@a857fb5:plugins/expo/skills/expo-design-system/references/native-slop.md` |
+
+- **RN crash-prevention & modern styling invariants:**
+  - Wrap all strings in `<Text>` and never write `{count && <Text>}` (falsy `0`/`""` renders outside `<Text>` and crashes in production — use ternary or `!!`, enforced by `react/jsx-no-leaked-render`) (`vercel-labs/agent-skills@5a37a63:skills/react-native-skills/AGENTS.md`).
+  - Use `gap` over child margins, `borderCurve: 'continuous'` on every non-capsule radius, and CSS `boxShadow` strings — never legacy `shadow*` or `elevation` props (`expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/SKILL.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/ui-styling.md`).
+  - Centralize semantic `Color` from `expo-router` (`Color.ios.*` / `Color.android.dynamic.*`, calling `useColorScheme()` on Android so React Compiler components re-render on theme change); never pass opaque `Color`/`PlatformColor` objects into Reanimated styles (`expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/SKILL.md`).
+  - Use `process.env.EXPO_OS` over `Platform.OS`, `{ fontVariant: ['tabular-nums'] }` on counters, `<Text selectable />` on copyable data, and build-time fonts via the `expo-font` config plugin instead of runtime `useFonts` (`expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/SKILL.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/fonts-config-plugin.md`).
+
+### Native Navigation, Headers, Sheets & Liquid Glass (`expo-router`)
+- **Native stacks & headers:** Use `Stack` from `expo-router/stack` (`@react-navigation/native-stack`, never JS `@react-navigation/stack`) with `Stack.Title`, `headerLargeTitleEnabled: true` (SDK 56+; `headerLargeTitle` is deprecated), `headerTransparent: true`, `Stack.SearchBar`, and iOS `Stack.Toolbar` (`placement="left"|"right"|"bottom"`). Wire `Link.Preview`, `Link.Menu`, and iOS 18+ `Link.AppleZoom` / `Link.AppleZoomTarget` instead of custom JS previews or menus (`expo/skills@a857fb5:plugins/expo/skills/expo-router/SKILL.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-router/references/toolbar-and-headers.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-router/references/zoom-transitions.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/navigation-native-navigators.md`).
+- **Native bottom tabs (`NativeTabs`):** Import from `expo-router/unstable-native-tabs`, supply paired `sf` + `md` icons, set `minimizeBehavior="onScrollDown"`, place `role="search"` last, and wrap the root in `ThemeProvider` (`expo-router/react-navigation`) to prevent header flicker. Constraints: Android caps tabs at 5; triggers must remain static (toggling remounts the navigator); nest a `<Stack>` inside each tab for headers (`expo/skills@a857fb5:plugins/expo/skills/expo-router/references/tabs.md`):
+  ```tsx
+  <NativeTabs minimizeBehavior="onScrollDown">
+    <NativeTabs.Trigger name="(index)">
+      <NativeTabs.Trigger.Icon sf="list.dash" md="list" />
+      <NativeTabs.Trigger.Label>Items</NativeTabs.Trigger.Label>
+    </NativeTabs.Trigger>
+    <NativeTabs.Trigger name="(search)" role="search" />
+  </NativeTabs>
+  ```
+- **Native form sheets & Liquid Glass:** Configure route sheets with `presentation: 'formSheet'`, `sheetAllowedDetents` (≤3 on Android — extra detents silently truncate; `'fitToContents'` requires explicit non-`flex: 1` height), `sheetGrabberVisible` (iOS-only — do not rely on it alone on Android), `sheetLargestUndimmedDetentIndex` for interactive maps underneath, and `contentStyle: { backgroundColor: 'transparent' }` for iOS 26+ liquid glass (`emilkowalski/skills@cdc447a:skills/animate-expo/RECIPES.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-router/references/form-sheet.md`).
+- **Translucent surfaces (`expo-glass-effect` / `expo-blur`):** Gate `GlassView` behind BOTH `isLiquidGlassAvailable() && isGlassEffectAPIAvailable()`, fall back to `<BlurView tint="systemMaterial" />`, and render solid `colors.systemBackground` when `AccessibilityInfo.isReduceTransparencyEnabled()` is true. Set `overflow: 'hidden'` on `BlurView` only — **never** on `GlassView` (clips rim highlight and press bulge) — and never animate `GlassView` opacity or `BlurView` intensity (`expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/references/visual-effects.md`; `emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`).
+
+### `@expo/ui` Native SwiftUI & Jetpack Compose Primitives
+- **Default to universal `@expo/ui` first (SDK 56+, works in Expo Go):** Wrap every tree in `<Host>` from `@expo/ui` and use real SwiftUI/Compose primitives before RN built-ins or community JS libraries: `BottomSheet` (`isPresented`/`onDismiss` + `snapPoints` — never `@gorhom/bottom-sheet`), `Switch`, `Slider`, `Picker`, `Menu`, `Collapsible`, `FieldGroup`, `TextInput` (worklet-driven `useNativeState` for flicker-free synchronous masking), and `List` + `ListItem` for short settings/detail groups (`expo/skills@a857fb5:plugins/expo/skills/expo-ui/SKILL.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-ui/references/universal.md`).
+- **Platform-specific drop-down:** Reach for `@expo/ui/swift-ui` or `@expo/ui/jetpack-compose` only when universal lacks a component or modifier; isolate in `components/*.ios.tsx` / `components/*.android.tsx` (never inside `app/`, where Expo Router rejects platform suffixes), always import `Host` from `@expo/ui`, and embed RN children via `RNHostView` (`expo/skills@a857fb5:plugins/expo/skills/expo-ui/references/swift-ui.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-ui/references/jetpack-compose.md`).
+
+### Virtualized Lists & `expo-image`
+- **Virtualize every dynamic list:** Never `.map()` inside `ScrollView`, and never use `@expo/ui` `List` or Compose `LazyColumn` for large datasets (every row is a JS-thread node). Use `FlashList` or `LegendList` (`vercel-labs/agent-skills@5a37a63:skills/react-native-skills/AGENTS.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-ui/SKILL.md`):
+  - Keep `data` object references stable (no `.map()` in render; transform inside rows).
+  - Hoist callbacks to list root, pass primitive props to `memo()` rows, and separate heterogeneous layouts with `getItemType` + `getEstimatedItemSize` (`vercel-labs/agent-skills@5a37a63:skills/react-native-skills/AGENTS.md`).
+  - Read shared selection/favorite state via Zustand selectors (`s => s.favorites.has(id)`) instead of React Context (`vercel-labs/agent-skills@5a37a63:skills/react-native-skills/AGENTS.md`).
+- **`expo-image` everywhere:** Replace RN `Image` with `expo-image` loading CDN-resized 2× thumbnails, `contentFit="cover"`, `placeholder={{ blurhash }}`, `cachePolicy="memory-disk"`, and `recyclingKey` inside recycled lists; use `@nandorojo/galeria` for pinch/pan shared-element lightboxes (`vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/ui-expo-image.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/list-performance-images.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/ui-image-gallery.md`).
+
+### Safe Areas, Keyboard Avoidance, Thumb Zones & Hit Targets
+- **Native safe-area insets:** Make `ScrollView`/`FlatList` the first child of a Stack route with `contentInsetAdjustmentBehavior="automatic"` (avoid `<SafeAreaView>` wrappers and manual `insets.top` padding); use `contentInset` + `scrollIndicatorInsets` for dynamic bottom offsets; reserve `react-native-safe-area-context` for fixed overlays like toasts (`bottom: insets.bottom + 16`) (`expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/SKILL.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/ui-safe-area-scroll.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/rules/ui-scrollview-content-inset.md`).
+- **Frame-synced keyboard tracking:** Drive bottom composers on the UI thread with `react-native-keyboard-controller` (`KeyboardProvider` + `useReanimatedKeyboardAnimation`) — never `Keyboard.addListener` + timing animation. Set `keyboardShouldPersistTaps="handled"` on scrollable forms/search and `"softwareKeyboardLayoutMode": "resize"` on Android (`emilkowalski/skills@cdc447a:skills/animate-expo/RECIPES.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/SKILL.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-router/references/tabs.md`).
+- **Thumb-zone ergonomics & `hitSlop`:** Anchor top-level navigation in bottom `NativeTabs` and screen actions in `Stack.Toolbar placement="bottom"` (`expo/skills@a857fb5:plugins/expo/skills/expo-web-to-native/references/native-patterns.md`). Meet `ui-baseline`'s 44pt iOS / 48dp Android target floor via `hitSlop` (without bloating icon visuals) plus `pressRetentionOffset={16}` so slight finger drift does not cancel taps (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`; `emilkowalski/skills@cdc447a:skills/animate-expo/RECIPES.md`).
+
+### Reanimated Worklets, 120fps & Haptics
+- **UI-runtime discipline (Reanimated 4 + New Arch):**
+  - Wrap root in `GestureHandlerRootView`; install via `npx expo install react-native-reanimated react-native-worklets` (`babel-preset-expo` wires the plugin automatically) (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`).
+  - Use Reanimated CSS transitions (`transitionProperty`) for discrete press/toggle states; reserve `useSharedValue` + memoized `Gesture` + `useAnimatedStyle` for continuous/gesture-driven motion (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`).
+  - Access shared values via `.get()`/`.set()` (React Compiler safe; never `.value`, never read/write during render), derive values via `useDerivedValue`, track scroll with `useAnimatedScrollHandler` (never `useState`), and invoke `scheduleOnRN` (replaces deprecated `runOnJS`) only in `onEnd` or threshold `useAnimatedReaction` — never per frame in `onUpdate` (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`; `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/AGENTS.md`).
+- **120Hz ProMotion & release builds:** Confirm `CADisableMinimumFrameDurationOnPhone: true` in `ios.infoPlist` (8ms frame budget); judge feel only on a **release build** running on the slowest supported device, never Expo Go or a simulator (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`).
+- **Haptics (`expo-haptics`):**
+  - `selectionAsync()` on picker/slider/segment ticks; `impactAsync(Light)` on snap/detent/drag commit; `impactAsync(Medium)` on heavy land or destructive fire; `notificationAsync(Success|Error)` on outcome (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`).
+  - Fire on the **exact causal frame** via `scheduleOnRN`, once per user action (never on scroll or uninvited entrances), always paired with visual feedback, and never duplicated on `Switch`/`DateTimePicker` (`emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`; `expo/skills@a857fb5:plugins/expo/skills/expo-native-ui/references/controls.md`).
+

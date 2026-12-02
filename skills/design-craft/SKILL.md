@@ -1,0 +1,138 @@
+---
+name: design-craft
+description: >
+  Landing page, web app, mobile app, theme, color palette, typography, motion, or UI
+  redesign: routes by surface, deals OKLCH DESIGN.md themes, and blocks AI slop
+  (purple gradients, cliché copy, nested cards, stretched mobile-web layouts).
+---
+
+# Design craft (anti-slop router)
+
+AI-generated frontends look machine-made because models collapse onto one visual mean:
+pure `#000`/`#fff` or `slate-950` + indigo/purple gradients, `Inter` everywhere, eyebrow
+chips over 3-card grids, fake `99.9% / 10x` claims, and stretched web pages on phones.
+Our live measurement of 48 Framer templates and flagship sites plus a 20-template dual-viewport
+(`1440×900` + `390×844`) component/journey/LCP audit (`research/38-findings-anti-slop-design-corpus.md`)
+found only 3% of Framer templates use purple/indigo accents (0/20 in Wave 1), 59%–80% tint their
+neutral grounds, and 83% use tonal shifts or hairlines instead of drop shadows — while 85% miss
+`prefers-reduced-motion` and 53% blow past `2.5s` LCP from heavy hero canvases.
+
+This skill is a **progressive-disclosure router**: lock one OKLCH Theme DNA first, load
+only the matching surface reference so context stays lean, and run the deterministic slop
+gate before finishing. Everything under `skills/design-craft/` is self-contained and
+zero-dependency (Python stdlib + optional local Chrome CDP).
+
+## Trigger
+
+**Fire when:** designing, building, redesigning, styling, or polishing a landing page,
+marketing website, SaaS web app, dashboard, mobile app (Expo/React Native, SwiftUI,
+Jetpack Compose), color palette, typography scale, motion/animation, or `DESIGN.md`; or
+when a user says a UI looks generic, templated, or like AI slop.
+
+**Do not fire when:** the diff has no visual UI (API, CLI, SQL, worker), or only fixes
+logic/tests without changing presentation. Engineering responsiveness/states/tokens are
+owned by `ui-baseline`; per-component ARIA/focus semantics by `accessibility`; React
+presentation/logic/domain layering by `frontend-architecture`.
+
+## Surface router (load only one + motion)
+
+Pick the single matching surface before writing markup and read **only** that reference:
+
+| Surface | Read on demand | Primary concern |
+|---|---|---|
+| **Landing / marketing site** | `skills/design-craft/references/landing.md` | Domain restraint, fold discipline, real photos, anti-cliché copy |
+| **Web app / SaaS dashboard** | `skills/design-craft/references/web-app.md` | Elevation ladders, tabular nums, dense-row invariants, `DESIGN.md` memory |
+| **Mobile (Expo / React Native)** | `skills/design-craft/references/mobile-expo.md` | Native `Stack`/`NativeTabs`/`@expo/ui`, `FlashList`, Reanimated worklets |
+| **Mobile (SwiftUI / Compose)** | `skills/design-craft/references/mobile-native.md` | HIG / Liquid Glass, Material 3 dynamic color, zero cross-platform costume |
+| **Motion (any surface)** | `skills/design-craft/references/motion.md` | `ease-out` enters/exits, springs, compositor-only, subtraction gate |
+| **Patterns & brief (on demand)** | `skills/design-craft/references/patterns.md` | Component → use-case matrix, journey blueprints, photo scrims, Mode C originality check |
+
+## Rules
+
+1. **Lock a `DESIGN.md` Theme DNA and pre-build brief before writing UI.** On greenfield work
+   (or when no `DESIGN.md` exists), deal 3 non-slop OKLCH candidates from our 21-theme catalog via
+   `100x design_theme deal`, choose one, run the Mode C originality check in `references/patterns.md`
+   (borrow `<=1` major system per source; define one ownable signature move), and write `DESIGN.md`
+   + `:root` tokens before building screens. Never start from raw Tailwind defaults.
+   *Enforced by:* `100x design_theme deal --surface <surface> --domain <domain>` and
+   `100x design_slop_check --only slop-token-drift-hex-sprawl`
+
+2. **Ban AI-slop purple/indigo gradients, gradient text, and glow halos.** Never ship
+   `background-clip: text` gradients, purple/violet/indigo-to-blue/cyan gradients, or
+   `blur(>40px)` floating glow orbs unless explicitly specified by a client brand brief.
+   *Enforced by:* `100x design_slop_check --only slop-ai-gradient-palette,slop-glow-halo`
+
+3. **Use tinted OKLCH neutrals, a single disciplined accent, and 3-step surface ladders.**
+   Tint light/dark grounds (`chroma >= 0.0015`, never pure `#000`/`#fff`) toward the theme's hue,
+   keep `gray-on-color` contrast violations at zero, and prefer
+   tonal surface steps or 1px hairlines over heavy drop shadows and nested cards.
+   *Enforced by:* `100x design_slop_check --only slop-pure-absolute-stock-swatch,slop-gray-on-color,slop-nested-cards-side-stripe,slop-glassmorphism-heavy-shadow`
+
+4. **Pair intentional typography and kill eyebrow/emoji chrome.** Avoid monoculture
+   display fonts (`Inter`, `Roboto`, `Poppins`, `Space Grotesk`, `Geist`) unless paired
+   with a distinct display face or native OS stack; use tight negative display tracking
+   (`-0.02em` to `-0.04em`), `tabular-nums` on numbers, zero eyebrow kickers above
+   headings, and real vector icons (never emoji) for UI chrome.
+   *Enforced by:* `100x design_slop_check --only slop-overused-font,slop-eyebrow-kicker-spam,slop-emoji-as-icon`
+
+5. **Write concrete copy with zero fabricated proof or placeholder assets.** Ban AI
+   buzzwords (*elevate*, *seamless*, *supercharge*, *delve*, *unleash*, *revolutionize*),
+   invented metrics (`99.9% uptime`, `10x faster`, `50,000+ teams`), fake-human avatar
+   URLs (`pravatar`/`dicebear`), placeholder image hosts, and drawn browser chrome.
+   *Enforced by:* `100x design_slop_check --only slop-banned-copy-cliches,slop-fake-metrics-cast,slop-placeholder-assets-contacts,slop-copy-cadence-punctuation`
+
+6. **Keep motion crisp, compositor-only, and subtract noise.** Animate `transform` and
+   `opacity` only (ban `transition: all`, bounce easing, decorative pulsing dots, and
+   `ease-in` UI exits); stay under `300ms` for product UI; honour `prefers-reduced-motion`
+   and delete animations on 100+/day actions, keyboard shortcuts, and repeated scroll reveals.
+   *Enforced by:* `100x design_slop_check --only slop-motion-bounce-pulse,slop-a11y-focus-overflow-static`
+
+7. **Ship native idioms on mobile, never stretched web layouts.** In React Native/Expo,
+   use `FlashList`/`LegendList` (never `ScrollView` + `.map()`), native safe-area insets,
+   `Pressable` (never hover-only states), fluid layouts (no hardcoded `>=360px` widths),
+   and `@expo/ui` / `NativeTabs` / `formSheet`. On SwiftUI/Compose, follow HIG / Material 3
+   with zero cross-platform costume.
+   *Enforced by:* `100x design_slop_check --only slop-native-web-antipatterns`
+
+8. **Verify in a real viewport before calling a screen done.** On rendered web pages, run
+   the optional Chrome CDP sweep (`--url`) or inspect `1440×900` and `390×844` captures to
+   confirm WCAG AA contrast, zero 390px overflow, clear H1/body hierarchy, live images,
+   and `<=8%` accent sprawl (restrained posture).
+   *Enforced by:* `100x design_slop_check --url http://127.0.0.1:<port>` (when Chrome + dev server are running); otherwise `review`
+
+9. **Match visual drama to the business domain.** Reserve WebGL shaders and dark
+   atmospheric grounds for tech, developer-tool, and gaming surfaces; physical places,
+   hospitality, clinics, and shops lead with real photography, flat grounds, and typography.
+   *Enforced by:* convention
+
+## Verify
+
+Static checks are diff-scoped (~0.2s). Pass `--url` to add the live Chrome CDP sweep (~3s):
+
+```bash
+100x design_theme verify
+100x design_slop_check --base origin/main
+100x design_slop_check --base origin/main --strict   # also fail on advisory reflex tells
+```
+
+## Failure modes
+
+- **Purple-indigo SaaS clone:** `bg-slate-950` + `bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent` + `blur-3xl` orb → rejected by `slop-ai-gradient-palette` and `slop-glow-halo`.
+- **Buzzword & fake-proof hero:** *"Supercharge your workflow — trusted by 50,000+ teams with 99.9% uptime"* + `🚀` icons + `Learn more →` → rejected by `slop-banned-copy-cliches`, `slop-fake-metrics-cast`, `slop-emoji-as-icon`, and `slop-copy-cadence-punctuation`.
+- **Card-in-card & gray-on-color sludge:** Nested `.card` with `border-l-4 border-indigo-500 rounded-xl` and `bg-blue-600 text-slate-400` → rejected by `slop-nested-cards-side-stripe` and `slop-gray-on-color`.
+- **Stretched web page on Expo/RN:** `<ScrollView>{items.map(...)}</ScrollView>` with `width: 420`, `hover:bg-slate-800`, and no `SafeAreaView` → rejected by `slop-native-web-antipatterns`.
+
+## Scale
+
+`solo | small-team (2-10) | org (10+) | high-blast-radius`
+
+## Sources
+
+- `research/38-findings-anti-slop-design-corpus.md` (48 live Framer templates & flagship sites + 20-template dual-viewport component/journey/scrim/LCP audit via headless Chrome CDP)
+- `pbakaus/impeccable@2ef15b9:crates/foundation/src/registry.rs`, `pbakaus/impeccable@2ef15b9:crates/detect/src/regex_matchers.rs`, `pbakaus/impeccable@2ef15b9:skill/SKILL.src.md`
+- `Nutlope/hallmark@04977e1:skills/hallmark/references/gates.md`, `Nutlope/hallmark@04977e1:skills/hallmark/scripts/sloplint.mjs`, `Nutlope/hallmark@04977e1:skills/hallmark/scripts/sloplint-render.mjs`
+- `Leonxlnx/taste-skill@952435f:skills/taste-skill/SKILL.md`, `Leonxlnx/taste-skill@952435f:skills/taste-skill/scripts/copy-lint.mjs`, `Leonxlnx/taste-skill@952435f:skills/taste-skill/scripts/consistency.mjs`
+- `emilkowalski/skills@cdc447a:skills/emil-design-eng/SKILL.md`, `emilkowalski/skills@cdc447a:skills/animate/SKILL.md`, `emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`, `emilkowalski/skills@cdc447a:skills/remove-animations/SKILL.md`
+- `expo/skills@a857fb5:plugins/expo/skills/expo-design-system/references/native-slop.md`, `expo/skills@a857fb5:plugins/expo/skills/expo-ui/SKILL.md`
+- `vercel-labs/agent-skills@5a37a63:skills/web-design-guidelines/references/command.md`, `vercel-labs/agent-skills@5a37a63:skills/react-native-skills/AGENTS.md`
+- `VoltAgent/awesome-design-md@fcc7028:README.md`
