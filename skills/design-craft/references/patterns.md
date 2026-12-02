@@ -50,7 +50,7 @@ In the 20-template audit, **0/20** used purple/indigo AI gradients; **11/18** me
 --scrim-dual: linear-gradient(180deg, rgba(14, 14, 14, 0.35) 0%, rgba(14, 14, 14, 0.05) 40%, rgba(14, 14, 14, 0.92) 100%);
 
 /* 3. Directional left-text scrim (n=3: reodental, palazzo, kendi) — left copy over right photo subject */
---scrim-left: linear-gradient(270deg, rgba(18, 18, 18, 0) 0%, rgba(18, 18, 18, 0.70) 64%, #121212 100%);
+--scrim-left: linear-gradient(270deg, rgba(18, 18, 18, 0) 0%, rgba(18, 18, 18, 0.70) 64%, rgba(18, 18, 18, 1) 100%);
 
 /* 4. Analogous deep-canvas spotlight (n=3: metrivo, palazzo, auvr-n) — same hue (<=15° shift), zero neon glow */
 --wash-spotlight: radial-gradient(120% 90% at 50% 0%, var(--color-surface-2) 0%, var(--color-surface-1) 45%, var(--color-bg) 100%);
