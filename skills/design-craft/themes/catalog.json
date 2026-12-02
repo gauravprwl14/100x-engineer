@@ -1,0 +1,1609 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": {
+    "live_corpus": "framer_corpus_raw.json",
+    "reference_repos": [
+      "VoltAgent/awesome-design-md@fcc7028",
+      "Nutlope/hallmark@04977e1"
+    ]
+  },
+  "theme_count": 18,
+  "themes": [
+    {
+      "id": "editorial-paper",
+      "name": "Editorial Paper",
+      "surfaces": [
+        "landing",
+        "web-app"
+      ],
+      "domains": [
+        "publishing",
+        "ai-research",
+        "journalism",
+        "brand-story",
+        "consulting"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://www.anthropic.com",
+        "https://byline-letter.framer.website",
+        "https://margineditorial.framer.website",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/claude/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#faf7f0",
+          "oklch": "oklch(97.7% 0.0098 87.5)"
+        },
+        "surface_1": {
+          "hex": "#f1ece1",
+          "oklch": "oklch(94.4% 0.0156 86.4)"
+        },
+        "surface_2": {
+          "hex": "#e5dfd0",
+          "oklch": "oklch(90.4% 0.0211 88.7)"
+        },
+        "border": {
+          "hex": "#d2cab9",
+          "oklch": "oklch(84.1% 0.0248 85.8)"
+        },
+        "ink": {
+          "hex": "#191715",
+          "oklch": "oklch(20.6% 0.0050 67.5)"
+        },
+        "ink_muted": {
+          "hex": "#5a554c",
+          "oklch": "oklch(45.1% 0.0157 82.4)"
+        },
+        "accent": {
+          "hex": "#8a1e31",
+          "oklch": "oklch(42.1% 0.1424 16.4)"
+        },
+        "accent_ink": {
+          "hex": "#fdfbf7",
+          "oklch": "oklch(98.9% 0.0057 84.6)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 16.71,
+        "ink_on_surface_1": 15.17,
+        "ink_on_surface_2": 13.45,
+        "ink_muted_on_bg": 6.91,
+        "ink_muted_on_surface_1": 6.28,
+        "accent_ink_on_accent": 8.79,
+        "accent_on_bg": 8.49
+      },
+      "typography": {
+        "display": "Newsreader",
+        "body": "Instrument Sans",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 4.25,
+        "body_rem": 1.0625,
+        "h1_tracking": "-0.025em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "2px",
+        "radius_md": "4px",
+        "radius_lg": "8px",
+        "elevation_strategy": "hairline",
+        "density": "airy",
+        "max_width_px": 1160
+      },
+      "anti_patterns": [
+        "Pure #ffffff canvas or cold blue-gray drop shadows",
+        "Gradient pill buttons, frosted glass cards, or neon glow accents",
+        "Centered-everything SaaS hero grids that break editorial column asymmetry",
+        "Heavy weight-800 geometric display type in place of literary serif headlines"
+      ]
+    },
+    {
+      "id": "swiss-dark-obsidian",
+      "name": "Swiss Dark Obsidian",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "creative-agency",
+        "design-studio",
+        "product-launch",
+        "architecture",
+        "saas-marketing"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://atlasdesign.framer.ai",
+        "https://plat-form.framer.ai",
+        "https://www.framer.com"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0c0e12",
+          "oklch": "oklch(16.3% 0.0091 264.3)"
+        },
+        "surface_1": {
+          "hex": "#14171d",
+          "oklch": "oklch(20.4% 0.0129 264.2)"
+        },
+        "surface_2": {
+          "hex": "#1d212a",
+          "oklch": "oklch(24.8% 0.0182 266.2)"
+        },
+        "border": {
+          "hex": "#2b313e",
+          "oklch": "oklch(31.3% 0.0249 265.5)"
+        },
+        "ink": {
+          "hex": "#f3f5f8",
+          "oklch": "oklch(96.9% 0.0045 258.3)"
+        },
+        "ink_muted": {
+          "hex": "#9aa2b1",
+          "oklch": "oklch(71.1% 0.0237 263.2)"
+        },
+        "accent": {
+          "hex": "#ff5624",
+          "oklch": "oklch(67.8% 0.2133 36.0)"
+        },
+        "accent_ink": {
+          "hex": "#0c0e12",
+          "oklch": "oklch(16.3% 0.0091 264.3)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.69,
+        "ink_on_surface_1": 16.43,
+        "ink_on_surface_2": 14.75,
+        "ink_muted_on_bg": 7.52,
+        "ink_muted_on_surface_1": 6.99,
+        "accent_ink_on_accent": 6.08,
+        "accent_on_bg": 6.08
+      },
+      "typography": {
+        "display": "Golos Text",
+        "body": "Hanken Grotesk",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Golos+Text:wght@500;600;700&family=Hanken+Grotesk:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 5.25,
+        "body_rem": 1.0625,
+        "h1_tracking": "-0.045em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "0px",
+        "radius_md": "4px",
+        "radius_lg": "8px",
+        "elevation_strategy": "tonal-shift",
+        "density": "airy",
+        "max_width_px": 1320
+      },
+      "anti_patterns": [
+        "Purple-to-cyan radial mesh gradients or glowing neon box-shadows",
+        "Soft 24px+ rounded bubbly cards that fight Swiss rectilinear tension",
+        "Pure #000000 void background lacking cool obsidian surface hierarchy",
+        "Multiple competing accent colors instead of one surgical signal orange"
+      ]
+    },
+    {
+      "id": "architectural-sand",
+      "name": "Architectural Sand",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "architecture",
+        "interior-design",
+        "furniture",
+        "industrial-design",
+        "real-estate"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://formtecture.framer.website",
+        "https://kyodesign.framer.website",
+        "https://bergberg.framer.website",
+        "Nutlope/hallmark@04977e1:site/made/atelier-architect/tokens.css"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#eeebe4",
+          "oklch": "oklch(94.0% 0.0099 87.5)"
+        },
+        "surface_1": {
+          "hex": "#e4dfd6",
+          "oklch": "oklch(90.5% 0.0133 82.4)"
+        },
+        "surface_2": {
+          "hex": "#d8d2c6",
+          "oklch": "oklch(86.5% 0.0176 84.6)"
+        },
+        "border": {
+          "hex": "#c2bbb0",
+          "oklch": "oklch(79.5% 0.0172 79.3)"
+        },
+        "ink": {
+          "hex": "#1a1816",
+          "oklch": "oklch(21.1% 0.0050 67.6)"
+        },
+        "ink_muted": {
+          "hex": "#555049",
+          "oklch": "oklch(43.4% 0.0131 76.5)"
+        },
+        "accent": {
+          "hex": "#234a66",
+          "oklch": "oklch(39.4% 0.0650 242.1)"
+        },
+        "accent_ink": {
+          "hex": "#f5f4f0",
+          "oklch": "oklch(96.7% 0.0054 95.1)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 14.87,
+        "ink_on_surface_1": 13.34,
+        "ink_on_surface_2": 11.76,
+        "ink_muted_on_bg": 6.71,
+        "ink_muted_on_surface_1": 6.02,
+        "accent_ink_on_accent": 8.51,
+        "accent_on_bg": 7.86
+      },
+      "typography": {
+        "display": "Host Grotesk",
+        "body": "Hanken Grotesk",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Hanken+Grotesk:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 4.5,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.035em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "0px",
+        "radius_md": "0px",
+        "radius_lg": "2px",
+        "elevation_strategy": "tonal-shift",
+        "density": "airy",
+        "max_width_px": 1360
+      },
+      "anti_patterns": [
+        "White floating cards with drop shadows on top of warm limestone canvas",
+        "Pill-shaped buttons or playful bounce animations",
+        "Oversaturated primary accents exceeding 0.14 OKLCH chroma",
+        "Rounded image thumbnails instead of full-bleed sharp architectural plates"
+      ]
+    },
+    {
+      "id": "vermilion-poster",
+      "name": "Vermilion Swiss Poster",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "brand-portfolio",
+        "culture",
+        "events",
+        "music-festival",
+        "independent-studio"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://dexharlan.framer.website",
+        "https://kannelur.framer.website",
+        "https://agnos-wbs.framer.website",
+        "https://payflow-fintech-saas.framer.website"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f1f2ee",
+          "oklch": "oklch(95.9% 0.0054 117.9)"
+        },
+        "surface_1": {
+          "hex": "#e7e8e3",
+          "oklch": "oklch(92.9% 0.0068 115.7)"
+        },
+        "surface_2": {
+          "hex": "#dadcd5",
+          "oklch": "oklch(89.1% 0.0097 119.6)"
+        },
+        "border": {
+          "hex": "#bfc2b8",
+          "oklch": "oklch(80.9% 0.0142 120.3)"
+        },
+        "ink": {
+          "hex": "#111210",
+          "oklch": "oklch(18.0% 0.0043 128.7)"
+        },
+        "ink_muted": {
+          "hex": "#4f524c",
+          "oklch": "oklch(43.4% 0.0104 128.7)"
+        },
+        "accent": {
+          "hex": "#d13010",
+          "oklch": "oklch(56.3% 0.2011 32.6)"
+        },
+        "accent_ink": {
+          "hex": "#fcfcf9",
+          "oklch": "oklch(99.0% 0.0039 106.5)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 16.71,
+        "ink_on_surface_1": 15.25,
+        "ink_on_surface_2": 13.58,
+        "ink_muted_on_bg": 7.06,
+        "ink_muted_on_surface_1": 6.45,
+        "accent_ink_on_accent": 4.93,
+        "accent_on_bg": 4.51
+      },
+      "typography": {
+        "display": "Barlow Condensed",
+        "body": "Barlow",
+        "mono": "Space Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap",
+        "h1_rem": 6.0,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.02em",
+        "display_weight": 700
+      },
+      "geometry": {
+        "radius_sm": "0px",
+        "radius_md": "2px",
+        "radius_lg": "4px",
+        "elevation_strategy": "hairline",
+        "density": "balanced",
+        "max_width_px": 1360
+      },
+      "anti_patterns": [
+        "Soft pastel gradients or blur-backdrop glass navbars",
+        "Timid 32px H1 headlines that undermine poster-scale typographic hierarchy",
+        "Generic card boxes around every list item instead of exposed 1px structural rules",
+        "Positive wide tracking on condensed display headings"
+      ]
+    },
+    {
+      "id": "hardware-monochrome",
+      "name": "Hardware Monochrome",
+      "surfaces": [
+        "landing",
+        "web-app"
+      ],
+      "domains": [
+        "hardware",
+        "audio-gear",
+        "robotics",
+        "electronics",
+        "industrial-iot"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://teenage.engineering",
+        "https://primedecor.framer.website",
+        "https://fynora.framer.website",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/resend/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0e0f10",
+          "oklch": "oklch(16.8% 0.0027 248.0)"
+        },
+        "surface_1": {
+          "hex": "#17191b",
+          "oklch": "oklch(21.2% 0.0050 248.1)"
+        },
+        "surface_2": {
+          "hex": "#212427",
+          "oklch": "oklch(25.8% 0.0071 248.1)"
+        },
+        "border": {
+          "hex": "#31363b",
+          "oklch": "oklch(33.0% 0.0112 248.2)"
+        },
+        "ink": {
+          "hex": "#f1f2f3",
+          "oklch": "oklch(96.1% 0.0017 247.8)"
+        },
+        "ink_muted": {
+          "hex": "#9ca2a8",
+          "oklch": "oklch(70.9% 0.0111 248.0)"
+        },
+        "accent": {
+          "hex": "#e89818",
+          "oklch": "oklch(74.3% 0.1551 70.8)"
+        },
+        "accent_ink": {
+          "hex": "#110e07",
+          "oklch": "oklch(16.5% 0.0151 88.3)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.12,
+        "ink_on_surface_1": 15.73,
+        "ink_on_surface_2": 13.92,
+        "ink_muted_on_bg": 7.44,
+        "ink_muted_on_surface_1": 6.84,
+        "accent_ink_on_accent": 8.2,
+        "accent_on_bg": 8.16
+      },
+      "typography": {
+        "display": "Archivo",
+        "body": "IBM Plex Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 4.0,
+        "body_rem": 0.9375,
+        "h1_tracking": "-0.03em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "2px",
+        "radius_md": "4px",
+        "radius_lg": "8px",
+        "elevation_strategy": "hairline",
+        "density": "compact",
+        "max_width_px": 1280
+      },
+      "anti_patterns": [
+        "Decorative serif italics or lifestyle blog whitespace",
+        "Ambient glow halos or multi-stop iridescent gradients on product renders",
+        "Oversized 20px+ pill radii that break machined hardware chassis geometry",
+        "Proportional numerals on spec sheets instead of monospace tabular figures"
+      ]
+    },
+    {
+      "id": "botanical-craft",
+      "name": "Botanical Craft Linen",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "food-beverage",
+        "sustainability",
+        "artisan-ecommerce",
+        "wellness",
+        "climate-tech"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://metrivo.framer.website",
+        "https://scoop-store.framer.website",
+        "https://scissor.framer.website",
+        "Nutlope/hallmark@04977e1:site/made/furrow-farm-shop/tokens.css"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f1f3ea",
+          "oklch": "oklch(96.0% 0.0121 116.8)"
+        },
+        "surface_1": {
+          "hex": "#e6eadb",
+          "oklch": "oklch(93.0% 0.0204 118.9)"
+        },
+        "surface_2": {
+          "hex": "#d8dec8",
+          "oklch": "oklch(89.0% 0.0302 119.4)"
+        },
+        "border": {
+          "hex": "#bec7ab",
+          "oklch": "oklch(81.5% 0.0395 121.8)"
+        },
+        "ink": {
+          "hex": "#192414",
+          "oklch": "oklch(24.5% 0.0331 136.2)"
+        },
+        "ink_muted": {
+          "hex": "#4d5946",
+          "oklch": "oklch(44.8% 0.0338 134.0)"
+        },
+        "accent": {
+          "hex": "#4b6612",
+          "oklch": "oklch(47.2% 0.1116 126.5)"
+        },
+        "accent_ink": {
+          "hex": "#f8faf4",
+          "oklch": "oklch(98.2% 0.0082 121.6)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 14.38,
+        "ink_on_surface_1": 13.16,
+        "ink_on_surface_2": 11.66,
+        "ink_muted_on_bg": 6.62,
+        "ink_muted_on_surface_1": 6.06,
+        "accent_ink_on_accent": 6.22,
+        "accent_on_bg": 5.84
+      },
+      "typography": {
+        "display": "Lora",
+        "body": "Figtree",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 4.25,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.025em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "6px",
+        "radius_md": "12px",
+        "radius_lg": "20px",
+        "elevation_strategy": "tonal-shift",
+        "density": "airy",
+        "max_width_px": 1200
+      },
+      "anti_patterns": [
+        "Cold sterile #ffffff backgrounds or synthetic neon lime greens",
+        "Sharp 0px brutalist tables or dense enterprise sidebar chrome",
+        "Heavy black drop shadows instead of quiet sage-tinted tonal wells",
+        "Tech-startup jargon badges and pulsing status dots"
+      ]
+    },
+    {
+      "id": "nocturne-hospitality",
+      "name": "Nocturne Brass & Espresso",
+      "surfaces": [
+        "landing"
+      ],
+      "domains": [
+        "fine-dining",
+        "boutique-hotel",
+        "luxury-retail",
+        "wine-spirits",
+        "private-club"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://palazzo.framer.website",
+        "https://bordo.framer.website",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/oura/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#12110f",
+          "oklch": "oklch(17.8% 0.0043 84.6)"
+        },
+        "surface_1": {
+          "hex": "#1c1a17",
+          "oklch": "oklch(21.9% 0.0065 78.2)"
+        },
+        "surface_2": {
+          "hex": "#26231f",
+          "oklch": "oklch(25.8% 0.0086 75.2)"
+        },
+        "border": {
+          "hex": "#38332c",
+          "oklch": "oklch(32.4% 0.0140 76.4)"
+        },
+        "ink": {
+          "hex": "#f2ece2",
+          "oklch": "oklch(94.5% 0.0148 80.7)"
+        },
+        "ink_muted": {
+          "hex": "#aba294",
+          "oklch": "oklch(71.6% 0.0224 79.0)"
+        },
+        "accent": {
+          "hex": "#d6ae68",
+          "oklch": "oklch(77.2% 0.1000 80.4)"
+        },
+        "accent_ink": {
+          "hex": "#14110c",
+          "oklch": "oklch(17.9% 0.0110 80.5)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 16.06,
+        "ink_on_surface_1": 14.78,
+        "ink_on_surface_2": 13.31,
+        "ink_muted_on_bg": 7.48,
+        "ink_muted_on_surface_1": 6.88,
+        "accent_ink_on_accent": 9.07,
+        "accent_on_bg": 9.09
+      },
+      "typography": {
+        "display": "Cormorant Garamond",
+        "body": "Geist",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Geist:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 4.75,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.015em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "2px",
+        "radius_md": "6px",
+        "radius_lg": "12px",
+        "elevation_strategy": "hairline",
+        "density": "airy",
+        "max_width_px": 1180
+      },
+      "anti_patterns": [
+        "Cool blue-black SaaS surfaces that clash with warm espresso/gold undertones",
+        "Saturated neon yellow-gold or metallic CSS linear-gradient text",
+        "Cramped multi-column feature cards with emoji bullet lists",
+        "Heavy bold body text (weight >= 600) on dark backgrounds"
+      ]
+    },
+    {
+      "id": "graphite-linear",
+      "name": "Graphite Precision Workspace",
+      "surfaces": [
+        "web-app",
+        "landing"
+      ],
+      "domains": [
+        "issue-tracker",
+        "developer-platform",
+        "project-management",
+        "ai-ide",
+        "productivity-app"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://linear.app",
+        "https://www.raycast.com",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/linear.app/DESIGN.md",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/raycast/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0a0c0f",
+          "oklch": "oklch(15.3% 0.0072 258.4)"
+        },
+        "surface_1": {
+          "hex": "#12151b",
+          "oklch": "oklch(19.5% 0.0130 264.2)"
+        },
+        "surface_2": {
+          "hex": "#1a1f28",
+          "oklch": "oklch(23.8% 0.0189 262.1)"
+        },
+        "border": {
+          "hex": "#262d3a",
+          "oklch": "oklch(29.6% 0.0257 262.7)"
+        },
+        "ink": {
+          "hex": "#f2f4f8",
+          "oklch": "oklch(96.7% 0.0058 264.5)"
+        },
+        "ink_muted": {
+          "hex": "#939dae",
+          "oklch": "oklch(69.4% 0.0275 261.1)"
+        },
+        "accent": {
+          "hex": "#5aa2ff",
+          "oklch": "oklch(70.7% 0.1550 255.7)"
+        },
+        "accent_ink": {
+          "hex": "#071324",
+          "oklch": "oklch(18.6% 0.0392 256.8)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.78,
+        "ink_on_surface_1": 16.6,
+        "ink_on_surface_2": 15.01,
+        "ink_muted_on_bg": 7.16,
+        "ink_muted_on_surface_1": 6.68,
+        "accent_ink_on_accent": 7.14,
+        "accent_on_bg": 7.5
+      },
+      "typography": {
+        "display": "Manrope",
+        "body": "IBM Plex Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 3.0,
+        "body_rem": 0.875,
+        "h1_tracking": "-0.03em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "4px",
+        "radius_md": "8px",
+        "radius_lg": "12px",
+        "elevation_strategy": "hairline",
+        "density": "compact",
+        "max_width_px": 1280
+      },
+      "anti_patterns": [
+        "Purple-violet AI slop gradients or glowing aurora backdrops behind app chrome",
+        "Large ambient drop shadows instead of crisp 1px graphite hairlines",
+        "Oversized padding and 18px+ body copy in data-dense operational views",
+        "Multiple bright badge colors competing with focused keyboard-first workflows"
+      ]
+    },
+    {
+      "id": "crisp-saas-light",
+      "name": "Crisp SaaS Operational Light",
+      "surfaces": [
+        "web-app",
+        "landing"
+      ],
+      "domains": [
+        "cloud-infra",
+        "b2b-saas",
+        "billing",
+        "analytics",
+        "design-systems"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://vercel.com",
+        "https://stripe.com",
+        "https://www.figma.com",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/vercel/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f8f9fa",
+          "oklch": "oklch(98.2% 0.0017 247.8)"
+        },
+        "surface_1": {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.0000 0)"
+        },
+        "surface_2": {
+          "hex": "#eef1f4",
+          "oklch": "oklch(95.7% 0.0052 247.9)"
+        },
+        "border": {
+          "hex": "#d5dce3",
+          "oklch": "oklch(89.1% 0.0122 248.0)"
+        },
+        "ink": {
+          "hex": "#12161c",
+          "oklch": "oklch(19.9% 0.0136 258.4)"
+        },
+        "ink_muted": {
+          "hex": "#515b67",
+          "oklch": "oklch(46.7% 0.0232 253.0)"
+        },
+        "accent": {
+          "hex": "#0069a6",
+          "oklch": "oklch(50.3% 0.1257 244.7)"
+        },
+        "accent_ink": {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.0000 0)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.21,
+        "ink_on_surface_1": 18.15,
+        "ink_on_surface_2": 16.01,
+        "ink_muted_on_bg": 6.55,
+        "ink_muted_on_surface_1": 6.9,
+        "accent_ink_on_accent": 5.88,
+        "accent_on_bg": 5.58
+      },
+      "typography": {
+        "display": "Schibsted Grotesk",
+        "body": "IBM Plex Sans",
+        "mono": "Geist Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap",
+        "h1_rem": 3.25,
+        "body_rem": 0.9375,
+        "h1_tracking": "-0.035em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "4px",
+        "radius_md": "6px",
+        "radius_lg": "10px",
+        "elevation_strategy": "hairline",
+        "density": "balanced",
+        "max_width_px": 1240
+      },
+      "anti_patterns": [
+        "Heavy SaaS purple/indigo gradients on hero cards or CTA buttons",
+        "Nested bordered cards inside bordered cards creating visual grid noise",
+        "Thick fuzzy drop shadows replacing clean 1px slate borders",
+        "Decorative marketing illustrations inside operational dashboard headers"
+      ]
+    },
+    {
+      "id": "parchment-product",
+      "name": "Warm Parchment Knowledge SaaS",
+      "surfaces": [
+        "web-app",
+        "landing"
+      ],
+      "domains": [
+        "knowledge-base",
+        "product-analytics",
+        "documentation",
+        "crm",
+        "collaborative-docs"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://posthog.com",
+        "https://www.anthropic.com",
+        "https://daylo.framer.ai",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/posthog/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f2f1ea",
+          "oklch": "oklch(95.7% 0.0093 100.0)"
+        },
+        "surface_1": {
+          "hex": "#faf9f4",
+          "oklch": "oklch(98.2% 0.0067 97.4)"
+        },
+        "surface_2": {
+          "hex": "#e6e4da",
+          "oklch": "oklch(91.8% 0.0136 97.5)"
+        },
+        "border": {
+          "hex": "#cdcabd",
+          "oklch": "oklch(83.8% 0.0181 96.1)"
+        },
+        "ink": {
+          "hex": "#1f201a",
+          "oklch": "oklch(24.0% 0.0112 114.9)"
+        },
+        "ink_muted": {
+          "hex": "#56574c",
+          "oklch": "oklch(45.2% 0.0175 111.3)"
+        },
+        "accent": {
+          "hex": "#945900",
+          "oklch": "oklch(51.9% 0.1151 66.6)"
+        },
+        "accent_ink": {
+          "hex": "#fdfcf8",
+          "oklch": "oklch(99.1% 0.0054 95.1)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 14.49,
+        "ink_on_surface_1": 15.57,
+        "ink_on_surface_2": 12.87,
+        "ink_muted_on_bg": 6.48,
+        "ink_muted_on_surface_1": 6.96,
+        "accent_ink_on_accent": 5.55,
+        "accent_on_bg": 5.03
+      },
+      "typography": {
+        "display": "Source Serif 4",
+        "body": "Hanken Grotesk",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 2.75,
+        "body_rem": 0.9375,
+        "h1_tracking": "-0.02em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "4px",
+        "radius_md": "6px",
+        "radius_lg": "10px",
+        "elevation_strategy": "hairline",
+        "density": "balanced",
+        "max_width_px": 1220
+      },
+      "anti_patterns": [
+        "Cold blue-gray Tailwind slate neutrals mixed onto warm oat parchment",
+        "Bright saturated yellow buttons with illegible white text",
+        "Overly dramatic 5rem marketing headlines inside workspace app views",
+        "Glassmorphism overlays that muddy reading surfaces"
+      ]
+    },
+    {
+      "id": "terminal-slate-devtool",
+      "name": "Terminal Slate Devtool",
+      "surfaces": [
+        "web-app",
+        "landing"
+      ],
+      "domains": [
+        "database",
+        "cli-tools",
+        "api-infrastructure",
+        "observability",
+        "security"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://resend.com",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/supabase/DESIGN.md",
+        "Nutlope/hallmark@04977e1:site/made/cobalt-database-client/tokens.css",
+        "Nutlope/hallmark@04977e1:site/made/terminal-migrations-cli/tokens.css"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0b0e11",
+          "oklch": "oklch(16.2% 0.0080 248.3)"
+        },
+        "surface_1": {
+          "hex": "#12171d",
+          "oklch": "oklch(20.2% 0.0143 253.2)"
+        },
+        "surface_2": {
+          "hex": "#1a212a",
+          "oklch": "oklch(24.5% 0.0201 254.9)"
+        },
+        "border": {
+          "hex": "#26313e",
+          "oklch": "oklch(30.9% 0.0279 252.9)"
+        },
+        "ink": {
+          "hex": "#ecf2f8",
+          "oklch": "oklch(95.8% 0.0103 247.9)"
+        },
+        "ink_muted": {
+          "hex": "#8e9eae",
+          "oklch": "oklch(69.2% 0.0298 248.3)"
+        },
+        "accent": {
+          "hex": "#34d399",
+          "oklch": "oklch(77.3% 0.1535 163.2)"
+        },
+        "accent_ink": {
+          "hex": "#061b12",
+          "oklch": "oklch(20.1% 0.0332 163.3)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.16,
+        "ink_on_surface_1": 15.97,
+        "ink_on_surface_2": 14.38,
+        "ink_muted_on_bg": 7.05,
+        "ink_muted_on_surface_1": 6.56,
+        "accent_ink_on_accent": 9.31,
+        "accent_on_bg": 10.07
+      },
+      "typography": {
+        "display": "Familjen Grotesk",
+        "body": "IBM Plex Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 3.25,
+        "body_rem": 0.875,
+        "h1_tracking": "-0.03em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "3px",
+        "radius_md": "6px",
+        "radius_lg": "8px",
+        "elevation_strategy": "hairline",
+        "density": "compact",
+        "max_width_px": 1280
+      },
+      "anti_patterns": [
+        "Neon green hacker-movie scanlines or CRT phosphor glow shadows",
+        "Purple/indigo AI accents on developer consoles",
+        "Soft 20px+ consumer-app corner radii on logs, tables, or code panes",
+        "Non-tabular proportional fonts inside metrics, latencies, or JSON payloads"
+      ]
+    },
+    {
+      "id": "fintech-clarity-light",
+      "name": "Fintech Clarity Ledger",
+      "surfaces": [
+        "web-app",
+        "landing"
+      ],
+      "domains": [
+        "fintech",
+        "treasury",
+        "payments",
+        "accounting",
+        "global-transfers"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://wise.com",
+        "https://fuse-fintech.framer.website",
+        "https://finqora.framer.website",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/wise/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f5f7f3",
+          "oklch": "oklch(97.4% 0.0057 128.5)"
+        },
+        "surface_1": {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.0000 0)"
+        },
+        "surface_2": {
+          "hex": "#e8eee3",
+          "oklch": "oklch(94.2% 0.0159 130.4)"
+        },
+        "border": {
+          "hex": "#cdd7c7",
+          "oklch": "oklch(86.7% 0.0242 133.5)"
+        },
+        "ink": {
+          "hex": "#0f1712",
+          "oklch": "oklch(19.5% 0.0156 157.2)"
+        },
+        "ink_muted": {
+          "hex": "#4b5a50",
+          "oklch": "oklch(45.2% 0.0247 156.1)"
+        },
+        "accent": {
+          "hex": "#0a6b52",
+          "oklch": "oklch(47.0% 0.0913 169.0)"
+        },
+        "accent_ink": {
+          "hex": "#f7faf6",
+          "oklch": "oklch(98.2% 0.0061 137.8)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 16.92,
+        "ink_on_surface_1": 18.24,
+        "ink_on_surface_2": 15.43,
+        "ink_muted_on_bg": 6.77,
+        "ink_muted_on_surface_1": 7.3,
+        "accent_ink_on_accent": 6.16,
+        "accent_on_bg": 6.02
+      },
+      "typography": {
+        "display": "Red Hat Display",
+        "body": "Figtree",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 3.5,
+        "body_rem": 0.9375,
+        "h1_tracking": "-0.025em",
+        "display_weight": 700
+      },
+      "geometry": {
+        "radius_sm": "6px",
+        "radius_md": "10px",
+        "radius_lg": "16px",
+        "elevation_strategy": "hairline",
+        "density": "balanced",
+        "max_width_px": 1240
+      },
+      "anti_patterns": [
+        "Light lime-green text on white backgrounds failing WCAG AA contrast",
+        "Ambiguous unaligned currency columns without tabular-nums",
+        "Playful pastel gradients or decorative confetti in transaction ledgers",
+        "Low-contrast muted borders that obscure table row separation"
+      ]
+    },
+    {
+      "id": "ios-crisp-light",
+      "name": "iOS Crisp System Light",
+      "surfaces": [
+        "mobile-expo",
+        "mobile-native"
+      ],
+      "domains": [
+        "utility-app",
+        "productivity-mobile",
+        "messaging",
+        "notes",
+        "health-tracker"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://lunera.framer.ai",
+        "https://layers.to",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/apple/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#eceff6",
+          "oklch": "oklch(95.2% 0.0099 267.4)"
+        },
+        "surface_1": {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.0000 0)"
+        },
+        "surface_2": {
+          "hex": "#dfe4ef",
+          "oklch": "oklch(91.8% 0.0159 266.3)"
+        },
+        "border": {
+          "hex": "#c9d0e0",
+          "oklch": "oklch(85.7% 0.0234 266.9)"
+        },
+        "ink": {
+          "hex": "#13161d",
+          "oklch": "oklch(20.0% 0.0148 266.8)"
+        },
+        "ink_muted": {
+          "hex": "#50586a",
+          "oklch": "oklch(46.0% 0.0311 266.3)"
+        },
+        "accent": {
+          "hex": "#0c53d6",
+          "oklch": "oklch(49.2% 0.2114 261.8)"
+        },
+        "accent_ink": {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.0000 0)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 15.72,
+        "ink_on_surface_1": 18.1,
+        "ink_on_surface_2": 14.21,
+        "ink_muted_on_bg": 6.19,
+        "ink_muted_on_surface_1": 7.13,
+        "accent_ink_on_accent": 6.51,
+        "accent_on_bg": 5.66
+      },
+      "typography": {
+        "display": "Albert Sans",
+        "body": "Albert Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 2.125,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.025em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "8px",
+        "radius_md": "14px",
+        "radius_lg": "20px",
+        "elevation_strategy": "tonal-shift",
+        "density": "balanced",
+        "max_width_px": 430
+      },
+      "anti_patterns": [
+        "Web-style heavy drop shadows on grouped iOS list cells instead of tonal grouping",
+        "Custom hamburger drawers replacing native bottom tab bar navigation",
+        "Touch targets smaller than 44x44pt or dense desktop table rows",
+        "Purple-pink gradient headers instead of clean translucent navigation chrome"
+      ]
+    },
+    {
+      "id": "ios-crisp-dark",
+      "name": "iOS Crisp System Dark",
+      "surfaces": [
+        "mobile-expo",
+        "mobile-native"
+      ],
+      "domains": [
+        "utility-app",
+        "developer-mobile",
+        "crypto-wallet",
+        "smart-home",
+        "reader-app"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://arc.net",
+        "https://plat-form.framer.ai",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/apple/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0b0c10",
+          "oklch": "oklch(15.5% 0.0087 274.3)"
+        },
+        "surface_1": {
+          "hex": "#16181f",
+          "oklch": "oklch(21.0% 0.0142 272.6)"
+        },
+        "surface_2": {
+          "hex": "#212530",
+          "oklch": "oklch(26.5% 0.0214 269.3)"
+        },
+        "border": {
+          "hex": "#2f3545",
+          "oklch": "oklch(33.0% 0.0296 268.7)"
+        },
+        "ink": {
+          "hex": "#f3f5f9",
+          "oklch": "oklch(97.0% 0.0057 264.5)"
+        },
+        "ink_muted": {
+          "hex": "#9aa2b4",
+          "oklch": "oklch(71.2% 0.0277 266.5)"
+        },
+        "accent": {
+          "hex": "#38bdf8",
+          "oklch": "oklch(75.4% 0.1390 232.7)"
+        },
+        "accent_ink": {
+          "hex": "#061924",
+          "oklch": "oklch(20.3% 0.0335 236.3)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.91,
+        "ink_on_surface_1": 16.24,
+        "ink_on_surface_2": 14.02,
+        "ink_muted_on_bg": 7.63,
+        "ink_muted_on_surface_1": 6.92,
+        "accent_ink_on_accent": 8.36,
+        "accent_on_bg": 9.12
+      },
+      "typography": {
+        "display": "Albert Sans",
+        "body": "Albert Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+        "h1_rem": 2.125,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.025em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "8px",
+        "radius_md": "14px",
+        "radius_lg": "20px",
+        "elevation_strategy": "tonal-shift",
+        "density": "balanced",
+        "max_width_px": 430
+      },
+      "anti_patterns": [
+        "Inverted light-mode shadows (dark shadows are invisible on dark OLED sheets)",
+        "Glowing neon outlines around cards instead of clean surface lightness elevation",
+        "Pure #ffffff high-glare body copy instead of softly tinted off-white ink",
+        "Cramped multi-column grids on narrow 390px mobile viewports"
+      ]
+    },
+    {
+      "id": "hospitality-terracotta-mobile",
+      "name": "Warm Hospitality Mobile",
+      "surfaces": [
+        "mobile-expo",
+        "mobile-native",
+        "landing"
+      ],
+      "domains": [
+        "travel",
+        "hospitality",
+        "food-delivery",
+        "local-booking",
+        "lifestyle-consumer"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://freshbox.framer.website",
+        "https://elvarique.framer.website",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/airbnb/DESIGN.md",
+        "Nutlope/hallmark@04977e1:site/made/bloom-swim-school/tokens.css"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#faf2e7",
+          "oklch": "oklch(96.4% 0.0169 76.1)"
+        },
+        "surface_1": {
+          "hex": "#fffdf9",
+          "oklch": "oklch(99.4% 0.0057 84.6)"
+        },
+        "surface_2": {
+          "hex": "#efe2d1",
+          "oklch": "oklch(91.9% 0.0268 74.7)"
+        },
+        "border": {
+          "hex": "#dbc9b2",
+          "oklch": "oklch(84.5% 0.0371 74.0)"
+        },
+        "ink": {
+          "hex": "#211913",
+          "oklch": "oklch(22.1% 0.0171 58.6)"
+        },
+        "ink_muted": {
+          "hex": "#635447",
+          "oklch": "oklch(45.7% 0.0285 62.9)"
+        },
+        "accent": {
+          "hex": "#c82d46",
+          "oklch": "oklch(55.0% 0.1897 17.8)"
+        },
+        "accent_ink": {
+          "hex": "#fffbf7",
+          "oklch": "oklch(99.0% 0.0068 67.7)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 15.6,
+        "ink_on_surface_1": 17.04,
+        "ink_on_surface_2": 13.58,
+        "ink_muted_on_bg": 6.55,
+        "ink_muted_on_surface_1": 7.15,
+        "accent_ink_on_accent": 5.2,
+        "accent_on_bg": 4.83
+      },
+      "typography": {
+        "display": "Bricolage Grotesque",
+        "body": "Figtree",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 2.25,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.025em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "10px",
+        "radius_md": "16px",
+        "radius_lg": "24px",
+        "elevation_strategy": "soft-ambient",
+        "density": "airy",
+        "max_width_px": 430
+      },
+      "anti_patterns": [
+        "Cold clinical blue-gray surfaces that strip away hospitality warmth",
+        "Zero-radius sharp brutalist cards around photography and menus",
+        "Tiny clipped listing photos instead of full-width aspect-locked hero imagery",
+        "Dense technical monospace labels for consumer booking copy"
+      ]
+    },
+    {
+      "id": "fintech-trust-mobile",
+      "name": "Fintech Trust Navy Mobile",
+      "surfaces": [
+        "mobile-expo",
+        "mobile-native",
+        "web-app"
+      ],
+      "domains": [
+        "neobank",
+        "personal-finance",
+        "investing",
+        "insurance",
+        "payments-mobile"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://monzo.com",
+        "https://taffy.framer.website",
+        "https://habitline-wbs.framer.website",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/mercury/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f4f6f9",
+          "oklch": "oklch(97.2% 0.0045 258.3)"
+        },
+        "surface_1": {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.0000 0)"
+        },
+        "surface_2": {
+          "hex": "#e7edf3",
+          "oklch": "oklch(94.3% 0.0103 247.9)"
+        },
+        "border": {
+          "hex": "#cdd8e3",
+          "oklch": "oklch(87.7% 0.0193 248.0)"
+        },
+        "ink": {
+          "hex": "#0f1c26",
+          "oklch": "oklch(22.0% 0.0269 242.6)"
+        },
+        "ink_muted": {
+          "hex": "#4b5e6d",
+          "oklch": "oklch(47.2% 0.0337 242.2)"
+        },
+        "accent": {
+          "hex": "#0e5166",
+          "oklch": "oklch(40.6% 0.0712 224.7)"
+        },
+        "accent_ink": {
+          "hex": "#f7fbfc",
+          "oklch": "oklch(98.5% 0.0045 214.3)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 15.97,
+        "ink_on_surface_1": 17.29,
+        "ink_on_surface_2": 14.66,
+        "ink_muted_on_bg": 6.21,
+        "ink_muted_on_surface_1": 6.73,
+        "accent_ink_on_accent": 8.44,
+        "accent_on_bg": 8.12
+      },
+      "typography": {
+        "display": "Outfit",
+        "body": "Hanken Grotesk",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 2.25,
+        "body_rem": 0.9375,
+        "h1_tracking": "-0.02em",
+        "display_weight": 600
+      },
+      "geometry": {
+        "radius_sm": "8px",
+        "radius_md": "12px",
+        "radius_lg": "18px",
+        "elevation_strategy": "hairline",
+        "density": "balanced",
+        "max_width_px": 430
+      },
+      "anti_patterns": [
+        "Gamified neon gradients or slot-machine confetti on financial balances",
+        "Red/green-only delta indicators without directional sign (+/-) or icon cues",
+        "Low-contrast ghost buttons for primary transfer or payment confirmations",
+        "Jittery proportional numbers in account balances and transaction feeds"
+      ]
+    },
+    {
+      "id": "nocturne-media-mobile",
+      "name": "Nocturne Media & Events Mobile",
+      "surfaces": [
+        "mobile-expo",
+        "mobile-native",
+        "landing"
+      ],
+      "domains": [
+        "music-streaming",
+        "podcasts",
+        "live-events",
+        "ticketing",
+        "cinema-media"
+      ],
+      "polarity": "dark",
+      "provenance": [
+        "https://www.raycast.com",
+        "https://arc.net",
+        "Nutlope/hallmark@04977e1:site/made/midnight-jazz-club/tokens.css",
+        "VoltAgent/awesome-design-md@fcc7028:design-md/spotify/DESIGN.md"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#0f0c11",
+          "oklch": "oklch(16.1% 0.0115 311.8)"
+        },
+        "surface_1": {
+          "hex": "#1a151d",
+          "oklch": "oklch(20.5% 0.0173 312.8)"
+        },
+        "surface_2": {
+          "hex": "#261f2b",
+          "oklch": "oklch(25.3% 0.0244 310.9)"
+        },
+        "border": {
+          "hex": "#392f40",
+          "oklch": "oklch(32.3% 0.0325 311.1)"
+        },
+        "ink": {
+          "hex": "#f7f2f6",
+          "oklch": "oklch(96.6% 0.0075 332.1)"
+        },
+        "ink_muted": {
+          "hex": "#ad9fb2",
+          "oklch": "oklch(72.1% 0.0313 317.2)"
+        },
+        "accent": {
+          "hex": "#ff4d79",
+          "oklch": "oklch(68.1% 0.2140 10.4)"
+        },
+        "accent_ink": {
+          "hex": "#14050a",
+          "oklch": "oklch(14.5% 0.0308 357.9)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 17.56,
+        "ink_on_surface_1": 16.24,
+        "ink_on_surface_2": 14.46,
+        "ink_muted_on_bg": 7.75,
+        "ink_muted_on_surface_1": 7.17,
+        "accent_ink_on_accent": 6.24,
+        "accent_on_bg": 6.1
+      },
+      "typography": {
+        "display": "Syne",
+        "body": "Epilogue",
+        "mono": "Space Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=Epilogue:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap",
+        "h1_rem": 2.5,
+        "body_rem": 0.9375,
+        "h1_tracking": "-0.03em",
+        "display_weight": 700
+      },
+      "geometry": {
+        "radius_sm": "8px",
+        "radius_md": "14px",
+        "radius_lg": "22px",
+        "elevation_strategy": "tonal-shift",
+        "density": "compact",
+        "max_width_px": 430
+      },
+      "anti_patterns": [
+        "Bright white modal sheets flashing over dark playback/event screens",
+        "Generic purple/blue AI gradients competing with album art and stage photography",
+        "Heavy bordered boxes around media tiles instead of edge-to-edge artwork + tonal decks",
+        "Tiny scrubber or play controls below 44pt hit targets"
+      ]
+    },
+    {
+      "id": "wellness-botanical-mobile",
+      "name": "Calm Botanical Wellness Mobile",
+      "surfaces": [
+        "mobile-expo",
+        "mobile-native",
+        "landing"
+      ],
+      "domains": [
+        "meditation",
+        "mental-health",
+        "fitness-recovery",
+        "habit-tracker",
+        "telehealth"
+      ],
+      "polarity": "light",
+      "provenance": [
+        "https://habitline-wbs.framer.website",
+        "https://metrivo.framer.website",
+        "Nutlope/hallmark@04977e1:site/made/ribbon-meditation-app/tokens.css"
+      ],
+      "palette": {
+        "bg": {
+          "hex": "#f2f6f5",
+          "oklch": "oklch(97.0% 0.0044 179.7)"
+        },
+        "surface_1": {
+          "hex": "#fcfefd",
+          "oklch": "oklch(99.5% 0.0025 165.1)"
+        },
+        "surface_2": {
+          "hex": "#e3ecea",
+          "oklch": "oklch(93.6% 0.0100 181.4)"
+        },
+        "border": {
+          "hex": "#c5d6d3",
+          "oklch": "oklch(86.2% 0.0188 184.2)"
+        },
+        "ink": {
+          "hex": "#132224",
+          "oklch": "oklch(23.9% 0.0208 206.5)"
+        },
+        "ink_muted": {
+          "hex": "#485d60",
+          "oklch": "oklch(46.2% 0.0259 207.1)"
+        },
+        "accent": {
+          "hex": "#13616b",
+          "oklch": "oklch(45.3% 0.0720 208.1)"
+        },
+        "accent_ink": {
+          "hex": "#f5fbfc",
+          "oklch": "oklch(98.4% 0.0065 208.8)"
+        }
+      },
+      "wcag_verified": {
+        "ink_on_bg": 15.04,
+        "ink_on_surface_1": 16.17,
+        "ink_on_surface_2": 13.61,
+        "ink_muted_on_bg": 6.4,
+        "ink_muted_on_surface_1": 6.89,
+        "accent_ink_on_accent": 6.81,
+        "accent_on_bg": 6.53
+      },
+      "typography": {
+        "display": "Newsreader",
+        "body": "Figtree",
+        "mono": "IBM Plex Mono",
+        "google_fonts_url": "https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+        "h1_rem": 2.375,
+        "body_rem": 1.0,
+        "h1_tracking": "-0.02em",
+        "display_weight": 500
+      },
+      "geometry": {
+        "radius_sm": "10px",
+        "radius_md": "16px",
+        "radius_lg": "24px",
+        "elevation_strategy": "tonal-shift",
+        "density": "airy",
+        "max_width_px": 430
+      },
+      "anti_patterns": [
+        "Harsh high-arousal neon reds/oranges or urgent streak-shaming badges",
+        "Pure stark #ffffff sheets with hard black 1px borders",
+        "Dense multi-metric grids crowding calm single-focus breathing or check-in screens",
+        "Springy overshoot bounces instead of slow ease-out transitions"
+      ]
+    }
+  ]
+}

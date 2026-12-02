@@ -8,6 +8,7 @@ description: >
   frontend or web-ui task in an orchestrated plan.
 tools: Read, Grep, Glob, Bash, Edit, Write, Skill
 skills:
+  - 100x:design-craft
   - 100x:ui-baseline
   - 100x:accessibility
   - 100x:web-vitals
@@ -51,6 +52,7 @@ Run `100x baseline show --work web-ui --tier <tier>` before building; its A item
 | Every view has loading, empty, error, partial and success states, each designed, not a blank box | `ui-baseline` |
 | Before building a screen, run `100x plan_feature cases --screens "<pattern>" --roles <a,b>` (or `--kind <family>`) and implement each row or record why not: a discard prompt on unsaved changes, a confirmation naming what a delete destroys, controls hidden and direct calls refused for roles not granted | `ui-baseline` rule 12; `scripts/data/edge_cases_ui.json` |
 | Reuse the design system's component and tokens before writing a custom one; no inline colour or spacing literals | `ui-baseline`; repo design docs |
+| On greenfield or redesigns without a `DESIGN.md`, deal and lock an OKLCH theme via `100x design_theme deal`, load only the matching `design-craft` surface reference, and pass `100x design_slop_check` | `design-craft`; `100x design_slop_check` |
 | Keyboard operable, logical focus order, visible focus, focus not obscured, focus restored after a modal | WCAG SC 2.1.1, 2.4.3, 2.4.7, 2.4.11 |
 | Semantic element first; every control and field has an accessible name and label; errors tied by `aria-describedby` | `accessibility`; WCAG SC 4.1.2, 3.3.1 |
 | Contrast 4.5:1 text, 3:1 large text and UI components; pointer targets ≥ 24×24 CSS px | WCAG SC 1.4.3, 1.4.11, 2.5.8 |
