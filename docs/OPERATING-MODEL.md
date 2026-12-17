@@ -428,4 +428,6 @@ review of their reports.
 Everything a person reads — PR descriptions, commit messages, review comments and replies,
 markdown docs and specs, READMEs, reports, chat answers and inline code comments — follows
 [`docs/WRITING.md`](WRITING.md). PR text is always English. §9 adds the index rules for
-generated documents.
+generated documents. A turn that delegated work ends with WRITING.md's closing report (Done,
+Decided for you, Needs you, Next), enforced by `hooks/closing_report.py`; a long prompt with
+several requests gets them listed back by `hooks/prompt_checklist.py`.

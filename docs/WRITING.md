@@ -75,6 +75,23 @@ Enforced by `review-comment-no-severity`, `review-comment-no-scenario` (MUST/SHO
 `review-comment-multi-ask`. A failure scenario was in 31% of threads that got a fix and 0% of
 threads that ended in a clarification request (survey above).
 
+**Closing report.** A turn that handed work to agents, or was woken by a finished
+background task, ends with these four parts so the reader can act without asking for status.
+Each "needs you" item stands alone: a reader who skipped the rest of the turn understands it.
+
+<!-- closing-report:start -->
+```text
+**Done**: what now exists, one line each, with its proof (PR link, `command` → result, screenshot); a status table goes here
+**Decided for you**: each choice made without asking: the choice, why in one sentence, how to undo it
+**Needs you**: at most 3, blocking first; each in plain words with an example, the options, and your pick
+**Next**: what runs next, and what it waits on
+```
+Write "none" for an empty part. Never name an internal id (R3, F7, B11, a task number)
+without saying what it is.
+<!-- closing-report:end -->
+
+Enforced by `hooks/closing_report.py` on answers of 800+ characters in such turns.
+
 | output | shape | enforced by |
 |---|---|---|
 | commit message | Conventional Commits `<type>(<scope>): <imperative summary>`; body says why in 1–3 lines, then `Closes #N` (conventional-commits/conventionalcommits.org@master:content/v1.0.0/index.md) | `long-paragraph`, review |

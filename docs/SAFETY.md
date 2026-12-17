@@ -170,7 +170,7 @@ cannot make the record writers write outside the project.
 
 ## The hooks
 
-Seven hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
+Nine hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
 `${CLAUDE_PLUGIN_ROOT}/hooks/`.
 
 | hook | event | what it can do |
@@ -178,6 +178,8 @@ Seven hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
 | `require_verification.py` | `PreToolUse` (Bash) | `deny`, `ask`, or nothing; never `allow` |
 | `stop_gate.py` | `Stop` | block ending a turn once; never twice in a row |
 | `recheck_gate.py` | `Stop`, `SubagentStop` (engineer agents by default) | block ending a substantive turn (a file edit, or a final answer of 1500+ chars) once, with the re-check prompt from `skills/recheck/references/recheck-prompt.md` as the reason; on `SubagentStop` only for the backend/frontend/mobile engineer agents unless `subagents` is set to `off`, `all` or a list; skipped under `stop_hook_active`, `HUNDREDX_RECHECK=manual\|off` or `~/.config/100x/recheck.json`; reads the transcript's last 2 MB (a subagent's own file when it has one), its `.meta.json`, and that file, writes nothing, runs no subprocess |
+| `closing_report.py` | `Stop` | block ending a turn once when it delegated work (Agent, Task, Workflow, a `*delegate_task` tool) or was woken by a task notification and its final answer is 800+ chars without the four parts of `docs/WRITING.md`'s closing report; reads the transcript tail and that file, writes nothing; `HUNDREDX_CLOSING_REPORT=off` turns it off |
+| `prompt_checklist.py` | `UserPromptSubmit` | add context only, never blocks: when a prompt is 400+ chars with 3+ requests (outside code fences, quotes and pasted blocks), asks for a numbered checklist of them; reads only the prompt; `HUNDREDX_PROMPT_CHECKLIST=off` turns it off |
 | `session_start.py` | `SessionStart` | add six lines of context naming `/100x:100x`, `100x list`, the operating model, the receipt rule and the generated-docs index rule; reads nothing in your repo |
 | `work_brief.py` | `SessionStart` | add context only: when the session's `origin` remote and branch match a workstream in `~/.config/100x/work` (or `$HUNDREDX_WORK_DIR`), injects that workstream's brief; otherwise prints nothing; reads the record and runs `git remote get-url` / `git rev-parse`, writes nothing, no network |
 | `work_fork_guard.py` | `PreToolUse` (Agent, Task) | after a compaction, warn on a `fork` subagent (default) or block it when `fork_policy` is `refuse` (`~/.config/100x/work.json` or `HUNDREDX_FORK_POLICY`); reads the transcript, writes nothing, runs no subprocess |
