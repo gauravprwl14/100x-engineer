@@ -37,7 +37,7 @@ flowchart LR
 
 | store | what goes there | example | written by |
 |---|---|---|---|
-| auto-memory | the user's own preferences, not facts about the code | "Gaurav wants plain-language explanations" | the agent's memory, never this plugin |
+| auto-memory | the user's own preferences, not facts about the code | "The user wants plain-language explanations" | the agent's memory, never this plugin |
 | `<root>/lessons/` | project facts and gotchas any teammate or session would hit | "`make proto` reverts hand edits to `src/gen/`" | `100x learn add` |
 | `AGENTS.md` | a lesson that is stable and applies broadly enough to read every session | the same gotcha, after it keeps mattering | `100x learn promote <id> --yes` |
 
