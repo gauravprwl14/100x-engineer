@@ -1,6 +1,6 @@
 # Decision index
 
-12 decision(s). Regenerate with `python3 scripts/decide.py index`.
+15 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -16,6 +16,9 @@
 | [ADR-0010](ADR-0010-pr-review-runs-a-structure-pass-inside-the-pr-reviewer-switchable-per-repo.md) | pr-review runs a structure pass inside the PR reviewer, switchable per repo | accepted | 2026-11-27 | Structure pass inside the PR reviewer, off switch in settings.json | 3 | pr-review | `skills/pr-review/**` |
 | [ADR-0011](ADR-0011-workspace-uses-git-backed-docs-root-with-gitignored-repos-and-git-common-dir-worktree-bridge.md) | Multi-repo workspaces use a git-backed docs root ignoring child clones and a git-common-dir worktree bridge | accepted | 2026-11-29 | Git-backed workspace docs root ignoring child clones + --git-common-dir worktree bridge | 3 | workspace, worktrees | `skills/workspace/**, scripts/workspace.py, hooks/session_start.py, scripts/pr_review.py` |
 | [ADR-0012](ADR-0012-turns-that-delegate-work-end-with-a-four-part-closing-report-enforced-at-stop.md) | Turns that delegate work end with a four-part closing report, enforced at Stop | proposed | 2026-12-18 | Separate Stop hook scoped to delegating turns, template read from WRITING.md | 3 | hooks | `hooks/closing_report.py, hooks/prompt_checklist.py, docs/WRITING.md` |
+| [ADR-0013](ADR-0013-a-project-s-done-checklist-lives-in-a-file-found-by-walking-up-from-the-working-directory.md) | A project's done checklist lives in a file found by walking up from the working directory | proposed | 2026-12-18 | <option B> | 1 | orchestrate | `scripts/done.py, skills/orchestrate/SKILL.md` |
+| [ADR-0014](ADR-0014-specs-name-the-closest-existing-precedent-per-need-audited-as-warnings.md) | Specs name the closest existing precedent per need, audited as warnings | proposed | 2026-12-18 | <option B> | 1 | planning | `scripts/plan_feature.py, skills/feature-planning/references/design-brief.md` |
+| [ADR-0015](ADR-0015-a-done-screen-change-needs-a-screenshot-recording-or-live-url-as-a-warning-the-orchestrator-acts-on.md) | A done screen change needs a screenshot, recording or live URL, as a warning the orchestrator acts on | proposed | 2026-12-18 | <option B> | 1 | orchestrate | `scripts/agent_report.py, skills/orchestrate/SKILL.md` |
 
 ## How to use this
 

@@ -1,0 +1,83 @@
+# ADR-0013: A project's done checklist lives in a file found by walking up from the working directory
+
+```json meta
+{
+  "id": "ADR-0013",
+  "title": "A project's done checklist lives in a file found by walking up from the working directory",
+  "status": "proposed",
+  "date": "2026-12-18",
+  "decided_by": "claude",
+  "tags": [
+    "orchestrate"
+  ],
+  "affects": [
+    "scripts/done.py",
+    "skills/orchestrate/SKILL.md"
+  ],
+  "commit": "e425d7f",
+  "assumptions": [
+    {
+      "id": "A1",
+      "claim": "Walk-up lookup finds a checklist two directories above the working directory, and an explicit file or env var wins over it",
+      "verify": "bash tests/test_done.sh",
+      "revisit_when": "the lookup order changes",
+      "confidence": "high"
+    },
+    {
+      "id": "A2",
+      "claim": "A walked-up checklist owned by another user or world-writable is refused, so a stranger's file in a shared parent cannot run commands",
+      "verify": "grep -q 'S_IWOTH' scripts/done.py && grep -q 'st_uid' scripts/done.py",
+      "revisit_when": "done.py runs on a platform without POSIX ownership",
+      "confidence": "high"
+    },
+    {
+      "id": "A3",
+      "claim": "A checklist command that commits, pushes, tags or publishes is refused before anything runs",
+      "verify": "grep -q 'argv_problems' scripts/done.py",
+      "revisit_when": "agent_report's command refusal list changes",
+      "confidence": "high"
+    }
+  ],
+  "options": [
+    {
+      "name": "A done_checklist key in .100x.json",
+      "fit": "fail",
+      "chosen": false,
+      "why_not": ".100x.json sits at the git root and is committed, so a user working in a shared team repo cannot add one without changing the team's setup."
+    },
+    {
+      "name": "A checklist written in CLAUDE.md prose",
+      "fit": "pass",
+      "chosen": false,
+      "why_not": "Text is read, not run; the same finish-line items were already written down and still skipped."
+    },
+    {
+      "name": ".100x-done.json found by walking up from the working directory, run by `100x done check`",
+      "fit": "pass",
+      "chosen": true,
+      "why": "Works from a workspace folder above a shared repo, the same way Claude Code finds CLAUDE.md in parent folders, and gives a table the orchestrator can loop on."
+    }
+  ],
+  "supersedes": null,
+  "revisit_by": null
+}
+```
+
+## Context
+
+An orchestrating session had no finish line: it stopped when agents said "done", and the user then checked by hand whether the branch was pushed, the PR body current and screenshots attached. Project config (`.100x.json`) lives at the git root and is committed, which a user cannot do in a repo the whole team shares.
+
+## Decision
+
+`100x done check` reads `.100x-done.json`, from `--file`, `HUNDREDX_DONE_FILE`, or the nearest one walking up from the working directory; with none it uses `clean` and `pushed`. The orchestrate skill loops on it, at most 3 rounds, and never takes an outward action the user has not authorised to make an item pass.
+
+## Consequences
+
+A checklist can apply to every repo under a workspace folder. Project commands run only with `--yes`. Checks that need GitHub are project commands, because the plugin's scripts never call `gh` (ADR-0002).
+
+## Gaps accepted
+
+| gap | consequence if hit | accepted? | follow-up |
+|-----|--------------------|-----------|-----------|
+| `pushed` compares with the local copy of the upstream and never fetches | a stale remote-tracking ref can read as pushed | accepted | none |
+| A walked-up file applies to every repo below it | a checklist meant for one repo runs in its siblings | accepted | use `--file` for one repo |

@@ -77,6 +77,8 @@ flowchart TD
    `100x agent_report replay T1.json --graph plan.json --cwd ../wt-T1 --yes`. Replay runs
    only T1's declared `verify` commands, as argv; a `sh -c` script is printed before it
    runs. Run it once without `--yes` to read the list first.
+   A lint `warning:` for missing behaviour or screen evidence sends the task back to its
+   owner once, before merge; a second miss goes in the closing report's Needs you.
 7. **Merge** the wave's branches, then run the project's full verify commands on the
    merged result (`100x verified` records the receipt).
 8. **Continue:** `100x plan_dag next plan.json --done T0,T1 --blocked T2` lists what
