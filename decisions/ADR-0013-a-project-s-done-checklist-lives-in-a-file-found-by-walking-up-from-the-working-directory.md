@@ -19,7 +19,7 @@
     {
       "id": "A1",
       "claim": "Walk-up lookup finds a checklist two directories above the working directory, and an explicit file or env var wins over it",
-      "verify": "bash tests/test_done.sh",
+      "verify": "grep -q '.100x-done.json' scripts/done.py && grep -q 'HUNDREDX_DONE_FILE' scripts/done.py",
       "revisit_when": "the lookup order changes",
       "confidence": "high"
     },

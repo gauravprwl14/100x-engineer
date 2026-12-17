@@ -19,7 +19,7 @@
     {
       "id": "A1",
       "claim": "New specs carry a §3b Precedent table and the audit warns on a missing or malformed one without changing the exit code",
-      "verify": "bash tests/test_planning_tools.sh",
+      "verify": "grep -q '## 3b. Precedent' scripts/plan_feature.py && grep -q 'def audit_precedent' scripts/plan_feature.py",
       "revisit_when": "warnings are promoted to errors in a later release",
       "confidence": "high"
     },

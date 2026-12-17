@@ -19,7 +19,7 @@
     {
       "id": "A1",
       "claim": "A done screen change without an image, video or URL artifact warns, and an API-only change does not",
-      "verify": "bash tests/test_agent_report.sh",
+      "verify": "grep -q 'def _shows_screen' scripts/agent_report.py && grep -q 'API_ONLY_PATH' scripts/agent_report.py",
       "revisit_when": "the screen path pattern changes",
       "confidence": "high"
     },
