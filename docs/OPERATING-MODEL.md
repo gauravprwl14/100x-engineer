@@ -13,7 +13,7 @@ agent definition and this file disagree, this file wins.
 | 3 | [Report contract](#3-report-contract) | the exact shape of an agent's result (findings, expected exits, the context card, behaviour evidence), which base lint diffs against, how reviewers report without a task, how replay runs only declared commands, and what makes a report valid | ~115 lines |
 | 4 | [Decision policy](#4-decision-policy) | which decisions an agent may take alone, and the tie-break order | ~35 lines |
 | 5 | [Question policy](#5-question-policy) | when to ask the user, how many questions, in what form, and which wait for the next batch | ~20 lines |
-| 6 | [Orchestration](#6-orchestration) | the AC-<n> format and the `<feature>/AC-<n>` test tag, how a plan is stamped against an approved spec, where a feature's files live, and how a plan becomes parallel tasks without two agents colliding | ~90 lines |
+| 6 | [Orchestration](#6-orchestration) | the AC-<n> format and the `<feature>/AC-<n>` test tag, how a plan is stamped against an approved spec, where a feature's files live, how a plan becomes parallel tasks without two agents colliding, and the done checklist a run ends on | ~110 lines |
 | 7 | [Verification ladder](#7-verification-ladder) | which gate proves each phase, mechanically | ~10 lines |
 | 8 | [Indexing](#8-indexing) | where records live (the records root and `.100x.json`'s keys), how record arguments resolve, and how every written artifact stays findable | ~40 lines |
 | 9 | [Generated documents: index first, then detail](#9-generated-documents-index-first-then-detail) | how any generated doc opens with its answer, when it needs a Contents table, and when a folder needs an `INDEX.md` | ~25 lines |
@@ -328,6 +328,27 @@ requirement.
 `100x plan_dag waves` prints the tasks that can run together. A task that returns
 `needs-decision` pauses only its dependents; independent tasks keep running, and the main
 session batches all open questions into one message to the user.
+
+**Done checklist.** A run ends when `100x done check --yes` passes, not when agents say
+done (orchestrate step 11). The checklist is the first of: `--file`, env
+`HUNDREDX_DONE_FILE`, the nearest `.100x-done.json` in `--cwd` or any directory above it,
+else a built-in `clean` + `pushed` that the output names as the default.
+
+```json
+{"schema": 1, "items": [
+  {"id": "clean", "label": "Working tree clean", "check": "clean"},
+  {"id": "tests", "label": "Unit tests", "cmd": "make test", "timeout": 120}]}
+```
+
+Each item has exactly one of `check` or `cmd`; an unknown key (with a did-you-mean) or a
+duplicate id is refused, exit 2. The built-ins read git only: `clean` (nothing uncommitted
+or untracked) and `pushed` (the branch has an upstream and HEAD equals it; nothing is
+fetched), both `unknown` outside a repository. A `cmd` runs as an argv with no shell, only
+under `--yes`, and one that commits, pushes, tags or publishes makes the checklist invalid.
+Exit 0 all pass, 1 a fail, 3 nothing failed but something was not run or unknown. The
+lookup walks up because the finish line can be the user's rather than the team's: a file
+in a workspace folder above a shared repo covers every repo under it and commits nothing
+to them. A file found that way must be the user's own and not world-writable.
 
 ## 7. Verification ladder
 

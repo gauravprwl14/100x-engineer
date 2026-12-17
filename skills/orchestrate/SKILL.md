@@ -41,6 +41,9 @@ flowchart TD
     M --> N{plan_dag next}
     N -- ready tasks --> D
     N -- all done --> V[review: solution-architect, code-reviewer, security-reviewer]
+    V --> DC{done check --yes}
+    DC -- fail, round < 3 --> D
+    DC -- all pass, needs you, or 3 rounds --> C[closing report]
     X -. questions .-> Q[agent_report summary -> one user message]
 ```
 
@@ -85,6 +88,13 @@ flowchart TD
     in `findings`; `agent_report lint R-T1.json` checks it without `--graph`, and
     `agent_report summary` merges findings, blocking first. A blocking finding sends the
     owning task back to step 5.
+11. **Done loop:** `100x done check --yes` runs the project's `.100x-done.json` (nearest
+    from the checkout up; default `clean` + `pushed`). Each failing item is a fix task for
+    its owning agent (step 5), then check again, at most 3 rounds. An item that needs an
+    action the user has not authorised (push, opening a PR, merge) is never done by the
+    loop: it goes to the closing report's "Needs you". Stop only on that, a class C
+    question, or round 3. The final table goes in the closing report's "Done"
+    (`docs/WRITING.md`, "Closing report").
 
 ### Dispatch prompt template
 
@@ -135,6 +145,10 @@ End your final message with the §3 report ("schema": 1) as the LAST fenced json
 8. Each running task gets its own git worktree; only the main session merges.
    *Enforced by:* review
 
+9. The work ends on the done checklist, not on agents' word: at most 3 fix rounds, and
+   a push, PR or merge the user has not authorised goes to "Needs you", never the loop.
+   *Enforced by:* `100x done check --yes` (review: its table is in the closing report)
+
 ## Verify
 
 ```bash
@@ -151,6 +165,9 @@ End your final message with the §3 report ("schema": 1) as the LAST fenced json
 # what continues, and the one question batch
 100x plan_dag next plan.json --done T0 --blocked T1
 100x agent_report summary T1.json T2.json
+
+# the finish line, re-run after each fix round
+100x done check --yes
 
 # worked example shipped with the plugin, stamped against the spec beside it
 100x plan_dag lint "$(100x root)/examples/orchestration/plan.json"
@@ -210,5 +227,6 @@ task with one agent gains nothing from a plan file — dispatch it directly.
   `docs/OPERATING-MODEL.md` §1–§7.
 - Two-way / one-way door classification: Amazon 2015 shareholder letter, as cited in
   `docs/OPERATING-MODEL.md` §4.
-- Task-graph lint, report replay and question batching as implemented in
-  `scripts/plan_dag.py` and `scripts/agent_report.py`: `SOURCE: original`.
+- Task-graph lint, report replay, question batching and the done checklist as
+  implemented in `scripts/plan_dag.py`, `scripts/agent_report.py` and `scripts/done.py`:
+  `SOURCE: original`.
