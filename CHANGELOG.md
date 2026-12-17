@@ -8,7 +8,8 @@ updates.
 ## [0.3.0] - Unreleased
 
 Engineer agents now apply the coding and writing standards while they write, not only at
-review. Every new check warns and never blocks.
+review. Every new check warns and never blocks, except the closing-report Stop hook,
+which holds back a delegating turn's stop once.
 
 ### Added
 
@@ -37,6 +38,9 @@ review. Every new check warns and never blocks.
 | `session-alias` skill and `session_alias` tool: name the current session from what it covered, list names, and print the resume command (with `CLAUDE_CONFIG_DIR` for a `~/.cc-1` session); reads and writes the alias file ecc's `sessions` skill used, so its names keep resolving | `skills/session-alias/`, `scripts/session_alias.py`, `tests/test_session_alias.sh` |
 | `pr-review` structure pass: the PR reviewer checks approach, naming, placement and readability against the repo's closest existing analog, adds two coverage rows and `STR` items, and the Design lens also challenges a cheap-to-undo choice that has a simpler alternative; `"structure_pass": false` in `_meta/settings.json` turns it off | `skills/pr-review/references/structure-pass.md`, `decisions/ADR-0010-*` |
 | `workspace` skill and `workspace` tool (`init`, `check`, `status`, `locate`): scaffolds and audits multi-repo parent directories (`AGENTS.md` + `@AGENTS.md` pointer, child-repo precedence, work-routing table, `.gitignore` isolation, `local-only` push guards, worktree health, port collisions), bridges external worktrees via `--git-common-dir` in `SessionStart`, and keeps `<workspace>/code-review/<repo>/` in git-backed workspaces | `skills/workspace/`, `scripts/workspace.py`, `hooks/session_start.py`, `scripts/pr_review.py`, `tests/test_workspace.sh` |
+| `closing_report` Stop hook: a turn that delegated work, or was woken by a finished task, and ends in 800+ characters must end with Done / Decided for you / Needs you / Next; blocks once, `HUNDREDX_CLOSING_REPORT=off` turns it off | `hooks/closing_report.py`, `docs/WRITING.md`, `tests/test_hooks_closing_report.sh` |
+| `prompt_checklist` UserPromptSubmit hook: a 400+ character prompt holding 3+ requests gets a note to list them as a numbered checklist first; `HUNDREDX_PROMPT_CHECKLIST=off` turns it off | `hooks/prompt_checklist.py`, `tests/test_hooks_prompt_checklist.sh` |
+| `prose_check` `ui-without-images`: a PR body for a diff that changes UI files needs a Before / after image or "No UI change"; `--changed-files` passes the diff | `scripts/prose_check.py`, `hooks/require_verification.py` |
 
 ### Changed
 
