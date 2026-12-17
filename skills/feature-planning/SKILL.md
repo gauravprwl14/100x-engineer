@@ -50,9 +50,8 @@ Four inputs feed the spec, so the gaps are generated rather than remembered:
 `<root>` below is the records root: `docs/engineering/` by default, or `.100x.json`
 `{"root": "..."}` at the git root, or `HUNDREDX_ROOT_DIR` (`docs/OPERATING-MODEL.md` §8).
 This plugin's own repo pins `{"root": "."}`, so its worked example is `specs/login/`.
-A feature's spec, `plan.json`, `testplan.md` and `reports/` live together in
-`<root>/specs/<feature>/`. A generated `spec.md` keeps its fixed sections and needs no
-Contents table (`AGENTS.md` rule 17).
+A feature's spec, `plan.json`, `testplan.md` and `reports/` live together in `<root>/specs/<feature>/`;
+a generated `spec.md` keeps its fixed sections and needs no Contents table (`AGENTS.md` rule 17).
 
 ## Acceptance criteria — the one id from PRD to test
 
@@ -73,6 +72,11 @@ added later, so a finished spec does not fail when the catalogue grows. Baseline
 never deleted; a retired item is marked `deprecated`.
 
 ## Rules
+
+0. Run the design brief before any spec, proposal or mock (`references/design-brief.md`):
+   read and restate the stated constraints and design system (§0b), find the nearest
+   existing endpoint, table, service, component and screen per need, fill §3b Precedent.
+   *Enforced by:* `100x plan_feature audit <root>/specs/<name>` warns on a missing or unfilled §3b, a `closest existing` that is neither a repo path nor `none: <search>`, a decision outside `reuse|extend|new`, and `new` beside a real path with no `why not reuse`
 
 1. Scaffold the spec before writing code, declaring the load tier (no default exists),
    the risk level and the work types. `auth`, `payment` and `pii-compliance` raise risk
@@ -174,14 +178,14 @@ never deleted; a retired item is marked `deprecated`.
 ```
 
 A complete worked example is in this repo's `specs/login/` (its `<root>` is `.`) — tier `small`, risk `elevated`, 29
-baseline items resolved, 31 edge cases (26 covered, 3 accepted, 2 deferred), 10
-decisions of which 7 accept the default.
+baseline items resolved, 31 edge cases (26 covered, 3 accepted, 2 deferred), 10 decisions of which 7 accept the default.
 
 ## Failure modes
 
 This skill rejects:
 
 - **Code before a spec** for anything non-trivial.
+- **A new endpoint, table or screen beside an existing one** with no `why not reuse` in §3b (an audit warning).
 - **A spec with no declared tier**, or a risk below the floor its kind implies.
 - **A §0b status outside the allowlist** — `n/a` with no reason, `done?`, `TODO`.
 - **Residency, retention, compliance regime or cost left `ASSUMED`.**
@@ -199,9 +203,8 @@ This skill rejects:
   looks finished while being empty.
 
 **Honest limitations:**
-- The catalogue covers 28 kinds and 200 edge cases: 9 kinds (including `universal`)
-  and 60 cases in `edge_cases.json`, 10 and 80 in `edge_cases_infra.json`, 9 screen
-  families and 60 in `edge_cases_ui.json`.
+- The catalogue covers 28 kinds and 200 edge cases: 9 kinds (including `universal`) and 60 cases
+  in `edge_cases.json`, 10 and 80 in `edge_cases_infra.json`, 9 screen families and 60 in `edge_cases_ui.json`.
   A feature outside those gets only the 10 universal cases — add to the catalogue
   rather than pretending coverage.
 - The audit checks **structure, not judgement**. It cannot tell whether a test named
@@ -213,10 +216,9 @@ This skill rejects:
 
 ## Next
 
-Once the audit passes: read `stack-reviewer` for the framework's failure modes
-before writing code. While implementing, `bloat_check.py` and `design_drift.py` run
-continuously (Verify step 4). Before opening the PR, run `diff-review` on the
-diff. Before commit, `verification-gate`.
+Once the audit passes: read `stack-reviewer` for the framework's failure modes before writing code.
+While implementing, `bloat_check.py` and `design_drift.py` run continuously (Verify step 4).
+Before opening the PR, run `diff-review` on the diff. Before commit, `verification-gate`.
 
 ## Scale
 
@@ -237,6 +239,7 @@ the spec, because the expensive question becomes "why is it like this" years lat
 - Screen families, role templates and a generic screen-pattern vocabulary, extended by a
   project's own `screen_patterns.json`, behind rule 1c: `scripts/data/edge_cases_ui.json`,
   `scripts/data/screen_patterns.json`, both `SOURCE: original`.
+- The design brief and §3b precedent table behind rule 0: `references/design-brief.md`, `SOURCE: original`.
 - The "one named command proves it works" rule appears in 30+ of 48 surveyed
   production agent-instruction files: `research/21-findings-agent-instruction-corpus.md`.
 - Expand/contract migration discipline and rollback-must-be-tested:
