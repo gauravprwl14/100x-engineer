@@ -111,8 +111,15 @@ g "$REPO" push -q origin main 2>/dev/null
 chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 0 $? "pushed: HEAD equal to its upstream passes"
 has "| pushed | pass | main = origin/main |"
 g "$REPO" switch -q -c feature
-chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 1 $? "pushed: a branch with no upstream fails"
-has "branch feature has no upstream"
+g "$REPO" remote set-head origin main  # origin/HEAD must never be named as the branch
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 0 $? "pushed: no upstream, but HEAD is on a remote branch, passes"
+has "feature has no upstream set; HEAD is on origin/main"
+printf 'f\n' >"$REPO/f.txt"; g "$REPO" add f.txt; g "$REPO" commit -q -m feat
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 1 $? "pushed: a branch with no upstream and a local-only commit fails"
+has "branch feature has no upstream and HEAD is on no remote branch"
+g "$REPO" push -q origin feature 2>/dev/null
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 0 $? "pushed: pushed without -u passes"
+has "HEAD is on origin/feature"
 g "$REPO" switch -q main
 
 # --- outside a git repository: unknown, not fail ---
@@ -141,7 +148,8 @@ has "timed out after 1s"
 
 # --- exit 3 is only for "nothing failed": a fail still wins over not run ---
 printf '{"items":[{"id":"t","cmd":"true"},{"id":"p","check":"pushed"}]}' >"$TMP/mixed.json"
-g "$REPO" switch -q feature
+g "$REPO" switch -q -c local-only
+printf 'l\n' >"$REPO/l.txt"; g "$REPO" add l.txt; g "$REPO" commit -q -m local
 chk --cwd "$REPO" --file "$TMP/mixed.json"; rc_is 1 $? "fail plus not run exits 1"
 g "$REPO" switch -q main
 chk --cwd "$REPO" --file "$TMP/mixed.json"; rc_is 3 $? "pass plus not run exits 3"

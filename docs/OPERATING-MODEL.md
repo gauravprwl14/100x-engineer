@@ -342,7 +342,8 @@ else a built-in `clean` + `pushed` that the output names as the default.
 
 Each item has exactly one of `check` or `cmd`; an unknown key (with a did-you-mean) or a
 duplicate id is refused, exit 2. The built-ins read git only: `clean` (nothing uncommitted
-or untracked) and `pushed` (the branch has an upstream and HEAD equals it; nothing is
+or untracked) and `pushed` (HEAD equals the branch's upstream, or, with no upstream set,
+some remote branch contains HEAD, as after a push without `-u` or a merge; nothing is
 fetched), both `unknown` outside a repository. A `cmd` runs as an argv with no shell, only
 under `--yes`, and one that commits, pushes, tags or publishes makes the checklist invalid.
 Exit 0 all pass, 1 a fail, 3 nothing failed but something was not run or unknown. The

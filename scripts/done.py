@@ -191,7 +191,15 @@ def check_pushed(cwd):
         return "fail", "HEAD is detached, so there is no branch to push"
     rc, up = _git(cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if rc != 0:
-        return "fail", f"branch {branch} has no upstream"
+        # Pushed without -u, or merged and its remote branch deleted: the work is
+        # still on the remote when some remote-tracking branch contains HEAD.
+        _, refs = _git(cwd, "for-each-ref", "--contains", "HEAD",
+                       "--format=%(refname)", "refs/remotes")
+        on = [r[len("refs/remotes/"):] for r in refs.splitlines()
+              if r and not r.endswith("/HEAD")]
+        if on:
+            return "pass", f"{branch} has no upstream set; HEAD is on {on[0]}"
+        return "fail", f"branch {branch} has no upstream and HEAD is on no remote branch"
     _, up_sha = _git(cwd, "rev-parse", "@{u}")
     if up_sha == head:
         return "pass", f"{branch} = {up}"
