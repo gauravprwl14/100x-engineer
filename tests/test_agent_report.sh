@@ -420,6 +420,23 @@ has "warning: done on a UI or API change (backend/src/api/tags.controller.ts) wi
 mkq ui-tsx done frontend-engineer '[{"path":"web/src/TagList.tsx","summary":"x"},{"path":"web/src/TagList.test.tsx","summary":"x"}]' "$UNIT" "$READ"
 lintq ui-tsx; rc_is 0 $? "warning: a .tsx change with no behaviour evidence exits 0"
 has "warning: done on a UI or API change (web/src/TagList.tsx)"
+has "warning: done on a screen change (web/src/TagList.tsx) with no screenshot, recording or live URL"
+TSX='[{"path":"web/src/TagList.tsx","summary":"x"},{"path":"web/src/TagList.test.tsx","summary":"x"}]'
+SCREEN_CURL='[{"cmd":"npx jest tags","exit_code":0,"kind":"test"},{"cmd":"curl -sf localhost:3000/tags","exit_code":0,"kind":"behaviour"}]'
+mkq screen-curl done frontend-engineer "$TSX" "$SCREEN_CURL" "$READ"
+lintq screen-curl; rc_is 0 $? "warning: a screen change proven only by curl still exits 0"
+has "warning: done on a screen change (web/src/TagList.tsx)"; no "UI or API change"
+mkq screen-txt done frontend-engineer "$TSX" '[{"cmd":"npx playwright test","exit_code":0,"kind":"behaviour","artifact":"notes.txt"}]' "$READ"
+lintq screen-txt; has "warning: done on a screen change"
+mkq screen-kt done mobile-engineer '[{"path":"app/src/main/java/ui/TagScreen.kt","summary":"x"},{"path":"app/src/test/TagScreenTest.kt","summary":"x"}]' "$SCREEN_CURL" "$READ"
+lintq screen-kt; has "warning: done on a screen change (app/src/main/java/ui/TagScreen.kt)"
+for v in '"artifact":"shots/tag-list.png"' '"artifact":"http://localhost:3000/tags"' '"output_tail":"saved e2e/out/TagList.WEBP"'; do
+  mkq screen-ok done frontend-engineer "$TSX" "[{\"cmd\":\"npx playwright test\",\"exit_code\":0,\"kind\":\"behaviour\",$v}]" "$READ"
+  lintq screen-ok; rc_is 0 $? "screen evidence accepted: $v"
+  no "screen change"
+done
+mkq next-api done frontend-engineer '[{"path":"web/pages/api/tags.ts","summary":"x"},{"path":"web/pages/api/tags.test.ts","summary":"x"}]' "$SCREEN_CURL" "$READ"
+lintq next-api; no "screen change"
 mkq good done backend-engineer "$API" "$CURL" "$READ"
 lintq good; rc_is 0 $? "warning: a done API change with behaviour evidence, a test and an analog"
 no "warning:"; has "0 errors, 0 warnings"

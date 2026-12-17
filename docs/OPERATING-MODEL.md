@@ -171,6 +171,7 @@ other top-level key is an error with a did-you-mean (`"evidance"` → `"evidence
 |---|---|---|
 | `findings` | `[{"id", "severity": "critical\|major\|minor\|trivial", "confidence": "definite\|probable\|possible", "location", "issue", "fix", "blocking": true\|false}]` | how reviewers report; `id`, `location`, `issue`, `fix` non-empty; a blocking finding unblocks `needs-decision` and `blocked` like a blocking question; `agent_report summary` merges findings across reports, blocking first, then by severity |
 | `kind` on an evidence entry | `build`, `test` or `behaviour` | `behaviour` is a proof that the feature works as a user sees it: an HTTP transcript, an e2e run, a screenshot path or a log line from the running app. `done` on a user-visible change needs one; type checks and unit tests alone leave the work partial, said in `understanding` with the owed check in `follow_ups`. A report never says "verified" without an evidence entry behind it |
+| `artifact` on an evidence entry | an image or video path, or a URL | what a person can open to see the result. `done` on a screen change (`.tsx`, `.jsx`, `.vue`, `.svelte`, or a `screens`/`views`/`components`/`pages`/`ui` folder) needs one: a curl call or a unit test does not show a layout. `lint` warns without it |
 | `expect_exit` on an evidence entry | integer, default 0 | `done` needs `exit_code == expect_exit`; a reviewer records a failing gate as `"exit_code": 1, "expect_exit": 1`. A declared `verify` command still needs exit 0 |
 
 Lint rejects a report when any of these hold:

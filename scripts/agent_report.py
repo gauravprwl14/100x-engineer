@@ -33,7 +33,8 @@ check without trusting it:
 
   `lint` also prints advisory `warning:` lines that never change the exit code: a
   done UI or API change with no `kind: behaviour` evidence (a type check and unit
-  tests do not show the feature works), a done change to source with no change to a
+  tests do not show the feature works), a done screen change with no screenshot,
+  recording or live URL (`artifact`), a done change to source with no change to a
   test, and a writer whose understanding and inputs_read name no AGENTS.md/CLAUDE.md
   and no analog file it copied the shape from.
 
@@ -63,6 +64,11 @@ UI_API_PATH = re.compile(r"(^|/)(frontend|pages|components|routes|controllers|ap
                          r"|(^|/)app/(controllers|views|javascript|components|pages|routes|api)/"
                          r"|(^|/)app/(.+/)?(page|route)\.(tsx|ts|jsx|js)$"
                          r"|\.(tsx|jsx|vue|swift|kt)$")
+# Screens, as opposed to endpoints: a curl transcript proves an API, never a layout.
+UI_SCREEN_PATH = re.compile(r"\.(tsx|jsx|vue|svelte)$"
+                            r"|(^|/)(screens?|views|components|pages|ui)/")
+API_ONLY_PATH = re.compile(r"(^|/)(api|controllers|routes)/")
+VISUAL_FILE = re.compile(r"[\w./-]+\.(png|jpe?g|gif|webp|webm|mp4|mov)\b", re.I)
 SOURCE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".go", ".rb",
               ".java", ".kt", ".swift", ".dart", ".rs", ".php", ".cs", ".scala")
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|e2e|androidTest|testing)/"
@@ -373,6 +379,15 @@ def lint(r, plan=None, actual=None, notes=None, base_hint=None):
     return errors, warns
 
 
+def _shows_screen(e):
+    """An evidence entry that a person can look at: an image or video file, or a URL."""
+    art = e.get("artifact")
+    if isinstance(art, str) and (VISUAL_FILE.search(art) or re.match(r"https?://", art)):
+        return True
+    text = " ".join(x for x in (e.get("cmd"), e.get("output_tail")) if isinstance(x, str))
+    return bool(VISUAL_FILE.search(text))
+
+
 def quality_warnings(r, changed):
     """Advisory gaps that do not make a report invalid. `changed` is git's list when
     lint ran with --graph, else the report's own `changes`."""
@@ -391,6 +406,13 @@ def quality_warnings(r, changed):
                        f"`kind: behaviour` evidence — add a curl/HTTP transcript, an e2e "
                        f"run, a screenshot or a log line from the running app; without one "
                        f"the work is not done")
+        screens = [p for p in source if UI_SCREEN_PATH.search(p)
+                   and not API_ONLY_PATH.search(p)]
+        if screens and not any(_shows_screen(e) for e in _items(r, "evidence")):
+            out.append(f"done on a screen change ({', '.join(screens[:3])}) with no "
+                       f"screenshot, recording or live URL in the evidence — open it in the "
+                       f"running app and add an entry with \"artifact\": <image path or "
+                       f"URL>; a curl call or a unit test does not show the screen")
         if source and not tests:
             out.append(f"done with {len(source)} changed source file(s) and no changed "
                        f"test — add a boundary and a negative test, or say in follow_ups "
