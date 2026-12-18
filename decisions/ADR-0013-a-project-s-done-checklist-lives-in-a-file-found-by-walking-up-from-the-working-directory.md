@@ -19,21 +19,21 @@
     {
       "id": "A1",
       "claim": "Walk-up lookup finds a checklist two directories above the working directory, and an explicit file or env var wins over it",
-      "verify": "grep -q '.100x-done.json' scripts/done.py && grep -q 'HUNDREDX_DONE_FILE' scripts/done.py",
+      "verify": "out=$(bash tests/test_done.sh 2>&1); printf '%s' \"$out\" | grep -qF 'ok   walk-up: file two directories above is used' && printf '%s' \"$out\" | grep -qF 'ok   reports: | from-env | pass |' && printf '%s' \"$out\" | grep -qF 'ok   reports: | from-flag | pass |'",
       "revisit_when": "the lookup order changes",
       "confidence": "high"
     },
     {
       "id": "A2",
-      "claim": "A walked-up checklist owned by another user or world-writable is refused, so a stranger's file in a shared parent cannot run commands",
-      "verify": "grep -q 'S_IWOTH' scripts/done.py && grep -q 'st_uid' scripts/done.py",
+      "claim": "A walked-up checklist owned by another user, or writable by its group or anyone, is refused, judged on the opened file so a symlink cannot be swapped between check and read; a stranger's file in a shared parent cannot run commands",
+      "verify": "out=$(bash tests/test_done.sh 2>&1); printf '%s' \"$out\" | grep -qF 'ok   walk-up: a group-writable checklist is refused' && printf '%s' \"$out\" | grep -qF 'ok   walk-up: a symlink to a world-writable checklist is refused' && grep -q 'st.st_uid != os.getuid()' scripts/done.py",
       "revisit_when": "done.py runs on a platform without POSIX ownership",
       "confidence": "high"
     },
     {
       "id": "A3",
-      "claim": "A checklist command that commits, pushes, tags or publishes is refused before anything runs",
-      "verify": "grep -q 'argv_problems' scripts/done.py",
+      "claim": "A checklist command whose text shows a known commit, push, tag or publish command is refused before anything runs; a script that ships from inside is not seen",
+      "verify": "out=$(bash tests/test_done.sh 2>&1); printf '%s' \"$out\" | grep -qF 'ok   refused checklist ran none of its commands' && printf '%s' \"$out\" | grep -qF 'ok   refused: npm version patch'",
       "revisit_when": "agent_report's command refusal list changes",
       "confidence": "high"
     }
@@ -80,4 +80,6 @@ A checklist can apply to every repo under a workspace folder. Project commands r
 | gap | consequence if hit | accepted? | follow-up |
 |-----|--------------------|-----------|-----------|
 | `pushed` compares with the local copy of the upstream and never fetches | a stale remote-tracking ref can read as pushed | accepted | none |
+| After a squash merge and remote branch deletion, `pushed` is `unknown`, not pass | the user confirms the merge by hand | accepted | none |
+| The command screen reads the command text | a script or package script that ships from inside runs | accepted | orchestrate shows the commands before `--yes` |
 | A walked-up file applies to every repo below it | a checklist meant for one repo runs in its siblings | accepted | use `--file` for one repo |

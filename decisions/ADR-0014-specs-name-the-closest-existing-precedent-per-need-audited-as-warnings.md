@@ -66,7 +66,7 @@ The spec scaffold gains `## 3b. Precedent`: for each need, the closest existing 
 
 ## Consequences
 
-Existing specs, including this repo's two examples, get one new warning and keep passing. The example `screen-patterns` spec is hash-stamped into a finished plan, so it is not edited.
+Existing specs, including this repo's two examples, get one new warning and keep passing. A1 checks by grep, not by running a test: the §3b cases live in `tests/test_planning_tools.sh`, which runs `decide.py verify` on every record, so a test-based check here would recurse. The example `screen-patterns` spec is hash-stamped into a finished plan, so it is not edited.
 
 ## Gaps accepted
 

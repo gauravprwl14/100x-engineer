@@ -19,7 +19,7 @@
     {
       "id": "A1",
       "claim": "A done screen change without an image, video or URL artifact warns, and an API-only change does not",
-      "verify": "grep -q 'def _shows_screen' scripts/agent_report.py && grep -q 'API_ONLY_PATH' scripts/agent_report.py",
+      "verify": "out=$(bash tests/test_agent_report.sh 2>&1); printf '%s' \"$out\" | grep -qF 'ok   reports: warning: done on a screen change (src/routes/settings/+page.svelte)' && printf '%s' \"$out\" | grep -qF 'ok   absent: screen change (web/pages/api/tags.ts)' && printf '%s' \"$out\" | grep -qF 'ok   screen evidence accepted: \"artifact\":\"shots/tag-list.png\"'",
       "revisit_when": "the screen path pattern changes",
       "confidence": "high"
     },
@@ -62,7 +62,7 @@ A delegated front-end reviewer reported that it ran no browser, so none of its l
 
 ## Decision
 
-A done change to a screen (`.tsx`, `.jsx`, `.vue`, `.svelte`, or a `screens`, `views`, `components`, `pages` or `ui` folder, excluding `api`, `controllers` and `routes`) warns unless some evidence carries an image, video or URL `artifact`, or names an image file in its command or output. The orchestrate skill sends such a report back once, and a second miss goes to the closing report's Needs you.
+A done change to a screen warns unless some evidence carries an image, video or http(s) URL `artifact`. A screen is a `.tsx`, `.jsx`, `.vue` or `.svelte` file outside `api/`; a native file named `*View`, `*Screen`, `*Activity`, `*Fragment` or `*Page`; or a front-end or mobile file in a `screens`, `views`, `components`, `pages` or `ui` folder, where `.ts`/`.js` under `api`, `controllers` or `routes` is an endpoint. An image name in a command or its output does not count, because a build log lists bundled images nobody opened. The orchestrate skill sends such a report back once, and a second miss goes to the closing report's Needs you.
 
 ## Consequences
 
