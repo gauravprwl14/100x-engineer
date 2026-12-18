@@ -1,6 +1,6 @@
 # Decision index
 
-11 decision(s). Regenerate with `python3 scripts/decide.py index`.
+12 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -15,6 +15,7 @@
 | [ADR-0009](ADR-0009-explain-part-cards-and-pages-behind-them-an-about-card-per-map-part-a-page-per-part-a-reader-asks-about-and-a-checked-way-back.md) | Explain part cards and pages behind them: an about card per map part, a page per part a reader asks about, and a checked way back | proposed | 2026-11-24 | cards on the overview, and a full page per part that is linked both ways and checked | 5 | explain, readability | `skills/explain/**, scripts/flow.py, tests/flow/**` |
 | [ADR-0010](ADR-0010-pr-review-runs-a-structure-pass-inside-the-pr-reviewer-switchable-per-repo.md) | pr-review runs a structure pass inside the PR reviewer, switchable per repo | accepted | 2026-11-27 | Structure pass inside the PR reviewer, off switch in settings.json | 3 | pr-review | `skills/pr-review/**` |
 | [ADR-0011](ADR-0011-workspace-uses-git-backed-docs-root-with-gitignored-repos-and-git-common-dir-worktree-bridge.md) | Multi-repo workspaces use a git-backed docs root ignoring child clones and a git-common-dir worktree bridge | accepted | 2026-11-29 | Git-backed workspace docs root ignoring child clones + --git-common-dir worktree bridge | 3 | workspace, worktrees | `skills/workspace/**, scripts/workspace.py, hooks/session_start.py, scripts/pr_review.py` |
+| [ADR-0012](ADR-0012-recommendation-quality-is-tracked-by-a-keyword-pushback-rate-read-from-session-transcripts.md) | Recommendation quality is tracked by a keyword pushback rate read from session transcripts | proposed | 2026-12-18 | Keyword classifier over local transcripts, shipped as a plugin tool | 3 | measurement | `scripts/pushback.py, tests/test_pushback.sh` |
 
 ## How to use this
 
