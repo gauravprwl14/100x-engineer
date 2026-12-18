@@ -5,19 +5,34 @@ Agents reporting "done" is not the end of the work: the branch may be unpushed, 
 tree dirty, the PR body stale. A project writes what "finished" means once, in
 `.100x-done.json`, and the orchestrator loops on this until the table is all pass.
 
-    done.py check [--file F] [--cwd DIR] [--yes] [--json]
+    done.py check [--file F] [--cwd DIR] [--yes] [--json] [--no-inherit]
 
-Checklist lookup, first match wins:
-  1. --file F
-  2. the environment variable HUNDREDX_DONE_FILE
-  3. the nearest .100x-done.json in --cwd (default: the current directory) or any
-     directory above it, up to the filesystem root. A checklist can therefore sit in a
-     workspace folder above a shared team repo without being committed to it. A file
-     found this way must be owned by you and writable by neither your group nor
-     others, because its commands run with --yes. It is opened once and checked on
-     that open file, so a symlink is judged by its target and cannot be swapped
-     between the check and the read.
-  4. a built-in default of `clean` and `pushed`, named as such in the output.
+The checklist is layered, the way Claude Code reads every CLAUDE.md from the working
+directory up: a repo's own file adds to the one in the workspace folder above it, it
+never replaces it. Layers, lowest precedence first:
+  1. built-in `clean` and `pushed`
+  2. every .100x-done.json from the filesystem root down to --cwd (default: the current
+     directory), outermost first and nearest last, so ~/.100x-done.json is a user-wide
+     layer. A file found this way must be owned by you and writable by neither your
+     group nor others, because its commands run with --yes. It is opened once and
+     checked on that open file, so a symlink is judged by its target and cannot be
+     swapped between the check and the read.
+  3. the file named by the environment variable HUNDREDX_DONE_FILE
+  4. the file named by --file
+--file and HUNDREDX_DONE_FILE are named by you, so they are not ownership-checked.
+
+Merge, by item `id`:
+  - a higher layer's item whose id a lower layer already has replaces it in place,
+    keeping the earlier position; an item with a new id is appended in layer order
+  - {"id": "pushed", "disabled": true} drops an inherited item; a disabled item has only
+    `id`, `disabled` and optionally `label`, and disabling an id no lower layer defines
+    is invalid
+  - ids are unique within one file; across files the same id is an override
+  - the same file reached twice (a symlink to an ancestor's file, or HUNDREDX_DONE_FILE
+    naming a walked-up file) is one layer, at its highest-precedence position
+  - every layer is validated, and a checklist with every item disabled is invalid
+--no-inherit uses only the single most specific source instead: --file, else
+HUNDREDX_DONE_FILE, else the nearest walked-up file, else the built-ins.
 
 Schema (unknown keys are refused with a did-you-mean, ids must be unique):
 
@@ -51,14 +66,16 @@ FILE_NAME = ".100x-done.json"
 ENV_VAR = "HUNDREDX_DONE_FILE"
 SCHEMA = 1
 TOP_KEYS = ("schema", "items")
-ITEM_KEYS = ("id", "label", "check", "cmd", "timeout")
+ITEM_KEYS = ("id", "label", "check", "cmd", "timeout", "disabled")
+DISABLED_KEYS = ("id", "label", "disabled")
 BUILTINS = ("clean", "pushed")
 DEFAULT_ITEMS = [{"id": "clean", "label": "Working tree clean", "check": "clean"},
                  {"id": "pushed", "label": "Branch pushed", "check": "pushed"}]
 DEFAULT_TIMEOUT = 120
 SHOW_FILES = 3
 DETAIL_MAX = 160
-SOURCE_LABEL = {"flag": "--file", "env": ENV_VAR, "found": "nearest"}
+SOURCE_LABEL = {"flag": "--file", "env": ENV_VAR, "walked": "walked"}
+BUILTIN_LAYER = "built-in"
 # Ships the commit gate does not name, because they are not git or gh subcommands:
 # `npm version` commits and tags, a release script or make target publishes, and
 # `gh api` writes when its method is not GET (gh sends POST once a field is given).
@@ -81,18 +98,25 @@ def _unknown_keys(found, known, where):
                          else f"known keys: {', '.join(known)}"))
 
 
-def find_checklist(explicit, cwd):
-    """(path or None, source) where source is flag | env | found | default."""
-    if explicit:
-        return pathlib.Path(explicit), "flag"
+def find_layers(explicit, cwd, inherit=True):
+    """[(path or None, source)], lowest precedence first; source is builtin | walked |
+    env | flag. Without inherit, only the most specific one."""
+    walked = [d / FILE_NAME for d in [cwd, *cwd.parents] if (d / FILE_NAME).is_file()]
     env = os.environ.get(ENV_VAR)
+    layers = [(None, "builtin")] + [(f, "walked") for f in reversed(walked)]
     if env:
-        return pathlib.Path(env), "env"
-    for d in [cwd, *cwd.parents]:
-        f = d / FILE_NAME
-        if f.is_file():
-            return f, "found"
-    return None, "default"
+        layers.append((pathlib.Path(env), "env"))
+    if explicit:
+        layers.append((pathlib.Path(explicit), "flag"))
+    if not inherit:
+        return layers[-1:]
+    seen, kept = set(), []
+    for path, source in reversed(layers):
+        key = None if path is None else os.path.realpath(path)
+        if key not in seen:
+            seen.add(key)
+            kept.append((path, source))
+    return kept[::-1]
 
 
 def _trusted(path, st):
@@ -113,7 +137,7 @@ def _trusted(path, st):
 
 
 def _read(path, source):
-    if source != "found":
+    if source != "walked":
         return path.read_text(encoding="utf-8")
     # O_NONBLOCK: a path swapped to a FIFO after the lookup must not hang the open
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
@@ -216,6 +240,15 @@ def validate(data, where, cwd):
         seen.add(iid)
         if "label" in it and not isinstance(it["label"], str):
             raise Invalid(f"{at}: \"label\" must be a string")
+        if "disabled" in it:
+            if it["disabled"] is not True:
+                raise Invalid(f"{at}: \"disabled\" must be true; to keep the item, "
+                              f"delete the key")
+            extra = sorted(set(it) - set(DISABLED_KEYS))
+            if extra:
+                raise Invalid(f"{at}: a disabled item has only \"id\", \"disabled\" and "
+                              f"optionally \"label\", not {', '.join(map(repr, extra))}")
+            continue
         if ("check" in it) == ("cmd" in it):
             raise Invalid(f"{at}: needs exactly one of \"check\" or \"cmd\"")
         if "check" in it:
@@ -240,6 +273,40 @@ def validate(data, where, cwd):
         if problems:
             raise Invalid(f"{at}: cmd {cmd!r} {problems[0]}")
     return items
+
+
+def _layer_name(path):
+    return BUILTIN_LAYER if path is None else str(path)
+
+
+def merge(layers):
+    """[(path or None, items)] lowest first -> [(item, from)]: same id replaces in
+    place, a new id appends, `disabled` drops an inherited id."""
+    merged, gone = {}, set()
+    for path, items in layers:
+        where = _layer_name(path)
+        for it in items:
+            iid = it["id"]
+            if it.get("disabled"):
+                if iid in merged:
+                    del merged[iid]
+                    gone.add(iid)
+                elif iid not in gone:
+                    near = difflib.get_close_matches(iid, list(merged), n=1, cutoff=0.5)
+                    raise Invalid(f"{where}: item {iid!r}: disabled, but no lower layer "
+                                  f"defines it -- "
+                                  + (f"did you mean {near[0]!r}?" if near
+                                     else f"inherited ids: {', '.join(merged) or 'none'}"))
+                continue
+            if iid in merged:
+                merged[iid] = (it, where, merged[iid][1])
+            else:
+                gone.discard(iid)
+                merged[iid] = (it, where, None)
+    if not merged:
+        raise Invalid("every item is disabled: nothing is left to check")
+    return [(it, where if base is None else f"{where} (overrides {base})")
+            for it, where, base in merged.values()]
 
 
 def load(path, source, cwd):
@@ -365,31 +432,34 @@ def cmd_check(a):
     if not cwd.is_dir():
         print(f"done check: --cwd {cwd} is not a directory", file=sys.stderr)
         return 2
-    path, source = find_checklist(a.file, cwd)
+    layers = find_layers(a.file, cwd, inherit=not a.no_inherit)
     try:
-        items = DEFAULT_ITEMS if path is None else load(path, source, cwd)
+        items = merge([(path, DEFAULT_ITEMS if path is None else load(path, source, cwd))
+                       for path, source in layers])
     except Invalid as e:
         print(f"done check: {e}", file=sys.stderr)
         return 2
     rows = []
-    for it in items:
+    for it, origin in items:
         status, detail = run_item(it, cwd, a.yes)
         rows.append({"id": it["id"], "label": it.get("label") or it["id"],
-                     "status": status, "detail": detail})
+                     "status": status, "detail": detail, "from": origin})
     rc = exit_code(rows)
-    origin = (f"built-in default (no {FILE_NAME} in {cwd} or above)" if path is None
-              else f"{path} ({SOURCE_LABEL[source]})")
     if a.json:
-        print(json.dumps({"checklist": None if path is None else str(path),
-                          "source": source, "cwd": str(cwd), "items": rows, "exit": rc},
-                         indent=1))
+        print(json.dumps({"layers": [{"path": None if p is None else str(p), "source": s}
+                                     for p, s in layers],
+                          "cwd": str(cwd), "items": rows, "exit": rc}, indent=1))
         return rc
-    print(f"done checklist: {origin}")
+    names = [BUILTIN_LAYER if p is None else f"{p} ({SOURCE_LABEL[s]})" for p, s in layers]
+    if layers == [(None, "builtin")]:
+        names = [f"{BUILTIN_LAYER} (no {FILE_NAME} in {cwd} or above)"]
+    print(f"done checklist: {' < '.join(names)}" + (" (--no-inherit)" if a.no_inherit else ""))
     print()
-    print("| item | status | detail |")
-    print("|---|---|---|")
+    print("| item | status | detail | from |")
+    print("|---|---|---|---|")
     for r in rows:
-        print(f"| {_cell(r['label'])} | {r['status']} | {_cell(r['detail'])} |")
+        print(f"| {_cell(r['label'])} | {r['status']} | {_cell(r['detail'])} "
+              f"| {_cell(r['from'])} |")
     return rc
 
 
@@ -397,12 +467,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("check", help="run the project's done checklist and print the table")
-    p.add_argument("--file", help=f"checklist JSON (default: ${ENV_VAR}, else the nearest "
-                                  f"{FILE_NAME} from --cwd up, else clean + pushed)")
+    p.add_argument("--file", help=f"checklist JSON layered on top of ${ENV_VAR}, every "
+                                  f"{FILE_NAME} from --cwd up, and clean + pushed")
     p.add_argument("--cwd", help="the repository or worktree to check (default: current)")
     p.add_argument("--yes", action="store_true",
                    help="run the checklist's cmd items; without it they are not run")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
+    p.add_argument("--no-inherit", action="store_true",
+                   help="use only the most specific checklist (--file, else the env file, "
+                        "else the nearest walked-up file, else the built-ins)")
     p.set_defaults(fn=cmd_check)
     a = ap.parse_args()
     return a.fn(a)
