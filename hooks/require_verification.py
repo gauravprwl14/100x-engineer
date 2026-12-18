@@ -1426,7 +1426,8 @@ def text_findings(cmd, cwd):
         base = scope.resolve_base(wd, pr_base) if scope and kind == "pr" else None
         if prose and hasattr(prose, "check_text"):
             n = scope.diff_lines(wd, base) if base else None
-            for f in prose.check_text(text, kind=kind, diff_lines=n):
+            files = scope.changed_files(wd, base) if base else None
+            for f in prose.check_text(text, kind=kind, diff_lines=n, changed_files=files):
                 lines.append(f"[{f.get('rule')}] {kind} line {f.get('line')}: "
                              f"{f.get('message')}")
         if scope and is_create:

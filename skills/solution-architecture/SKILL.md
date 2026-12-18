@@ -107,6 +107,7 @@ This repo pins `{"root": "."}`, so its own examples are `prds/login`, `specs/log
 Default to fitting the recommendation to what already runs, not proposing a clean
 slate:
 
+- Before proposing anything, run the design brief in `skills/feature-planning/references/design-brief.md`.
 - Read the constraints table (rule 2) against the actual stack before scoring
   options — "already-in-use" in the rubric is not a preference, it is a fact
   about this repo, checkable with `grep` and `decide.py trace`.

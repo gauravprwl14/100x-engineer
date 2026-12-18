@@ -96,15 +96,15 @@ def prompt_text():
     return None
 
 
-def tail_entries(path, keep):
-    """Transcript entries passing keep(), newest first, from the last TAIL_BYTES of the file."""
+def tail_entries(path, keep, limit=TAIL_BYTES):
+    """Transcript entries passing keep(), newest first, from the last `limit` bytes of the file."""
     with open(path, "rb") as f:
         f.seek(0, os.SEEK_END)
         size = f.tell()
-        f.seek(max(0, size - TAIL_BYTES))
+        f.seek(max(0, size - limit))
         data = f.read()
     lines = data.split(b"\n")
-    if size > TAIL_BYTES:
+    if size > limit:
         lines = lines[1:]            # the first line was cut mid-entry
     for raw in reversed(lines):
         if not raw.strip():

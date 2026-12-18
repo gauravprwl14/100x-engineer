@@ -361,6 +361,28 @@ has "actual timeout"
 python3 -c "import time; time.sleep(2.5)"
 [ ! -e "$RP/late" ] && ok "replay: the timed-out command's children were killed" || bad "replay: a child outlived the timeout"
 
+# run_argv: a backgrounded child that left the session holds the pipe after the kill,
+# so the wait for output is bounded; output is kept from the end, capped
+python3 - "$ROOT/scripts" >"$O" 2>&1 <<'PY'
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import agent_report as ar
+esc = "import os, time; os.setsid(); time.sleep(8)"
+t = time.monotonic()
+code, _ = ar.run_argv(["python3", "-c", "import subprocess, time; subprocess.Popen(['python3', "
+                       "'-c', %r]); print('started', flush=True); time.sleep(30)" % esc], ".", 1)
+took = time.monotonic() - t
+print("setsid", code, round(took, 1))
+assert code == "timeout" and took < 1 + ar.OUTPUT_DRAIN_SECONDS + 2, (code, took)
+code, out = ar.run_argv(["sh", "-c", "sleep 3 & echo bg-started"], ".", 1)
+assert code == "timeout" and "bg-started" in out, (code, out)
+big = "import sys; sys.stdout.write('x' * (3 << 20)); print(); print('LAST')"
+code, out = ar.run_argv(["python3", "-c", big], ".", 30)
+assert code == 0 and len(out) <= ar.OUTPUT_MAX_BYTES and out.rstrip().endswith("LAST"), (code, len(out))
+PY
+[ $? -eq 0 ] && ok "run_argv: a setsid child does not stretch a timeout; output is capped, tail kept" \
+  || bad "run_argv: timeout drain or output cap"
+
 # without --yes nothing runs; with it, the declared command runs in --cwd
 mkplan "touch created-by-replay"
 mkrep done '[{"cmd":"touch created-by-replay","exit_code":0}]'
@@ -420,6 +442,55 @@ has "warning: done on a UI or API change (backend/src/api/tags.controller.ts) wi
 mkq ui-tsx done frontend-engineer '[{"path":"web/src/TagList.tsx","summary":"x"},{"path":"web/src/TagList.test.tsx","summary":"x"}]' "$UNIT" "$READ"
 lintq ui-tsx; rc_is 0 $? "warning: a .tsx change with no behaviour evidence exits 0"
 has "warning: done on a UI or API change (web/src/TagList.tsx)"
+has "warning: done on a screen change (web/src/TagList.tsx) with no screenshot, recording or live URL"
+TSX='[{"path":"web/src/TagList.tsx","summary":"x"},{"path":"web/src/TagList.test.tsx","summary":"x"}]'
+SCREEN_CURL='[{"cmd":"npx jest tags","exit_code":0,"kind":"test"},{"cmd":"curl -sf localhost:3000/tags","exit_code":0,"kind":"behaviour"}]'
+mkq screen-curl done frontend-engineer "$TSX" "$SCREEN_CURL" "$READ"
+lintq screen-curl; rc_is 0 $? "warning: a screen change proven only by curl still exits 0"
+has "warning: done on a screen change (web/src/TagList.tsx)"; no "UI or API change"
+mkq screen-txt done frontend-engineer "$TSX" '[{"cmd":"npx playwright test","exit_code":0,"kind":"behaviour","artifact":"notes.txt"}]' "$READ"
+lintq screen-txt; has "warning: done on a screen change"
+mkq screen-kt done mobile-engineer '[{"path":"app/src/main/java/ui/TagScreen.kt","summary":"x"},{"path":"app/src/test/TagScreenTest.kt","summary":"x"}]' "$SCREEN_CURL" "$READ"
+lintq screen-kt; has "warning: done on a screen change (app/src/main/java/ui/TagScreen.kt)"
+for v in '"artifact":"shots/tag-list.png"' '"artifact":"e2e/out/TagList.WEBP"' '"artifact":"http://localhost:3000/tags"'; do
+  mkq screen-ok done frontend-engineer "$TSX" "[{\"cmd\":\"npx playwright test\",\"exit_code\":0,\"kind\":\"behaviour\",$v}]" "$READ"
+  lintq screen-ok; rc_is 0 $? "screen evidence accepted: $v"
+  no "screen change"
+done
+# only the artifact field counts: an image name in a log is not a screen someone opened
+for v in '"cmd":"npx playwright test","kind":"behaviour","output_tail":"saved e2e/out/TagList.WEBP"' \
+         '"cmd":"npm run build","kind":"build","output_tail":"dist/assets/hero-4f3a1b.png   45.21 kB"' \
+         '"cmd":"npx playwright test --screenshot shots/tags.png","kind":"behaviour"'; do
+  mkq screen-log done frontend-engineer "$TSX" "[{\"exit_code\":0,$v},{\"cmd\":\"curl -sf localhost:5173/tags\",\"exit_code\":0,\"kind\":\"behaviour\"}]" "$READ"
+  lintq screen-log; has "warning: done on a screen change (web/src/TagList.tsx)"
+done
+# which changed files are screens: UI-framework files anywhere but api/, native files
+# named for a screen, and front-end or mobile files in a screen folder
+for f in src/routes/settings/+page.svelte app/routes/dashboard.tsx web/src/TagList.svelte \
+         Sources/App/Views/Helpers.swift App/Profile/ProfileView.swift \
+         app/src/main/java/feature/TagScreen.kt app/src/main/java/feature/SettingsActivity.java \
+         app/src/main/java/feature/TagFragment.kt lib/tag_list_page.dart lib/ui/home.dart \
+         src/Views/Panel.ts; do
+  mkq screen-path done frontend-engineer "[{\"path\":\"$f\",\"summary\":\"x\"},{\"path\":\"tests/t.test.ts\",\"summary\":\"x\"}]" "$SCREEN_CURL" "$READ"
+  lintq screen-path; has "warning: done on a screen change ($f)"
+done
+for f in web/pages/api/tags.ts web/pages/api/tags.tsx shop/views/tags.py src/routes/+server.ts \
+         routes/users.js src/components/routes/save.ts backend/src/api/tags.controller.ts \
+         Sources/App/Review.swift app/src/main/java/Order.java; do
+  mkq screen-path done frontend-engineer "[{\"path\":\"$f\",\"summary\":\"x\"},{\"path\":\"tests/t.test.ts\",\"summary\":\"x\"}]" "$SCREEN_CURL" "$READ"
+  lintq screen-path; no "screen change ($f)"
+done
+# the image-name pattern starts only at a token, so a long dotted run is linear
+python3 - "$ROOT/scripts" <<'PY' && ok "VISUAL_FILE: 80k dotted characters scan in under 1 s" || bad "VISUAL_FILE is slow on long dotted text"
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import agent_report as ar
+t = time.monotonic()
+hit = ar.VISUAL_FILE.search("a." * 40000)
+took = time.monotonic() - t
+ok = [bool(ar.VISUAL_FILE.search(x)) for x in ("shots/home.png", "x/y.mp4", "nope.txt")]
+sys.exit(0 if hit is None and took < 1 and ok == [True, True, False] else 1)
+PY
 mkq good done backend-engineer "$API" "$CURL" "$READ"
 lintq good; rc_is 0 $? "warning: a done API change with behaviour evidence, a test and an analog"
 no "warning:"; has "0 errors, 0 warnings"

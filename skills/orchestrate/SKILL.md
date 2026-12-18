@@ -41,6 +41,9 @@ flowchart TD
     M --> N{plan_dag next}
     N -- ready tasks --> D
     N -- all done --> V[review: solution-architect, code-reviewer, security-reviewer]
+    V --> DC{done check --yes}
+    DC -- fail, round < 3 --> D
+    DC -- all pass, needs you, or 3 rounds --> C[closing report]
     X -. questions .-> Q[agent_report summary -> one user message]
 ```
 
@@ -74,6 +77,8 @@ flowchart TD
    `100x agent_report replay T1.json --graph plan.json --cwd ../wt-T1 --yes`. Replay runs
    only T1's declared `verify` commands, as argv; a `sh -c` script is printed before it
    runs. Run it once without `--yes` to read the list first.
+   A lint `warning:` for missing behaviour or screen evidence sends the task back to its
+   owner once, before merge; a second miss goes in the closing report's Needs you.
 7. **Merge** the wave's branches, then run the project's full verify commands on the
    merged result (`100x verified` records the receipt).
 8. **Continue:** `100x plan_dag next plan.json --done T0,T1 --blocked T2` lists what
@@ -85,6 +90,18 @@ flowchart TD
     in `findings`; `agent_report lint R-T1.json` checks it without `--graph`, and
     `agent_report summary` merges findings, blocking first. A blocking finding sends the
     owning task back to step 5.
+11. **Done loop:** first `100x done check` without `--yes`: it names every layer it
+    merged (built-in `clean` + `pushed`, then each `.100x-done.json` from the root down to
+    the checkout, a nearer one adding to or overriding the farther), the layer each item
+    came from, and lists each `cmd` as `not run`. Show the user those paths and commands.
+    Run `--yes` only when the user wrote every layer; one that came with a cloned or
+    third-party repo needs their OK first, as does any new or changed command. Each failing
+    item is a fix task for its owning agent (step 5), then check again, at most 3 rounds.
+    An item that needs an action the user has not authorised (push, opening a PR, merge)
+    is never done by the loop: it goes to the closing report's "Needs you". Screen evidence
+    reaches the PR body through `100x pr_images plan --report` (`pr-description`, Screenshots),
+    whose upload is such an action. Stop only on that, a class C question, or round 3. The
+    final table goes in the closing report's "Done" (`docs/WRITING.md`, "Closing report").
 
 ### Dispatch prompt template
 
@@ -135,6 +152,12 @@ End your final message with the §3 report ("schema": 1) as the LAST fenced json
 8. Each running task gets its own git worktree; only the main session merges.
    *Enforced by:* review
 
+9. The work ends on the done checklist, not on agents' word: every layer's commands are
+   shown before the first `--yes`, at most 3 fix rounds, and a push, PR or merge the
+   user has not authorised goes to "Needs you", never the loop. `done` refuses a known
+   commit, push, tag or publish command in any layer, not every way a script can ship.
+   *Enforced by:* `100x done check` (review: commands shown first, table in the closing report)
+
 ## Verify
 
 ```bash
@@ -151,6 +174,10 @@ End your final message with the §3 report ("schema": 1) as the LAST fenced json
 # what continues, and the one question batch
 100x plan_dag next plan.json --done T0 --blocked T1
 100x agent_report summary T1.json T2.json
+
+# the finish line: read the checklist's commands first, then run them each fix round
+100x done check
+100x done check --yes
 
 # worked example shipped with the plugin, stamped against the spec beside it
 100x plan_dag lint "$(100x root)/examples/orchestration/plan.json"
@@ -210,5 +237,6 @@ task with one agent gains nothing from a plan file — dispatch it directly.
   `docs/OPERATING-MODEL.md` §1–§7.
 - Two-way / one-way door classification: Amazon 2015 shareholder letter, as cited in
   `docs/OPERATING-MODEL.md` §4.
-- Task-graph lint, report replay and question batching as implemented in
-  `scripts/plan_dag.py` and `scripts/agent_report.py`: `SOURCE: original`.
+- Task-graph lint, report replay, question batching and the done checklist as
+  implemented in `scripts/plan_dag.py`, `scripts/agent_report.py` and `scripts/done.py`:
+  `SOURCE: original`.

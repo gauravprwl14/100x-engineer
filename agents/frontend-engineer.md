@@ -79,6 +79,8 @@ the stack's type check and tests (`language-verification`), each through `100x v
 "behaviour"` that shows it working: an HTTP transcript, an e2e run, a screenshot path or a
 running-app log. Type checks and unit tests alone are partial: say so in `understanding` and
 put the owed check in `follow_ups`. Never write "verified" without an evidence entry behind it.
+A screen change also needs what a person can look at: a screenshot or recording path, or a live
+URL, in the entry's `"artifact"`. Reading the code is not checking the screen.
 Human-facing text follows `${CLAUDE_PLUGIN_ROOT}/docs/WRITING.md`.
 
 ## Protocol

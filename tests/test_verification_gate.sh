@@ -512,6 +512,14 @@ out="$(run "$W" "gh pr create --base main --title t --body $(q "$CLEAN
 scope: app/reactions/**")")"
 has   "gh pr create: file outside the body's scope is flagged" "$out" "out-of-scope.*app/tagging/t.rb"
 lacks "gh pr create: in-scope file is not flagged" "$out" "app/reactions/a.rb:"
+U="$OTHER/r5"; mkdir -p "$U/src"
+(cd "$U" && git init -q && git config user.email t@t && git config user.name t \
+  && git symbolic-ref HEAD refs/heads/main && echo a > src/App.tsx && git add -A && git commit -qm i \
+  && git checkout -qb feat/ui && echo b >> src/App.tsx && git commit -qam u)
+out="$(run "$U" "gh pr create --base main --title t --body $(q "$CLEAN")")"
+has   "gh pr create: the diff's files reach prose_check (UI diff, no image -> flagged)" "$out" "ui-without-images.*src/App.tsx"
+out="$(run "$W" "gh pr create --base main --title t --body $(q "$CLEAN")")"
+lacks "gh pr create: a diff with no UI file is not flagged" "$out" "ui-without-images"
 printf '%s\n' "$SLOP" > "$TMP/body.md"
 out="$(run "$W" "gh pr edit 3 --body-file $TMP/body.md")"
 [ "$(kind "$out")" = message ] && has "gh pr edit --body-file: checked, not gated" "$out" "claim-without-evidence" \

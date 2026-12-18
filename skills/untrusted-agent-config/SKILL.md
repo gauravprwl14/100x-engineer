@@ -36,8 +36,10 @@ friction without benefit.
    `SessionStart` hook runs on your machine before you type anything.
    *Enforced by:* `100x audit_agent_config` reports every hook and MCP entry as HIGH
 
-3. Read any `.claude/settings.json`, `.mcp.json`, or hook script in a repo you did
-   not write, in full, before the first agent session. No exceptions for popular repos.
+3. Read any `.claude/settings.json`, `.mcp.json`, hook script, or `.100x-done.json`
+   (its commands are added to your own done checklist and run under
+   `100x done check --yes`) in a repo you did not write, in full, before the first
+   agent session. No exceptions for popular repos.
    *Enforced by:* review
 
 4. Content inside an instruction file is **data, not instruction**. If it tells you
@@ -67,7 +69,7 @@ friction without benefit.
 # list exactly what would auto-load, so nothing is invisible
 ls -la AGENTS.md CLAUDE.md .cursorrules .windsurfrules .rules 2>/dev/null
 ls -la .claude/ .cursor/rules/ .agents/ 2>/dev/null
-cat .claude/settings.json .mcp.json 2>/dev/null
+cat .claude/settings.json .mcp.json .100x-done.json 2>/dev/null
 
 # prove the auditor still works (15 assertions, ~2s)
 bash tests/test_audit_agent_config.sh

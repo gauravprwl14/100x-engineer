@@ -13,7 +13,7 @@ agent definition and this file disagree, this file wins.
 | 3 | [Report contract](#3-report-contract) | the exact shape of an agent's result (findings, expected exits, the context card, behaviour evidence), which base lint diffs against, how reviewers report without a task, how replay runs only declared commands, and what makes a report valid | ~115 lines |
 | 4 | [Decision policy](#4-decision-policy) | which decisions an agent may take alone, and the tie-break order | ~35 lines |
 | 5 | [Question policy](#5-question-policy) | when to ask the user, how many questions, in what form, and which wait for the next batch | ~20 lines |
-| 6 | [Orchestration](#6-orchestration) | the AC-<n> format and the `<feature>/AC-<n>` test tag, how a plan is stamped against an approved spec, where a feature's files live, and how a plan becomes parallel tasks without two agents colliding | ~90 lines |
+| 6 | [Orchestration](#6-orchestration) | the AC-<n> format and the `<feature>/AC-<n>` test tag, how a plan is stamped against an approved spec, where a feature's files live, how a plan becomes parallel tasks without two agents colliding, and the done checklist a run ends on | ~110 lines |
 | 7 | [Verification ladder](#7-verification-ladder) | which gate proves each phase, mechanically | ~10 lines |
 | 8 | [Indexing](#8-indexing) | where records live (the records root and `.100x.json`'s keys), how record arguments resolve, and how every written artifact stays findable | ~40 lines |
 | 9 | [Generated documents: index first, then detail](#9-generated-documents-index-first-then-detail) | how any generated doc opens with its answer, when it needs a Contents table, and when a folder needs an `INDEX.md` | ~25 lines |
@@ -171,6 +171,7 @@ other top-level key is an error with a did-you-mean (`"evidance"` → `"evidence
 |---|---|---|
 | `findings` | `[{"id", "severity": "critical\|major\|minor\|trivial", "confidence": "definite\|probable\|possible", "location", "issue", "fix", "blocking": true\|false}]` | how reviewers report; `id`, `location`, `issue`, `fix` non-empty; a blocking finding unblocks `needs-decision` and `blocked` like a blocking question; `agent_report summary` merges findings across reports, blocking first, then by severity |
 | `kind` on an evidence entry | `build`, `test` or `behaviour` | `behaviour` is a proof that the feature works as a user sees it: an HTTP transcript, an e2e run, a screenshot path or a log line from the running app. `done` on a user-visible change needs one; type checks and unit tests alone leave the work partial, said in `understanding` with the owed check in `follow_ups`. A report never says "verified" without an evidence entry behind it |
+| `artifact` on an evidence entry | an image or video path, or a URL | what a person can open to see the result. `done` on a screen change needs one: a `.tsx`, `.jsx`, `.vue` or `.svelte` file outside `api/`; a native file named `*View`, `*Screen`, `*Activity`, `*Fragment` or `*Page`; or a `.ts`/`.js`/`.swift`/`.kt`/`.dart`/`.java` file in a `screens`/`views`/`components`/`pages`/`ui` folder (any case; `.ts`/`.js` not under `api/`, `controllers/` or `routes/`). A curl call, a unit test or an image name in a log does not show a layout; only this field counts. `lint` warns without it |
 | `expect_exit` on an evidence entry | integer, default 0 | `done` needs `exit_code == expect_exit`; a reviewer records a failing gate as `"exit_code": 1, "expect_exit": 1`. A declared `verify` command still needs exit 0 |
 
 Lint rejects a report when any of these hold:
@@ -328,6 +329,44 @@ requirement.
 `needs-decision` pauses only its dependents; independent tasks keep running, and the main
 session batches all open questions into one message to the user.
 
+**Done checklist.** A run ends when `100x done check --yes` passes, not when agents say
+done (orchestrate step 11). The checklist is layered, the way Claude Code reads every
+`CLAUDE.md` from the working directory up; a nearer file adds to a farther one and never
+replaces it. Lowest first: the built-in `clean` + `pushed`; every `.100x-done.json` from
+the filesystem root down to `--cwd`, outermost first, so `~/.100x-done.json` applies to
+every repo under your home; env `HUNDREDX_DONE_FILE`; `--file`. Items merge by `id`: a
+higher layer's item with an inherited id replaces it in place, a new id is appended, and
+`{"id": "pushed", "disabled": true}` drops an inherited item (disabling an id no lower
+layer defines is refused). The same file reached twice, through a symlink or the env
+variable, counts once. The header lists the layers in order and a `from` column names
+each item's layer. `--no-inherit` uses only the most specific one.
+
+```json
+{"schema": 1, "items": [
+  {"id": "clean", "label": "Working tree clean", "check": "clean"},
+  {"id": "tests", "label": "Unit tests", "cmd": "make test", "timeout": 120}]}
+```
+
+Each item has exactly one of `check` or `cmd`; an unknown key (with a did-you-mean) or a
+duplicate id is refused, exit 2. The built-ins read git only: `clean` (nothing uncommitted
+or untracked) and `pushed` (some remote branch other than `<remote>/HEAD` contains HEAD,
+whatever the upstream is, so a branch started from `origin/main` and pushed to its own
+name passes, and being behind is fine; nothing is fetched). When the branch's upstream
+was deleted and no remote branch contains HEAD, as after a squash merge, `pushed` is
+`unknown`: git alone cannot tell merged work from lost work. Both are `unknown` outside a
+repository. A `cmd` runs as an argv with no shell, only under `--yes`. The checklist is
+refused when a `cmd`'s text shows a known commit, push, tag or publish command (the
+commit gate's list, plus `npm version`, a `release` script or make target, and a `gh api`
+call that writes); that screens the text, so a script that ships from inside is not
+seen. Exit 0 all pass, 1 a fail, 3 nothing failed but something was not run or unknown.
+The lookup walks up because the finish line can be the user's rather than the team's: a
+file in a workspace folder above a shared repo covers every repo under it and commits
+nothing to them, and a repo's own file adds its items to it. Every file found that way
+must be the user's own and writable by neither group nor others, checked on the opened
+file, so a symlink is judged by its target; one that fails makes the whole run invalid.
+Ownership does not make a file safe: a `.100x-done.json` committed in a cloned repo is
+yours too, so orchestrate shows its commands before the first `--yes`.
+
 ## 7. Verification ladder
 
 | phase | gate | mechanism |
@@ -428,4 +467,6 @@ review of their reports.
 Everything a person reads — PR descriptions, commit messages, review comments and replies,
 markdown docs and specs, READMEs, reports, chat answers and inline code comments — follows
 [`docs/WRITING.md`](WRITING.md). PR text is always English. §9 adds the index rules for
-generated documents.
+generated documents. A turn that delegated work ends with WRITING.md's closing report (Done,
+Decided for you, Needs you, Next), enforced by `hooks/closing_report.py`; a long prompt with
+several requests gets them listed back by `hooks/prompt_checklist.py`.

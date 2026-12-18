@@ -1,8 +1,8 @@
-# ADR-0012: Recommendation quality is tracked by a keyword pushback rate read from session transcripts
+# ADR-0017: Recommendation quality is tracked by a keyword pushback rate read from session transcripts
 
 ```json meta
 {
-  "id": "ADR-0012",
+  "id": "ADR-0017",
   "title": "Recommendation quality is tracked by a keyword pushback rate read from session transcripts",
   "status": "proposed",
   "date": "2026-12-18",

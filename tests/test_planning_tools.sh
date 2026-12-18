@@ -284,6 +284,61 @@ fresh; swap "$W/spec.md" "AC-3: Logout" "- **AC-3** Logout"
 audit_w; rc_is 1 $? "audit: non-canonical AC shape in §2b rejected"
 has "write it as \`AC-3: <observable outcome>"
 
+# ---------- §3b precedent: warnings only, never a change in exit code ----------
+grep -q "^## 3b. Precedent$" "$CONS/docs/engineering/specs/thing/spec.md" \
+  && grep -q "^| # | need | closest existing | decision | why not reuse |$" "$CONS/docs/engineering/specs/thing/spec.md" \
+  && ok "precedent: new scaffolds §3b with its table" || bad "precedent: new did not scaffold §3b"
+python3 "$ROOT/scripts/plan_feature.py" audit "$CONS/docs/engineering/specs/thing" >$OUT/pt.out 2>&1
+has "§3b Precedent has no filled rows"
+
+mkdir -p "$CONS/src/users" "$CONS/src/auth"
+echo "export class User {}" > "$CONS/src/users/user.entity.ts"
+echo "export class SessionStore {}" > "$CONS/src/auth/session.store.ts"
+echo x > "$TMP/outside.ts"
+precedent() { # precedent <rows...>: the worked spec with a §3b holding these rows
+  fresh
+  local t="## 3b. Precedent"$'\n\n'"| # | need | closest existing | decision | why not reuse |"$'\n'"|---|---|---|---|---|"
+  for r in "$@"; do t="$t"$'\n'"$r"; done
+  swap "$W/spec.md" "## 4. Sequence" "$t"$'\n\n'"## 4. Sequence"
+}
+precedent "| P1 | users table | \`src/users/user.entity.ts:12\` | extend | — |" \
+  "| P2 | session store | \`src/auth/session.store.ts#SessionStore\`, src/users/user.entity.ts:3-9 | reuse | |" \
+  "| P3 | login endpoint | none: git grep -n \"auth/login\" -- src | new | — |" \
+  "| P4 | oauth callback | src/auth/session.store.ts | new | the store has no provider callback |"
+audit_w; rc_is 0 $? "precedent: a valid §3b passes"
+no "§3b"; no "Precedent"
+
+fresh; audit_w; rc_is 0 $? "precedent: a missing §3b does not change the exit code"
+has "no '## 3b. Precedent' section"
+
+precedent "| P1 | | | | |"
+audit_w; rc_is 0 $? "precedent: an empty row warns, exit unchanged"
+has "§3b Precedent has no filled rows"
+precedent "| P1 | <!-- need --> | <!-- path, or none: <search> --> | <!-- reuse / extend / new --> | <!-- --> |"
+audit_w; has "§3b Precedent has no filled rows"
+no "is neither a path"
+
+for ref in "src/users/missing.ts" "none" "none:" "../outside.ts" "src/users/user.entity.ts, src/nope.ts" "src/users"; do
+  precedent "| P1 | users table | $ref | extend | — |"
+  audit_w; rc=$?
+  if [ "$ref" = "src/users" ]; then
+    rc_is 0 $rc "precedent: a directory is a path ($ref)"; no "is neither a path"
+  else
+    rc_is 0 $rc "precedent: bad closest existing warns, exit unchanged ($ref)"
+    has "1 §3b row(s) whose \`closest existing\` is neither a path in the repo nor \`none: <search>\`"
+  fi
+done
+
+precedent "| P1 | users table | src/users/user.entity.ts | maybe | — |"
+audit_w; rc_is 0 $? "precedent: an unknown decision warns, exit unchanged"
+has "1 §3b row(s) with a decision outside reuse|extend|new (first: P1 'maybe')"
+
+precedent "| P1 | session store | src/auth/session.store.ts | new | — |"
+audit_w; rc_is 0 $? "precedent: new beside a real path with no reason warns, exit unchanged"
+has "1 §3b row(s) build new beside an existing path with no \`why not reuse\` (first: P1)"
+precedent "| P1 | session store | none: git grep -n Session -- src | new | |"
+audit_w; no "build new beside an existing path"
+
 # ---------- the plugin's own worked example ----------
 cd "$ROOT"
 python3 "$ROOT/scripts/plan_feature.py" audit "$ROOT/specs/login" >$OUT/pt.out 2>&1
