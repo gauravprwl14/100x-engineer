@@ -328,7 +328,20 @@ if git -C "$ROOT" cat-file -e "$OLD_REF^{commit}" 2>/dev/null; then
     script="$PF"; [ "$v" = old ] && script="$TMP/old/scripts/plan_feature.py"
     python3 "$script" new same --kind crud,payment --work api,web-ui --tier small --stack nestjs >"$TMP/$v.stdout" 2>&1
     python3 "$script" new plain --tier small >>"$TMP/$v.stdout" 2>&1
+    # §3b Precedent postdates OLD_REF; this golden isolates the screen/role flags, so the
+    # new side drops exactly that section and its missing-section warning, nothing else.
+    if [ "$v" = new ]; then
+      python3 - docs/engineering/specs/same/spec.md docs/engineering/specs/plain/spec.md <<'PY'
+import pathlib, re, sys
+for f in sys.argv[1:]:
+    p = pathlib.Path(f)
+    p.write_text(re.sub(r"## 3b\. Precedent\n.*?(?=## 4\. Sequence\n)", "", p.read_text(),
+                        count=1, flags=re.S))
+PY
+    fi
     python3 "$script" audit docs/engineering/specs/same >"$TMP/$v.audit" 2>&1
+    [ "$v" = new ] && grep -v "WARN  no '## 3b. Precedent' section" "$TMP/new.audit" >"$TMP/new.audit2" \
+      && mv "$TMP/new.audit2" "$TMP/new.audit"
   done
   cd "$CONS"
   diff "$TMP/old-repo/docs/engineering/specs/same/spec.md" "$TMP/new-repo/docs/engineering/specs/same/spec.md" >"$OUT" \

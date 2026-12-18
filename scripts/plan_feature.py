@@ -438,6 +438,14 @@ def cmd_new(a):
          "## 3. Interfaces touched", "",
          "| # | surface | change | backward compatible? |", "|---|---|---|---|",
          "| I1 | <!-- endpoint / screen / event / table --> | <!-- --> | <!-- yes/no + why --> |", "",
+         "## 3b. Precedent", "",
+         "For each thing the feature needs (endpoint, table, service, component, screen, "
+         "job), name the closest thing that already exists (a path from the git root), or "
+         "`none: <the search that found nothing>`, and whether to reuse, extend or build new.",
+         "",
+         "| # | need | closest existing | decision | why not reuse |", "|---|---|---|---|---|",
+         "| P1 | <!-- endpoint / table / service / component / screen / job --> | "
+         "<!-- path, or none: <search> --> | <!-- reuse / extend / new --> | <!-- --> |", "",
          "## 4. Sequence", "",
          "```mermaid", "sequenceDiagram", "  actor U as User",
          "  participant C as Client", "  participant A as API", "  participant D as Store",
@@ -900,6 +908,71 @@ def audit_seeded(text, kinds, edges, decisions, errs, roles=()):
                     f"record a choice")
 
 
+PRECEDENT_DECISIONS = ("reuse", "extend", "new")
+PATH_SUFFIX = re.compile(r":\d+(?:-\d+)?$")
+
+
+def precedent_paths(cell):
+    """The repo paths a `closest existing` cell names, each with whether it exists;
+    None for a `none: <search>` cell. A path may carry backticks, a `:line` or
+    `:a-b` suffix and a `#anchor`; it resolves from the git root and may not escape it."""
+    if re.match(r"none\s*:\s*\S", cell, re.I):
+        return None
+    root = ROOT.resolve()
+    out = []
+    for part in cell.split(","):
+        p = PATH_SUFFIX.sub("", part.strip().strip("`").split("#", 1)[0].strip())
+        target = (root / p).resolve() if p else None
+        ok = bool(p) and root in target.parents and target.exists()
+        out.append((part.strip() or "(blank)", ok))
+    return out
+
+
+def audit_precedent(text, warns):
+    """§3b, warnings only: proposals that invent a new endpoint, table or screen when a
+    close one exists get rejected in review, so the spec records the nearest existing
+    thing per need. Warnings, not errors, so specs written before §3b keep passing."""
+    body = md.find_section(text, "Precedent")
+    if body is None:
+        warns.append("no '## 3b. Precedent' section — for each thing the feature needs, "
+                     "name the closest existing endpoint, table, service, component or "
+                     "screen and whether to reuse, extend or build new")
+        return
+
+    def clean(c):
+        return re.sub(r"<!--.*?-->", "", c, flags=re.S).strip()
+
+    rows = [[clean(c) for c in r] for r in rows_of(body, "| # | need |") if r]
+    filled = [r + [""] * (5 - len(r)) for r in rows if any(r[1:])]
+    if not filled:
+        warns.append("§3b Precedent has no filled rows — name the closest existing thing "
+                     "for each need, or `none: <the search you ran>`")
+        return
+    bad_ref, bad_dec, no_why = [], [], []
+    for r in filled:
+        rid, ref, dec, why = r[0], r[2], r[3].strip("`*").lower(), r[4]
+        paths = precedent_paths(ref)
+        missing = [] if paths is None else [p for p, ok in paths if not ok]
+        if missing:
+            bad_ref.append(f"{rid} {missing[0]!r}")
+        if dec not in PRECEDENT_DECISIONS:
+            bad_dec.append(f"{rid} {r[3] or '(blank)'!r}")
+        if (dec == "new" and paths and any(ok for _, ok in paths)
+                and why in ("", "-", "—")):
+            no_why.append(rid)
+    if bad_ref:
+        warns.append(f"{len(bad_ref)} §3b row(s) whose `closest existing` is neither a "
+                     f"path in the repo nor `none: <search>` (first: {bad_ref[0]}) — cite "
+                     f"the file from the git root, or record the search that found nothing")
+    if bad_dec:
+        warns.append(f"{len(bad_dec)} §3b row(s) with a decision outside "
+                     f"{'|'.join(PRECEDENT_DECISIONS)} (first: {bad_dec[0]})")
+    if no_why:
+        warns.append(f"{len(no_why)} §3b row(s) build new beside an existing path with no "
+                     f"`why not reuse` (first: {no_why[0]}) — say why the existing one "
+                     f"does not fit")
+
+
 def _audit(sp):
     """Every audit rule on the spec.md at `sp`: a dict of errors, warnings, the header
     status word and the summary counts. Prints nothing."""
@@ -1047,6 +1120,8 @@ def _audit(sp):
 
     crits = audit_acceptance(text, d, errs, warns)
     audit_linked_prd(text, d, tier_val, errs, warns)
+
+    audit_precedent(text, warns)
 
     if "sequenceDiagram" not in text:
         warns.append("no mermaid sequenceDiagram — design_drift.py has nothing to check")

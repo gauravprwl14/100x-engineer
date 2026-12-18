@@ -33,7 +33,8 @@ check without trusting it:
 
   `lint` also prints advisory `warning:` lines that never change the exit code: a
   done UI or API change with no `kind: behaviour` evidence (a type check and unit
-  tests do not show the feature works), a done change to source with no change to a
+  tests do not show the feature works), a done screen change with no screenshot,
+  recording or live URL (`artifact`), a done change to source with no change to a
   test, and a writer whose understanding and inputs_read name no AGENTS.md/CLAUDE.md
   and no analog file it copied the shape from.
 
@@ -43,6 +44,7 @@ Exit codes: 0 clean, 1 findings or replay mismatch, 2 unreadable input or a miss
 Python stdlib only.
 """
 import argparse, difflib, json, os, pathlib, re, shlex, signal, subprocess, sys
+import threading, time
 
 import _paths
 import plan_dag
@@ -62,9 +64,30 @@ EVIDENCE_KINDS = ("build", "test", "behaviour")
 UI_API_PATH = re.compile(r"(^|/)(frontend|pages|components|routes|controllers|api)/"
                          r"|(^|/)app/(controllers|views|javascript|components|pages|routes|api)/"
                          r"|(^|/)app/(.+/)?(page|route)\.(tsx|ts|jsx|js)$"
-                         r"|\.(tsx|jsx|vue|swift|kt)$")
-SOURCE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".go", ".rb",
-              ".java", ".kt", ".swift", ".dart", ".rs", ".php", ".cs", ".scala")
+                         r"|\.(tsx|jsx|vue|svelte|swift|kt)$")
+# Screens, as opposed to endpoints: a curl transcript proves an API, never a layout.
+# A UI-framework file is a screen wherever it sits, routes/ included (SvelteKit's
+# +page.svelte, Remix's app/routes/*.tsx), unless it is under api/ (Next.js pages/api).
+UI_FILE = re.compile(r"\.(tsx|jsx|vue|svelte)$")
+API_DIR = re.compile(r"(^|/)api/", re.I)
+# Native screens are named for what they are: ProfileView.swift, TagScreen.kt,
+# SettingsActivity.java, tag_list_page.dart.
+NATIVE_SCREEN_NAME = re.compile(r"(?:[a-z0-9](?:View|Screen|Activity|Fragment|Page)"
+                                r"|_(?:view|screen|activity|fragment|page))"
+                                r"\.(swift|kt|dart|java)$")
+# A screen folder counts for front-end and mobile code only: Django's views/*.py is a
+# request handler, so Python, Ruby, Go and PHP never count by folder alone. In such a
+# folder, a .ts/.js file under api/, controllers/ or routes/ is an endpoint.
+SCREEN_DIR = re.compile(r"(^|/)(screens?|views|components|pages|ui)/", re.I)
+SCREEN_DIR_EXT = re.compile(r"\.(ts|js|swift|kt|dart|java)$")
+SCRIPT_EXT = re.compile(r"\.(ts|js)$")
+ENDPOINT_DIR = re.compile(r"(^|/)(api|controllers|routes)/", re.I)
+# Anchored at a token start: unanchored, the match is retried from every character of
+# a long dotted run, which made 80k characters take 45 s.
+VISUAL_FILE = re.compile(r"(?<![\w./-])[\w./-]+\.(png|jpe?g|gif|webp|webm|mp4|mov)\b", re.I)
+WEB_URL = re.compile(r"https?://")
+SOURCE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".go",
+              ".rb", ".java", ".kt", ".swift", ".dart", ".rs", ".php", ".cs", ".scala")
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|e2e|androidTest|testing)/"
                        r"|[._-](test|spec|e2e-spec)\.[a-z]+$|(^|/)test_[^/]+$|Tests?\.\w+$")
 CONVENTION_FILE = re.compile(r"\b(AGENTS|CLAUDE)\.md\b")
@@ -80,6 +103,9 @@ COMMIT_HINT = ("did the agent commit? pass --base <fork point>, or set \"base\" 
                "plan.json")
 MAX_QUESTIONS = 5  # §5: one batch of at most five
 TAIL_LINES = 15
+OUTPUT_DRAIN_SECONDS = 2  # after a timeout kill, how long to wait for the rest of the output
+OUTPUT_MAX_BYTES = 1 << 20  # output kept per command, from the end
+READ_CHUNK = 1 << 16
 CLOSE_FENCE = re.compile(r"^```\s*$")
 
 
@@ -373,6 +399,25 @@ def lint(r, plan=None, actual=None, notes=None, base_hint=None):
     return errors, warns
 
 
+def is_screen(path):
+    """A changed file that renders a screen, as opposed to an endpoint or a handler."""
+    if UI_FILE.search(path):
+        return not API_DIR.search(path)
+    if NATIVE_SCREEN_NAME.search(path):
+        return True
+    if SCREEN_DIR.search(path) and SCREEN_DIR_EXT.search(path):
+        return not (SCRIPT_EXT.search(path) and ENDPOINT_DIR.search(path))
+    return False
+
+
+def _shows_screen(e):
+    """An evidence entry whose `artifact` a person can open: an image or video file, or
+    an http(s) URL. An image name in a command or its output is not one: a build log
+    lists the bundled images nobody opened."""
+    art = e.get("artifact")
+    return isinstance(art, str) and bool(VISUAL_FILE.search(art) or WEB_URL.match(art))
+
+
 def quality_warnings(r, changed):
     """Advisory gaps that do not make a report invalid. `changed` is git's list when
     lint ran with --graph, else the report's own `changes`."""
@@ -391,6 +436,12 @@ def quality_warnings(r, changed):
                        f"`kind: behaviour` evidence — add a curl/HTTP transcript, an e2e "
                        f"run, a screenshot or a log line from the running app; without one "
                        f"the work is not done")
+        screens = [p for p in source if is_screen(p)]
+        if screens and not any(_shows_screen(e) for e in _items(r, "evidence")):
+            out.append(f"done on a screen change ({', '.join(screens[:3])}) with no "
+                       f"screenshot, recording or live URL in the evidence — open it in the "
+                       f"running app and add an entry with \"artifact\": <image path or "
+                       f"URL>; a curl call or a unit test does not show the screen")
         if source and not tests:
             out.append(f"done with {len(source)} changed source file(s) and no changed "
                        f"test — add a boundary and a negative test, or say in follow_ups "
@@ -520,22 +571,47 @@ def _tail(s, n=TAIL_LINES):
 def run_argv(argv, cwd, timeout):
     """(exit code | "timeout", combined output). No shell. The command gets its own
     session so a timeout can kill everything it started, not just the direct child
-    (a test runner's workers would otherwise outlive the replay)."""
+    (a test runner's workers would otherwise outlive the replay).
+
+    A child that calls setsid leaves that session and can hold the output pipe open
+    after the kill, so after a timeout the output is awaited only OUTPUT_DRAIN_SECONDS
+    more. Only the last OUTPUT_MAX_BYTES are kept: callers read the tail."""
     try:
         p = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                             stderr=subprocess.STDOUT, start_new_session=True)
     except OSError as e:
         return 127, f"{argv[0]}: {e.strerror or e}"
+    buf = bytearray()
+
+    def pump():
+        for chunk in iter(lambda: p.stdout.read1(READ_CHUNK), b""):
+            buf.extend(chunk)
+            if len(buf) > OUTPUT_MAX_BYTES:
+                del buf[:len(buf) - OUTPUT_MAX_BYTES]
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    deadline = time.monotonic() + timeout
+    # The pipe closes when every process holding it has exited, the way communicate()
+    # waited; the direct child exiting first is not the end.
+    reader.join(timeout)
     try:
-        out, _ = p.communicate(timeout=timeout)
-        return p.returncode, out or ""
+        if reader.is_alive():
+            raise subprocess.TimeoutExpired(argv, timeout)
+        code = p.wait(timeout=max(0.0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except (AttributeError, ProcessLookupError, PermissionError):
             p.kill()
-        out, _ = p.communicate()
-        return "timeout", out or ""
+        p.wait()
+        reader.join(OUTPUT_DRAIN_SECONDS)
+        return "timeout", _decode(buf)
+    return code, _decode(buf)
+
+
+def _decode(buf):
+    return bytes(buf).decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def argv_problems(cmd, argv, cwd):

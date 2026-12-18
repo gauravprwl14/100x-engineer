@@ -5,15 +5,15 @@
 | phase | skill | fires when | lines |
 |---|---|---|--:|
 | 0 start here | [100x](100x/SKILL.md) | START HERE for any engineering task — build, fix, debug, incident, review, onboard, plan, PRD, test plan, release: classifies intent, asks at most fiv | 177 |
-| 0 start here | [orchestrate](orchestrate/SKILL.md) | Split work across engineers or agents: turn an approved plan into a parallel task graph, run backend, frontend, mobile and QA agents in worktrees, lin | 214 |
+| 0 start here | [orchestrate](orchestrate/SKILL.md) | Split work across engineers or agents: turn an approved plan into a parallel task graph, run backend, frontend, mobile and QA agents in worktrees, lin | 240 |
 | 0 start here | [requirements-intake](requirements-intake/SKILL.md) | Vague request, ticket or one-line ask → requirements: restate the goal, apply industry defaults, ask at most five plan-changing questions with recomme | 180 |
 | 1 before code | [api-contract](api-contract/SKILL.md) | REST, GraphQL or gRPC API contract: versioning, error shape, pagination, idempotency, PATCH, renaming or removing a field without breaking clients, de | 237 |
 | 1 before code | [approach-selection](approach-selection/SKILL.md) | Decide between options — which database, ORM (Prisma vs TypeORM), queue, state manager, monolith vs service, library vs hand-rolled: weighted scoring  | 173 |
 | 1 before code | [data-modeling](data-modeling/SKILL.md) | Database schema, tables, ORM model or migration: money columns, soft delete, audit trails, state machines, multi-tenant and PII columns, indexes on ex | 242 |
 | 1 before code | [decision-records](decision-records/SKILL.md) | ADR, decision record, assumption — which decision governs this file, why did we choose X: record a choice with a falsifiable assumption, trace it, fin | 159 |
-| 1 before code | [feature-planning](feature-planning/SKILL.md) | Build, implement or add a feature, endpoint, screen, payment flow, upload or integration: scaffold a spec with the edge cases and decisions it always  | 247 |
+| 1 before code | [feature-planning](feature-planning/SKILL.md) | Build, implement or add a feature, endpoint, screen, payment flow, upload or integration: scaffold a spec with the edge cases and decisions it always  | 250 |
 | 1 before code | [scale-appropriateness](scale-appropriateness/SKILL.md) | Scale tier and over-engineering check at the start of a spec, or before adding caching, sharding or a queue: users, traffic, data growth, latency, ava | 171 |
-| 1 before code | [solution-architecture](solution-architecture/SKILL.md) | PRD, solution proposal, system design, build vs buy, rewrite vs extend a service, migration plan bigger than one feature: frame the problem, compare a | 246 |
+| 1 before code | [solution-architecture](solution-architecture/SKILL.md) | PRD, solution proposal, system design, build vs buy, rewrite vs extend a service, migration plan bigger than one feature: frame the problem, compare a | 247 |
 | 2 while writing | [accessibility](accessibility/SKILL.md) | Accessibility (a11y) for buttons, modals, forms, icon buttons, images: keyboard and focus, screen reader names, labels, alt text, WCAG 2.2 AA contrast | 222 |
 | 2 while writing | [app-security](app-security/SKILL.md) | Endpoint, API route, webhook or form handler security: is it secure — authz and BOLA, tenant isolation, injection, XSS, CSRF, SSRF, mass assignment, s | 189 |
 | 2 while writing | [code-craft](code-craft/SKILL.md) | Writing or changing any function, class, module or endpoint handler — names, long functions, too many parameters, deep nesting, error handling, magic  | 215 |
@@ -52,7 +52,7 @@
 | 6 meta | [prompt-bench](prompt-bench/SKILL.md) | Prompt or instruction A/B test: does a follow-up, CLAUDE.md rule, persona, template or skill text beat a placebo? Blind runs on hard tasks with hidden | 164 |
 | 6 meta | [session-alias](session-alias/SKILL.md) | Name this Claude Code session so it can be resumed later without its hex id: picks the name from what the session covered (<author>-pr-<number>-<topic | 93 |
 | 6 meta | [session-find](session-find/SKILL.md) | Which past Claude Code session built, reviewed or explained a feature (a tagging module, a PR, a spec): search ~/.claude and ~/.cc-1 session transcrip | 96 |
-| 6 meta | [untrusted-agent-config](untrusted-agent-config/SKILL.md) | Third party repo, fork, plugin or MCP server: audit its CLAUDE.md, AGENTS.md, hooks and .mcp.json as untrusted config before you run an agent in it. N | 133 |
+| 6 meta | [untrusted-agent-config](untrusted-agent-config/SKILL.md) | Third party repo, fork, plugin or MCP server: audit its CLAUDE.md, AGENTS.md, hooks and .mcp.json as untrusted config before you run an agent in it. N | 134 |
 | 6 meta | [work-doctor](work-doctor/SKILL.md) | Session brief not showing, wrong workstream, "is my work record backed up", "work doctor", "why didn't the hold block the push", after switching lapto | 118 |
 | 6 meta | [workspace](workspace/SKILL.md) | Multi-repo workspace, parent directory across sibling repositories, R&D spikes, worktrees, playbooks and reviews: scaffold or audit root AGENTS.md rou | 180 |
 
