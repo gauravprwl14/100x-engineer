@@ -55,6 +55,9 @@ Refs #<issue>                        (or: Closes #<issue>; stacked: "Merge after
 - <real gap or deferred item> → #<issue>
 ```
 
+Enforced by `ui-without-images` when the diff changes web UI files (`.tsx`, `.css`, Rails and Angular views, …).
+Screenshots go in the body, never in a commit.
+
 **Review comment.** One comment, one ask. Tag severity first, show what breaks, then the fix.
 Explain the reasoning and label severity (google/eng-practices@master:review/reviewer/comments.md).
 
@@ -71,6 +74,23 @@ Explain the reasoning and label severity (google/eng-practices@master:review/rev
 Enforced by `review-comment-no-severity`, `review-comment-no-scenario` (MUST/SHOULD) and
 `review-comment-multi-ask`. A failure scenario was in 31% of threads that got a fix and 0% of
 threads that ended in a clarification request (survey above).
+
+**Closing report.** A turn that handed work to agents, or was woken by a finished
+background task, ends with these four parts so the reader can act without asking for status.
+Each "needs you" item stands alone: a reader who skipped the rest of the turn understands it.
+
+<!-- closing-report:start -->
+```text
+**Done**: what now exists, one line each, with its proof (PR link, `command` → result, screenshot); a status table goes here
+**Decided for you**: each choice made without asking: the choice, why in one sentence, how to undo it
+**Needs you**: at most 3, blocking first; each in plain words with an example, the options, and your pick
+**Next**: what runs next, and what it waits on
+```
+Write "none" for an empty part. Never name an internal id (R3, F7, B11, a task number)
+without saying what it is.
+<!-- closing-report:end -->
+
+Enforced by `hooks/closing_report.py` on answers of 800+ characters in such turns.
 
 | output | shape | enforced by |
 |---|---|---|

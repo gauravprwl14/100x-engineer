@@ -138,6 +138,30 @@ except ValueError:
     pass
 PY
 
+echo "--- ui-without-images: a UI diff shows Before / after, or says there is none"
+python3 - "$ROOT/scripts" <<'PY' >"$OUT/pc.out" 2>&1 && ok "flags a UI diff with no image; passes image, 'No UI change', tests-only and non-UI" || bad "ui-without-images: $(cat "$OUT/pc.out")"
+import sys
+sys.path.insert(0, sys.argv[1])
+from prose_check import check_text
+rule = lambda text, files: [f for f in check_text(text, "pr", changed_files=files) if f["rule"] == "ui-without-images"]
+body = "closes #1\n\n- Adds the filter.\n"
+assert rule(body, ["src/Filter.tsx", "api/filter.py"]), "UI diff without image not flagged"
+assert rule(body, ["styles/app.scss"]), "stylesheet-only diff not flagged"
+for view in ("app/views/users/index.html.erb", "app/views/users/show.haml", "app/views/a/_row.html.slim",
+             "src/app/filter/filter.component.ts", "src/app/filter/filter.component.html"):
+    assert rule(body, [view]), f"{view} not treated as a UI file"
+assert not rule(body, ["config/database.yml.erb", "src/app/filter/filter.service.ts",
+                       "src/app/filter/filter.component.spec.ts"]), "non-view .erb/.ts flagged as UI"
+assert not rule(body + '\n<img src="a.png" width="400">\n', ["src/Filter.tsx"]), "<img> tag not seen as an image"
+assert not rule(body + "\n<IMG src=a.png>\n", ["src/Filter.tsx"]), "upper-case <IMG> not seen as an image"
+assert not rule(body + "\n| Before | After |\n|---|---|\n| ![a](a.png) | ![b](b.png) |\n", ["src/Filter.tsx"])
+assert not rule(body + "\nhttps://github.com/user-attachments/assets/0f1e2d3c\n", ["src/Filter.tsx"])
+assert not rule(body + "\nNo UI change.\n", ["src/Filter.tsx"])
+assert not rule(body, ["src/Filter.test.tsx", "src/__tests__/a.tsx", "e2e/f.spec.ts"])
+assert not rule(body, ["api/filter.py", "README.md"])
+assert not rule(body, None), "no file list must mean no check"
+PY
+
 echo
 echo "prose_check: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

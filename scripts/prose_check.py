@@ -13,6 +13,7 @@ quotes and HTML comments, and will miss a claim phrased oddly. Warn-only by defa
     prose_check.py --kind pr --diff-lines 40 body.md
     gh pr view 12 --json body -q .body | prose_check.py --kind pr --diff-lines 40 -
     prose_check.py --kind review-comment --strict comment.md
+    prose_check.py --kind pr --changed-files src/App.tsx,src/app.css body.md
 
 Prints `<file>:<line>: [<rule>] <message>` and a count line. Exit 0, or 1 with --strict
 when anything was found; 2 when an input cannot be read. Python stdlib only.
@@ -32,6 +33,14 @@ BULLET_CHARS = 160
 HISTORY_DIFF, HEADING_DIFF, MAX_HEADINGS = 200, 100, 4
 BUDGET_FLOOR, BUDGET_PER_LINE = 2500, 12   # diagrams and tables need room; see docs/WRITING.md
 IMAGE_LINE_RX = re.compile(r"<img\b|!\[[^\]]*\]\(")   # image lines carry long URLs, not prose
+# A visible change shows its Before / after (docs/WRITING.md); GitHub's drag-and-drop writes
+# either an <img> tag or a bare user-attachments URL.
+IMAGE_RX = re.compile(IMAGE_LINE_RX.pattern + r"|https://github\.com/user-attachments/assets/", re.I)
+NO_UI_RX = re.compile(r"\bno (visible )?UI change", re.I)
+# Server-rendered views (Rails .html.erb/.haml/.slim) and Angular components are UI too.
+UI_FILE_RX = re.compile(r"\.(tsx|jsx|vue|svelte|css|scss|sass|less|html|html\.erb|haml|slim)$"
+                        r"|\.component\.ts$", re.I)
+TEST_FILE_RX = re.compile(r"(^|/)(__tests__|tests?|e2e)/|\.(test|spec|stories)\.", re.I)
 HEADING_WALL = 3        # headings stacked before any text
 ISSUE_LINK_LINES = 3    # where a reader looks for what the PR closes
 MAX_ASK_BULLETS = 3
@@ -80,8 +89,9 @@ NARRATION_RX = re.compile(r"^(This (function|method|code)|Here,? we|Now we)\s+"
 class Doc:
     """The text split into classified lines and blocks, so every rule skips the same things."""
 
-    def __init__(self, text, kind, diff_lines):
+    def __init__(self, text, kind, diff_lines, changed_files=None):
         self.text, self.kind, self.diff_lines = text, kind, diff_lines
+        self.changed_files = changed_files
         self.lines = text.splitlines()
         self.classes = classify(self.lines)
         self.blocks = group_blocks(self.lines, self.classes)
@@ -322,10 +332,22 @@ def check_narration(doc):
     return out
 
 
+def check_ui_images(doc):
+    """A PR that changes UI files shows Before / after images, or says there is no UI change."""
+    if not doc.changed_files:
+        return []
+    ui = [f for f in doc.changed_files if UI_FILE_RX.search(f) and not TEST_FILE_RX.search(f)]
+    if not ui or IMAGE_RX.search(doc.text) or NO_UI_RX.search(doc.text):
+        return []
+    return [flag("ui-without-images", 1, f"{len(ui)} UI file(s) changed (e.g. {ui[0]}) but "
+                 "the body has no Before / after image; attach them, or write \"No UI change\"")]
+
+
 COMMON = (check_paragraphs, check_claim_evidence, check_filler, check_bullets)
 BY_KIND = {
     "doc": COMMON + (check_summary_first, check_history, check_heading_count),
-    "pr": COMMON + (check_budget, check_ticked, check_history, check_heading_count, check_issue_link),
+    "pr": COMMON + (check_budget, check_ticked, check_history, check_heading_count, check_issue_link,
+                    check_ui_images),
     "commit": COMMON,
     "chat": COMMON,
     "review-comment": COMMON + (check_review_comment,),
@@ -334,11 +356,12 @@ BY_KIND = {
 }
 
 
-def check_text(text: str, kind: str = "doc", diff_lines: "int | None" = None) -> list:
+def check_text(text: str, kind: str = "doc", diff_lines: "int | None" = None,
+               changed_files: "list | None" = None) -> list:
     """Every finding for `text` read as `kind`, as {"rule", "line", "message"} dicts by line."""
     if kind not in BY_KIND:
         raise ValueError(f"unknown kind {kind!r}; one of {', '.join(KINDS)}")
-    doc = Doc(text, kind, diff_lines)
+    doc = Doc(text, kind, diff_lines, changed_files)
     found = [f for rule in BY_KIND[kind] for f in rule(doc)]
     return sorted(found, key=lambda f: (f["line"], f["rule"]))
 
@@ -357,6 +380,8 @@ def main(argv=None):
     parser.add_argument("--diff-lines", type=int, default=None,
                         help="changed lines in the diff; enables body-budget, history and "
                              "heading checks")
+    parser.add_argument("--changed-files", default=None,
+                        help="comma-separated paths the PR changes; enables ui-without-images")
     parser.add_argument("--strict", action="store_true", help="exit 1 when anything is found")
     parser.add_argument("files", nargs="*", default=["-"], help="files to check, or - for stdin")
     args = parser.parse_args(argv)
@@ -369,7 +394,8 @@ def main(argv=None):
         except OSError as e:
             print(f"prose_check: cannot read {name}: {e.strerror}", file=sys.stderr)
             return 2
-        for f in check_text(text, args.kind, args.diff_lines):
+        files = [f.strip() for f in (args.changed_files or "").split(",") if f.strip()]
+        for f in check_text(text, args.kind, args.diff_lines, files or None):
             print(f"{name}:{f['line']}: [{f['rule']}] {f['message']}")
             total += 1
     print(f"prose_check: {total} finding(s) in {len(args.files)} input(s)"
