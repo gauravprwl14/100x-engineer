@@ -452,13 +452,45 @@ mkq screen-txt done frontend-engineer "$TSX" '[{"cmd":"npx playwright test","exi
 lintq screen-txt; has "warning: done on a screen change"
 mkq screen-kt done mobile-engineer '[{"path":"app/src/main/java/ui/TagScreen.kt","summary":"x"},{"path":"app/src/test/TagScreenTest.kt","summary":"x"}]' "$SCREEN_CURL" "$READ"
 lintq screen-kt; has "warning: done on a screen change (app/src/main/java/ui/TagScreen.kt)"
-for v in '"artifact":"shots/tag-list.png"' '"artifact":"http://localhost:3000/tags"' '"output_tail":"saved e2e/out/TagList.WEBP"'; do
+for v in '"artifact":"shots/tag-list.png"' '"artifact":"e2e/out/TagList.WEBP"' '"artifact":"http://localhost:3000/tags"'; do
   mkq screen-ok done frontend-engineer "$TSX" "[{\"cmd\":\"npx playwright test\",\"exit_code\":0,\"kind\":\"behaviour\",$v}]" "$READ"
   lintq screen-ok; rc_is 0 $? "screen evidence accepted: $v"
   no "screen change"
 done
-mkq next-api done frontend-engineer '[{"path":"web/pages/api/tags.ts","summary":"x"},{"path":"web/pages/api/tags.test.ts","summary":"x"}]' "$SCREEN_CURL" "$READ"
-lintq next-api; no "screen change"
+# only the artifact field counts: an image name in a log is not a screen someone opened
+for v in '"cmd":"npx playwright test","kind":"behaviour","output_tail":"saved e2e/out/TagList.WEBP"' \
+         '"cmd":"npm run build","kind":"build","output_tail":"dist/assets/hero-4f3a1b.png   45.21 kB"' \
+         '"cmd":"npx playwright test --screenshot shots/tags.png","kind":"behaviour"'; do
+  mkq screen-log done frontend-engineer "$TSX" "[{\"exit_code\":0,$v},{\"cmd\":\"curl -sf localhost:5173/tags\",\"exit_code\":0,\"kind\":\"behaviour\"}]" "$READ"
+  lintq screen-log; has "warning: done on a screen change (web/src/TagList.tsx)"
+done
+# which changed files are screens: UI-framework files anywhere but api/, native files
+# named for a screen, and front-end or mobile files in a screen folder
+for f in src/routes/settings/+page.svelte app/routes/dashboard.tsx web/src/TagList.svelte \
+         Sources/App/Views/Helpers.swift App/Profile/ProfileView.swift \
+         app/src/main/java/feature/TagScreen.kt app/src/main/java/feature/SettingsActivity.java \
+         app/src/main/java/feature/TagFragment.kt lib/tag_list_page.dart lib/ui/home.dart \
+         src/Views/Panel.ts; do
+  mkq screen-path done frontend-engineer "[{\"path\":\"$f\",\"summary\":\"x\"},{\"path\":\"tests/t.test.ts\",\"summary\":\"x\"}]" "$SCREEN_CURL" "$READ"
+  lintq screen-path; has "warning: done on a screen change ($f)"
+done
+for f in web/pages/api/tags.ts web/pages/api/tags.tsx shop/views/tags.py src/routes/+server.ts \
+         routes/users.js src/components/routes/save.ts backend/src/api/tags.controller.ts \
+         Sources/App/Review.swift app/src/main/java/Order.java; do
+  mkq screen-path done frontend-engineer "[{\"path\":\"$f\",\"summary\":\"x\"},{\"path\":\"tests/t.test.ts\",\"summary\":\"x\"}]" "$SCREEN_CURL" "$READ"
+  lintq screen-path; no "screen change ($f)"
+done
+# the image-name pattern starts only at a token, so a long dotted run is linear
+python3 - "$ROOT/scripts" <<'PY' && ok "VISUAL_FILE: 80k dotted characters scan in under 1 s" || bad "VISUAL_FILE is slow on long dotted text"
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import agent_report as ar
+t = time.monotonic()
+hit = ar.VISUAL_FILE.search("a." * 40000)
+took = time.monotonic() - t
+ok = [bool(ar.VISUAL_FILE.search(x)) for x in ("shots/home.png", "x/y.mp4", "nope.txt")]
+sys.exit(0 if hit is None and took < 1 and ok == [True, True, False] else 1)
+PY
 mkq good done backend-engineer "$API" "$CURL" "$READ"
 lintq good; rc_is 0 $? "warning: a done API change with behaviour evidence, a test and an analog"
 no "warning:"; has "0 errors, 0 warnings"

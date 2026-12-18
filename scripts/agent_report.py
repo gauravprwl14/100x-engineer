@@ -64,14 +64,30 @@ EVIDENCE_KINDS = ("build", "test", "behaviour")
 UI_API_PATH = re.compile(r"(^|/)(frontend|pages|components|routes|controllers|api)/"
                          r"|(^|/)app/(controllers|views|javascript|components|pages|routes|api)/"
                          r"|(^|/)app/(.+/)?(page|route)\.(tsx|ts|jsx|js)$"
-                         r"|\.(tsx|jsx|vue|swift|kt)$")
+                         r"|\.(tsx|jsx|vue|svelte|swift|kt)$")
 # Screens, as opposed to endpoints: a curl transcript proves an API, never a layout.
-UI_SCREEN_PATH = re.compile(r"\.(tsx|jsx|vue|svelte)$"
-                            r"|(^|/)(screens?|views|components|pages|ui)/")
-API_ONLY_PATH = re.compile(r"(^|/)(api|controllers|routes)/")
-VISUAL_FILE = re.compile(r"[\w./-]+\.(png|jpe?g|gif|webp|webm|mp4|mov)\b", re.I)
-SOURCE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".go", ".rb",
-              ".java", ".kt", ".swift", ".dart", ".rs", ".php", ".cs", ".scala")
+# A UI-framework file is a screen wherever it sits, routes/ included (SvelteKit's
+# +page.svelte, Remix's app/routes/*.tsx), unless it is under api/ (Next.js pages/api).
+UI_FILE = re.compile(r"\.(tsx|jsx|vue|svelte)$")
+API_DIR = re.compile(r"(^|/)api/", re.I)
+# Native screens are named for what they are: ProfileView.swift, TagScreen.kt,
+# SettingsActivity.java, tag_list_page.dart.
+NATIVE_SCREEN_NAME = re.compile(r"(?:[a-z0-9](?:View|Screen|Activity|Fragment|Page)"
+                                r"|_(?:view|screen|activity|fragment|page))"
+                                r"\.(swift|kt|dart|java)$")
+# A screen folder counts for front-end and mobile code only: Django's views/*.py is a
+# request handler, so Python, Ruby, Go and PHP never count by folder alone. In such a
+# folder, a .ts/.js file under api/, controllers/ or routes/ is an endpoint.
+SCREEN_DIR = re.compile(r"(^|/)(screens?|views|components|pages|ui)/", re.I)
+SCREEN_DIR_EXT = re.compile(r"\.(ts|js|swift|kt|dart|java)$")
+SCRIPT_EXT = re.compile(r"\.(ts|js)$")
+ENDPOINT_DIR = re.compile(r"(^|/)(api|controllers|routes)/", re.I)
+# Anchored at a token start: unanchored, the match is retried from every character of
+# a long dotted run, which made 80k characters take 45 s.
+VISUAL_FILE = re.compile(r"(?<![\w./-])[\w./-]+\.(png|jpe?g|gif|webp|webm|mp4|mov)\b", re.I)
+WEB_URL = re.compile(r"https?://")
+SOURCE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".go",
+              ".rb", ".java", ".kt", ".swift", ".dart", ".rs", ".php", ".cs", ".scala")
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|e2e|androidTest|testing)/"
                        r"|[._-](test|spec|e2e-spec)\.[a-z]+$|(^|/)test_[^/]+$|Tests?\.\w+$")
 CONVENTION_FILE = re.compile(r"\b(AGENTS|CLAUDE)\.md\b")
@@ -383,13 +399,23 @@ def lint(r, plan=None, actual=None, notes=None, base_hint=None):
     return errors, warns
 
 
-def _shows_screen(e):
-    """An evidence entry that a person can look at: an image or video file, or a URL."""
-    art = e.get("artifact")
-    if isinstance(art, str) and (VISUAL_FILE.search(art) or re.match(r"https?://", art)):
+def is_screen(path):
+    """A changed file that renders a screen, as opposed to an endpoint or a handler."""
+    if UI_FILE.search(path):
+        return not API_DIR.search(path)
+    if NATIVE_SCREEN_NAME.search(path):
         return True
-    text = " ".join(x for x in (e.get("cmd"), e.get("output_tail")) if isinstance(x, str))
-    return bool(VISUAL_FILE.search(text))
+    if SCREEN_DIR.search(path) and SCREEN_DIR_EXT.search(path):
+        return not (SCRIPT_EXT.search(path) and ENDPOINT_DIR.search(path))
+    return False
+
+
+def _shows_screen(e):
+    """An evidence entry whose `artifact` a person can open: an image or video file, or
+    an http(s) URL. An image name in a command or its output is not one: a build log
+    lists the bundled images nobody opened."""
+    art = e.get("artifact")
+    return isinstance(art, str) and bool(VISUAL_FILE.search(art) or WEB_URL.match(art))
 
 
 def quality_warnings(r, changed):
@@ -410,8 +436,7 @@ def quality_warnings(r, changed):
                        f"`kind: behaviour` evidence — add a curl/HTTP transcript, an e2e "
                        f"run, a screenshot or a log line from the running app; without one "
                        f"the work is not done")
-        screens = [p for p in source if UI_SCREEN_PATH.search(p)
-                   and not API_ONLY_PATH.search(p)]
+        screens = [p for p in source if is_screen(p)]
         if screens and not any(_shows_screen(e) for e in _items(r, "evidence")):
             out.append(f"done on a screen change ({', '.join(screens[:3])}) with no "
                        f"screenshot, recording or live URL in the evidence — open it in the "
