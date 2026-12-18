@@ -17,7 +17,8 @@ LONG="$(python3 -c 'print("The tagging change is merged into the stack and check
 FULL="$(printf '**Done**: PR #12 raised.\n**Decided for you**: kept the 1 h cache.\n**Needs you**: none\n**Next**: QA on staging.\n%s' "$LONG")"
 
 # fixture <name> <spec> : a transcript; spec steps are ["user", text] | ["text", text] |
-# ["tool", name] (assistant tool_use + its tool_result) | ["side", name] (a subagent's call).
+# ["tool", name, input?, result_chars?] (assistant tool_use + its tool_result) |
+# ["side", name] (a subagent's call).
 fixture() {
   python3 - "$TMP/$1.jsonl" "$2" <<'PY'
 import json, sys
@@ -31,10 +32,12 @@ for n, s in enumerate(steps):
                      "message": {"role": "assistant", "content": [{"type": "text", "text": s[1]}]}})
     elif s[0] in ("tool", "side"):
         side = s[0] == "side"
+        inp = s[2] if len(s) > 2 else {}
+        result = "x" * s[3] if len(s) > 3 else "ok"
         rows.append({"type": "assistant", "isSidechain": side, "message": {"role": "assistant",
-                     "content": [{"type": "tool_use", "id": f"t{n}", "name": s[1], "input": {}}]}})
+                     "content": [{"type": "tool_use", "id": f"t{n}", "name": s[1], "input": inp}]}})
         rows.append({"type": "user", "isSidechain": side, "message": {"role": "user", "content": [
-                     {"type": "tool_result", "tool_use_id": f"t{n}", "content": "ok"}]}})
+                     {"type": "tool_result", "tool_use_id": f"t{n}", "content": result}]}})
 with open(out, "w") as f:
     f.write("\n".join(json.dumps(r) for r in rows) + "\n")
 PY
@@ -48,6 +51,14 @@ print(json.dumps(d))' "$TMP/$1.jsonl" "${2:-false}" "${@:3}" | python3 "$HOOK" \
 }
 expect() { local got; got="$(decision "${@:3}")"; [ "$got" = "$1" ] && ok "$2" || bad "$2 (got $got)"; }
 j() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@"; }
+# agent <subagent_type> [result_chars] : an Agent call step with that subagent type
+agent() { python3 -c 'import json,sys; s=["tool","Agent",{"subagent_type":sys.argv[1]}]
+if len(sys.argv) > 2: s.append(int(sys.argv[2]))
+print(json.dumps(s))' "$@"; }
+# big <tool> <result_chars> : a tool call whose result is that many characters
+big() { python3 -c 'import json,sys; print(json.dumps(["tool", sys.argv[1], {}, int(sys.argv[2])]))' "$@"; }
+NUMBERED="$(printf '1. **Done**: PR #12 raised.\n2) Decided for you: kept the 1 h cache.\n- Needs you: none\n4. Next: QA on staging.\n%s' "$LONG")"
+PARTIAL="$(printf '1. **Done**: PR #12 raised.\n2. Next: QA on staging.\n%s' "$LONG")"
 
 echo "--- blocks a long answer without the four parts, after delegating"
 fixture agent "[$(j user 'build it'),$(j tool Agent),$(j text "$LONG")]"
@@ -59,10 +70,26 @@ expect block "a turn woken by a task notification counts" woken
 reason="$(python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv[1]}))' "$TMP/agent.jsonl" | python3 "$HOOK")"
 python3 -c 'import json,sys; r=json.loads(sys.argv[1])["reason"]; assert "Needs you" in r and "Decided for you" in r and "missing:" in r, r' "$reason" \
   && ok "reason carries the WRITING.md template and names the missing parts" || bad "reason text"
+fixture partial "[$(j user 'build it'),$(j tool Agent),$(j text "$PARTIAL")]"
+expect block "numbered report missing two parts -> block" partial
+fixture mixed "[$(j user 'build it'),$(agent Explore),$(agent general-purpose),$(j text "$LONG")]"
+expect block "Explore plus a working agent -> still delegation" mixed
+fixture builder "[$(j user 'build it'),$(agent 100x:backend-engineer),$(j text "$LONG")]"
+expect block "Agent with a non-research subagent_type -> block" builder
+fixture flow "[$(j user 'build it'),$(agent Explore),$(j tool Workflow),$(j text "$LONG")]"
+expect block "Workflow counts even beside a research-only agent" flow
+fixture far "[$(j user 'build it'),$(j tool Agent),$(agent Explore 2300000),$(j text "$LONG")]"
+expect block "delegation more than 2 MB back (behind a large tool result) is still seen" far
 
 echo "--- lets the stop through"
 fixture done "[$(j user 'build it'),$(j tool Agent),$(j text "$FULL")]"
 expect none "all four parts present -> no block" done
+fixture numbered "[$(j user 'build it'),$(j tool Agent),$(j text "$NUMBERED")]"
+expect none "parts behind list markers (1. / 2) / -) -> no block" numbered
+fixture research "[$(j user 'how does tagging work?'),$(agent Explore),$(agent Plan),$(agent claude-code-guide),$(agent web-fetch),$(j text "$LONG")]"
+expect none "only research agents (Explore, Plan, claude-code-guide, web-fetch) -> no block" research
+fixture farprev "[$(j user 'build it'),$(j tool Agent),$(j text 'ok'),$(j user 'explain X'),$(big Read 2300000),$(j text "$LONG")]"
+expect none "a large tool result does not pull in an earlier turn's delegation" farprev
 fixture short "[$(j user 'build it'),$(j tool Agent),$(j text 'Three agents started; I will report when they finish.')]"
 expect none "short answer -> no block" short
 fixture solo "[$(j user 'explain it'),$(j tool Bash),$(j text "$LONG")]"

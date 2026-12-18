@@ -35,9 +35,11 @@ BUDGET_FLOOR, BUDGET_PER_LINE = 2500, 12   # diagrams and tables need room; see 
 IMAGE_LINE_RX = re.compile(r"<img\b|!\[[^\]]*\]\(")   # image lines carry long URLs, not prose
 # A visible change shows its Before / after (docs/WRITING.md); GitHub's drag-and-drop writes
 # either an <img> tag or a bare user-attachments URL.
-IMAGE_RX = re.compile(r"<img\b|!\[[^\]]*\]\(|https://github\.com/user-attachments/assets/", re.I)
+IMAGE_RX = re.compile(IMAGE_LINE_RX.pattern + r"|https://github\.com/user-attachments/assets/", re.I)
 NO_UI_RX = re.compile(r"\bno (visible )?UI change", re.I)
-UI_FILE_RX = re.compile(r"\.(tsx|jsx|vue|svelte|css|scss|sass|less|html)$", re.I)
+# Server-rendered views (Rails .html.erb/.haml/.slim) and Angular components are UI too.
+UI_FILE_RX = re.compile(r"\.(tsx|jsx|vue|svelte|css|scss|sass|less|html|html\.erb|haml|slim)$"
+                        r"|\.component\.ts$", re.I)
 TEST_FILE_RX = re.compile(r"(^|/)(__tests__|tests?|e2e)/|\.(test|spec|stories)\.", re.I)
 HEADING_WALL = 3        # headings stacked before any text
 ISSUE_LINK_LINES = 3    # where a reader looks for what the PR closes
