@@ -48,6 +48,9 @@ ALLOWLIST = [
                                                         "hooks off via an empty core.hooksPath"),
     ("_paths.py", "unlink(tmp)", "removes only the O_EXCL temp file safe_write_text created "
                                  "moments earlier, after a failed write; never a user file"),
+    ("pr_images.py", "p.unlink()", "empties only an upload folder it marked as its own "
+                                   "(.pr-images-stage): a non-empty folder without the mark "
+                                   "is refused, and only files directly inside it are removed"),
 ]
 # Writes must be guarded: either under a temp dir, or behind dry-run/--yes, or into a
 # known records path. This catches a new write that slipped in unguarded.
@@ -68,6 +71,9 @@ SCOPED_WRITERS = {
     "explain_sync.py": "<explain dir>/.sync.json only (the pin), via pin",
     "pr_snapshot.py": "--dest only (exported trees, diffs, PINS.md); the clone gets only git fetch",
     "session_alias.py": "the alias store only: ~/.claude/session-aliases.json, or --store",
+    "pr_images.py": "paths it is given: the upload folder (--stage, default pr-images-upload/ "
+                    "beside the manifest), the manifest and URL map (--out), and only the "
+                    "marked Before / after section of a PR body file (render --body)",
 }
 
 
