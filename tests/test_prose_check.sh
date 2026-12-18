@@ -162,6 +162,20 @@ assert not rule(body, ["api/filter.py", "README.md"])
 assert not rule(body, None), "no file list must mean no check"
 PY
 
+echo "--- local-image: a PR body image must be hosted, not a path on disk"
+python3 - "$ROOT/scripts" <<'PY' >"$OUT/pc.out" 2>&1 && ok "flags local and empty image targets; passes http(s), fenced, code-span and commented ones" || bad "local-image: $(cat "$OUT/pc.out")"
+import sys
+sys.path.insert(0, sys.argv[1])
+from prose_check import check_text
+rule = lambda text, kind="pr": [f["line"] for f in check_text(text, kind) if f["rule"] == "local-image"]
+assert rule("closes #1\n\n| ![a](shots/a.png) | <img src=\"b.png\" width=\"400\"> |\n") == [3, 3]
+assert rule("closes #1\n\n<IMG SRC=/tmp/x.png>\n") == [3], "unquoted upper-case src not seen"
+assert rule("closes #1\n\n![Uploading a.png…]()\n") == [3], "unfinished upload placeholder not seen"
+assert rule("closes #1\n\n![a](https://github.com/user-attachments/assets/x)\n<img src='http://e.com/a.png'>\n") == []
+assert rule("closes #1\n\n```\n![a](a.png)\n```\n`![b](b.png)`\n<!-- ![c](c.png) -->\n") == []
+assert rule("![a](a.png)\n", "doc") == [], "local-image is a pr-only rule"
+PY
+
 echo
 echo "prose_check: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
