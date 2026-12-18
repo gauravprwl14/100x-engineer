@@ -9,9 +9,12 @@
 # `claude plugin eval` only accepts an eval dir below the plugin, so each arm runs from its
 # own copy of the plugin with bench/cases inside it. NEW is frozen into a snapshot first,
 # because other agents keep editing the working tree while a run is in flight.
+# Cases matching OPT_IN_GLOB run only when --case names them: they tied between arms in two
+# paid runs (bench/README.md), so a default run would pay for sessions that cannot move it.
 set -euo pipefail
 
 OLD_REF=4c1cd93
+OPT_IN_GLOB='*-choose-*'
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
 runs=3 model="" concurrency=2 case_glob="" arms=all max_cost="" yes=0
@@ -40,7 +43,12 @@ if ! old_sha="$(git -C "$repo" rev-parse --verify --quiet "$OLD_REF^{commit}")";
   exit 2
 fi
 
-cases=$(find "$here/cases" -mindepth 1 -maxdepth 1 -type d -name "${case_glob:-[0-9]*}" | wc -l | tr -d ' ')
+if [[ -n "$case_glob" ]]; then
+  cases=$(find "$here/cases" -mindepth 1 -maxdepth 1 -type d -name "$case_glob" | wc -l | tr -d ' ')
+else
+  cases=$(find "$here/cases" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' \
+    ! -name "$OPT_IN_GLOB" | wc -l | tr -d ' ')
+fi
 case "$arms" in
   all) arm_count=3 ;;
   new) arm_count=2 ;;
@@ -88,6 +96,11 @@ cleanup() {
 trap cleanup EXIT
 
 rsync -a --exclude .git --exclude bench/results "$repo/" "$new_root/"
+drop_opt_in() {  # $1 = a bench/cases copy; a default run leaves the opt-in cases out
+  [[ -n "$case_glob" ]] || find "$1" -mindepth 1 -maxdepth 1 -type d -name "$OPT_IN_GLOB" \
+    -exec rm -rf {} +
+}
+drop_opt_in "$new_root/bench/cases"
 git -C "$repo" rev-parse HEAD > "$out/new-base-commit.txt"
 git -C "$repo" status --porcelain > "$out/new-uncommitted-files.txt"
 echo "$OLD_REF $old_sha" > "$out/old-ref.txt"
@@ -107,6 +120,7 @@ if [[ "$arms" != new ]]; then
   git -C "$repo" worktree add --detach "$old_root" "$old_sha" >/dev/null
   mkdir -p "$old_root/bench"
   cp -R "$here/cases" "$old_root/bench/cases"
+  drop_opt_in "$old_root/bench/cases"
   claude plugin eval "$old_root" "${common[@]}" --ablation none \
     --json "$out/old.json" --output-dir "$out/old" || echo "old arm exited $?"
 fi

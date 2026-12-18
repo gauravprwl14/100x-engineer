@@ -1,6 +1,6 @@
 # Decision index
 
-16 decision(s). Regenerate with `python3 scripts/decide.py index`.
+18 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -20,6 +20,8 @@
 | [ADR-0014](ADR-0014-specs-name-the-closest-existing-precedent-per-need-audited-as-warnings.md) | Specs name the closest existing precedent per need, audited as warnings | proposed | 2026-12-18 | §3b Precedent in the scaffold, audited as warnings, plus a design-brief reference | 2 | planning | `scripts/plan_feature.py, skills/feature-planning/references/design-brief.md` |
 | [ADR-0015](ADR-0015-a-done-screen-change-needs-a-screenshot-recording-or-live-url-as-a-warning-the-orchestrator-acts-on.md) | A done screen change needs a screenshot, recording or live URL, as a warning the orchestrator acts on | proposed | 2026-12-18 | A separate warning, acted on by the orchestrator once | 2 | orchestrate | `scripts/agent_report.py, skills/orchestrate/SKILL.md` |
 | [ADR-0016](ADR-0016-a-done-checklist-merges-every-layer-from-the-built-ins-up-to-file-never-replaces.md) | A done checklist merges every layer from the built-ins up to --file, never replaces | accepted | 2026-12-18 | Layer every source, built-ins at the bottom, merged by id with in-place override and disabled | 3 | orchestrate | `scripts/done.py, skills/orchestrate/SKILL.md, docs/OPERATING-MODEL.md` |
+| [ADR-0017](ADR-0017-recommendation-quality-is-tracked-by-a-keyword-pushback-rate-read-from-session-transcripts.md) | Recommendation quality is tracked by a keyword pushback rate read from session transcripts | proposed | 2026-12-18 | Keyword classifier over local transcripts, shipped as a plugin tool | 3 | measurement | `scripts/pushback.py, tests/test_pushback.sh` |
+| [ADR-0018](ADR-0018-choose-well-bench-cases-16-18-run-only-when-a-run-names-them.md) | Choose-well bench cases 16-18 run only when a run names them | accepted | 2026-12-18 | Opt-in: run only when --case names them | 2 | bench | `bench/run.sh, bench/cases/1[6-8]-*/**` |
 
 ## How to use this
 

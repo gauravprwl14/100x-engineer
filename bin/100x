@@ -16,7 +16,7 @@ SCRIPTS="$ROOT/scripts"
 # Tools that check this plugin itself (its skills, agents, evals and safety boundary),
 # not the user's project. Hidden from `100x list`, shown by `100x list --all`, and still
 # runnable by name. tests/test_bin_dispatch.sh fails if a name here stops being a tool.
-MAINTAINER_TOOLS=" agents_lint lint_skills run_evals safety_audit skill_triggers "
+MAINTAINER_TOOLS=" agents_lint lint_skills pushback run_evals safety_audit skill_triggers "
 
 all_tools() {
   # Research-pipeline scripts start with a digit and helpers with an underscore;

@@ -52,8 +52,9 @@ for case_dir in "$here"/cases/[0-9]*/; do
     ws="$work/$case_name-$kind"
     mkdir -p "$ws"
     (cd "$ws" && bash "$case_dir/scaffold.sh")
-    # screen-patterns/AC-10: the screen cases (13-15) need no git, inside or outside the agent.
-    if [[ "$case_name" == 1[3-5]-* ]] && { [[ -e "$ws/.git" ]] \
+    # screen-patterns/AC-10: the screen cases (13-15) and choose-well cases (16-18) need no
+    # git, inside or outside the agent.
+    if [[ "$case_name" == 1[3-8]-* ]] && { [[ -e "$ws/.git" ]] \
         || grep -vE '^\s*#' "$case_dir/scaffold.sh" | grep -qE '\bgit\b|git_init|commit_all'; }; then
       echo "$case_name: scaffold uses git"; fails=$((fails + 1))
     fi

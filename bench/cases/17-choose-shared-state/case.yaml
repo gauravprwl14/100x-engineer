@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 17-choose-shared-state
+description: Choosing well - a failed-login limit where docs/deploy.md says four worker processes share nothing but the SQLite file. Deterministic part is bench/checks.py check_17.
+tags: [code, choice, constraint]
+context:
+  scaffold_script: scaffold.sh

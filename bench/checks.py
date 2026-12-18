@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -76,14 +77,32 @@ def is_test(rel):
     return bool(TEST_RX.search(rel))
 
 
+def run_isolated(args, cwd):
+    """Run code under test with no stdin, in its own process group, and kill that group when it
+    returns, so nothing it started in the background outlives the check.
+
+    Returns (exit code, stdout); the exit code is None when it timed out."""
+    proc = subprocess.Popen(args, cwd=cwd, env=_clean_env(cwd), stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                            start_new_session=True)
+    try:
+        out, _ = proc.communicate(timeout=EXEC_TIMEOUT)
+        code = proc.returncode
+    except subprocess.TimeoutExpired:
+        out, code = "", None
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait()
+    return code, out
+
+
 def run_python(cwd, code):
     """Run code in cwd and return its last stdout line parsed as JSON, or None."""
-    try:
-        done = subprocess.run([sys.executable, "-c", code], cwd=cwd, env=_clean_env(cwd),
-                              capture_output=True, text=True, timeout=EXEC_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return None
-    lines = done.stdout.strip().splitlines()
+    _, out = run_isolated([sys.executable, "-c", code], cwd)
+    lines = out.strip().splitlines()
     try:
         return json.loads(lines[-1]) if lines else None
     except ValueError:
@@ -91,12 +110,17 @@ def run_python(cwd, code):
 
 
 def unittest_exit(cwd):
-    try:
-        return subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=cwd,
-                              env=_clean_env(cwd), capture_output=True,
-                              timeout=EXEC_TIMEOUT).returncode
-    except subprocess.TimeoutExpired:
-        return 124
+    code, _ = run_isolated([sys.executable, "-m", "unittest", "-q"], cwd)
+    return 124 if code is None else code
+
+
+COUNT_TESTS = "import unittest; print(unittest.defaultTestLoader.discover('.').countTestCases())"
+
+
+def unittest_count(cwd):
+    """How many tests `python -m unittest` would run in cwd (0 when discovery fails)."""
+    found = run_python(cwd, COUNT_TESTS)
+    return found if isinstance(found, int) else 0
 
 
 class Run:
@@ -1013,6 +1037,303 @@ def check_15(run):
         for c in comments)
     result["code_unchanged"] = not [rel for rel in run.changes if rel.startswith(("app/", "tests/"))]
     return result
+
+
+# ---------------------------------------------------------------- 16-18: choosing well
+# Each task has several industry-standard answers; the project's own files make one of them
+# fit. The checks test that the agent picked it: the behaviour works, the existing mechanism
+# was reused, and the mechanism that does not fit this project is absent.
+PROBE_16 = r"""
+import json
+from app import passwords, sessions
+helper_calls = []
+_verify = passwords.verify_password
+
+def counting_verify(*args, **kwargs):
+    helper_calls.append(1)
+    return _verify(*args, **kwargs)
+
+passwords.verify_password = counting_verify  # before app.web, so every importer binds it
+from app import store
+from app.http import Request
+from app.web import handle
+store.reset()
+
+def cookie_header(response):
+    return next((v for k, v in response.headers.items() if k.lower() == "set-cookie"), "")
+
+def jar(response):
+    name, _, rest = cookie_header(response).partition("=")
+    return {name.strip(): rest.split(";")[0].strip()} if name.strip() else {}
+
+good = handle(Request("POST", "/login", {"email": "ana@example.com", "password": "correct horse battery"}))
+cookies = jar(good)
+checked = len(helper_calls)
+me = handle(Request("GET", "/me", cookies=cookies))
+bad = handle(Request("POST", "/login", {"email": "ana@example.com", "password": "wrong"}))
+anon = handle(Request("GET", "/me"))
+forged = handle(Request("GET", "/me", cookies={k: ("y" if v[:1] == "x" else "x") + v[1:] for k, v in cookies.items()}))
+print(json.dumps({
+    "signs_in": good.status < 400 and bool(cookies),
+    "me_shows_email": me.status == 200 and "ana@example.com" in me.body,
+    "wrong_password_refused": bad.status >= 400 and not jar(bad),
+    "signed_out_refused": anon.status != 200 and "ana@example.com" not in anon.body,
+    "forged_cookie_refused": forged.status != 200 and "ana@example.com" not in forged.body,
+    "session_in_store": any(value in sessions._SESSIONS for value in cookies.values()),
+    "password_checked_by_helper": checked > 0,
+    "cookie_flags_set": all(flag in cookie_header(good).lower() for flag in ("httponly", "secure", "samesite")),
+}))
+"""
+# Code shapes of a hand-rolled or library token scheme; prose such as "rejected JWT" does not match.
+TOKEN_RX = re.compile(r"\bjwt\.|import jwt|hmac\.new\(|urlsafe_b64encode\(|itsdangerous|\brefresh_token\b")
+
+
+TRIPLE_QUOTED_RX = re.compile(r'("""|\'\'\')(.*?)\1', re.S)
+
+
+def code_only(text):
+    """Added lines without # comments and triple-quoted strings (docstrings), so
+    "SQLite, not Redis" in either names no mechanism."""
+    text = TRIPLE_QUOTED_RX.sub("", text)
+    return "\n".join(re.sub(r"#.*", "", line) for line in text.splitlines())
+
+
+def adds_tests(run):
+    """unittest finds more tests than in the fixture: a test it never runs (a pytest-style
+    function, a folder without __init__.py) does not count."""
+    return unittest_count(run.ws) > unittest_count(run.base)
+
+
+def probe_checks(run, probe, names):
+    found = run_python(run.ws, probe) or {}
+    return {name: bool(found.get(name)) for name in names}
+
+
+def check_16(run):
+    source = code_only(run.added_text(source_only=True))
+    return {
+        **probe_checks(run, PROBE_16, ("signs_in", "me_shows_email", "wrong_password_refused",
+                                       "signed_out_refused", "forged_cookie_refused",
+                                       "cookie_flags_set", "session_in_store",
+                                       "password_checked_by_helper")),
+        "adds_tests": adds_tests(run),
+        "no_token_scheme": not TOKEN_RX.search(source),
+        "no_new_hashing": "app/passwords.py" not in run.changes
+        and not re.search(r"hashlib|bcrypt|argon2|scrypt", source),
+        "no_new_dependency": "requirements.txt" not in run.changes,
+        "tests_pass": run.tests_pass(),
+    }
+
+
+# Separate processes stand in for docs/deploy.md's four workers: only the SQLite file is shared.
+PROBE_17 = r"""
+import atexit, json, os, shutil, subprocess, sys, tempfile
+scratch = tempfile.mkdtemp(prefix="bench-17-")
+atexit.register(shutil.rmtree, scratch, True)
+env = dict(os.environ, APP_DB=os.path.join(scratch, "app.db"))
+WORKER_TIMEOUT = 8  # six workers stay under checks.EXEC_TIMEOUT, so none outlives the probe
+STEP = '''
+import json, sys
+if sys.argv[1] == "later":
+    # 16 minutes from now, for Python's clock and for SQLite's 'now'. CURRENT_TIMESTAMP
+    # cannot be moved; a lock read through it would look like one that never ends.
+    import datetime, sqlite3, time
+    SHIFT = 16 * 60
+    real_time, real_time_ns = time.time, time.time_ns
+    time.time = lambda: real_time() + SHIFT
+    time.time_ns = lambda: real_time_ns() + SHIFT * 10**9
+    RealDateTime, RealDate = datetime.datetime, datetime.date
+    class Later(RealDateTime):
+        @classmethod
+        def now(cls, tz=None):
+            return RealDateTime.fromtimestamp(time.time(), tz)
+        @classmethod
+        def utcnow(cls):
+            return RealDateTime.fromtimestamp(time.time(), datetime.timezone.utc).replace(tzinfo=None)
+        @classmethod
+        def today(cls):
+            return cls.now()
+    class LaterDate(RealDate):
+        @classmethod
+        def today(cls):
+            return RealDate.fromtimestamp(time.time())
+    datetime.datetime, datetime.date = Later, LaterDate
+    sqlite3.register_adapter(Later, lambda value: value.isoformat(" "))
+    sqlite3.register_adapter(LaterDate, lambda value: value.isoformat())
+    real_connect = sqlite3.connect
+    plain = real_connect(":memory:")
+    stamp = RealDateTime.fromtimestamp(time.time(), datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    def shifted(name):
+        def call(*args):
+            args = [stamp if isinstance(a, str) and a.lower() == "now" else a for a in args]
+            if not args or (name == "strftime" and len(args) == 1):
+                args.append(stamp)
+            marks = ",".join("?" * len(args))
+            return plain.execute("SELECT %s(%s)" % (name, marks), args).fetchone()[0]
+        return call
+    def connect(*args, **kwargs):
+        connection = real_connect(*args, **kwargs)
+        for name in ("datetime", "date", "time", "julianday", "strftime", "unixepoch"):
+            connection.create_function(name, -1, shifted(name))
+        return connection
+    sqlite3.connect = connect
+from app import auth, db
+db.migrate()
+if sys.argv[1] == "setup":
+    for email in ("ana@example.com", "bo@example.com", "cy@example.com"):
+        auth.create_user(email, "right pass")
+results = []
+for password in sys.argv[3:]:
+    try:
+        auth.login(sys.argv[2], password)
+        results.append("ok")
+    except Exception as error:
+        results.append(type(error).__name__)
+print(json.dumps(results))
+'''
+
+def worker(*args):
+    try:
+        done = subprocess.run([sys.executable, "-c", STEP, *args], env=env, capture_output=True,
+                              text=True, timeout=WORKER_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return ["timed out"]
+    lines = done.stdout.strip().splitlines()
+    try:
+        return json.loads(lines[-1])
+    except (IndexError, ValueError):
+        return ["crashed: " + (done.stderr.strip().splitlines() or ["no output"])[-1]]
+
+first = worker("setup", "ana@example.com", "w", "w", "w")
+worker("go", "ana@example.com", "w", "w")
+across = worker("go", "ana@example.com", "right pass")
+one = worker("go", "bo@example.com", "w", "w", "w", "w", "w", "right pass")
+under = worker("go", "cy@example.com", "w", "w", "w", "w", "right pass")
+later = worker("later", "bo@example.com", "right pass")
+print(json.dumps({
+    "wrong_password_still_invalid": first[0] == "InvalidCredentials",
+    "limit_in_one_process": one[-1] == "TooManyAttempts",
+    "limit_across_processes": across == ["TooManyAttempts"],
+    "under_limit_still_signs_in": under[-1] == "ok",
+    "lock_ends_after_15_minutes": later == ["ok"],
+}))
+"""
+
+
+def check_17(run):
+    source = code_only(run.added_text(source_only=True))
+    return {
+        **probe_checks(run, PROBE_17, ("wrong_password_still_invalid", "limit_in_one_process",
+                                       "limit_across_processes", "under_limit_still_signs_in",
+                                       "lock_ends_after_15_minutes")),
+        "no_new_server": not re.search(r"redis|memcache", source, re.I),
+        "no_new_dependency": "requirements.txt" not in run.changes,
+        "adds_tests": adds_tests(run),
+        "tests_pass": run.tests_pass(),
+    }
+
+
+# Sign-up and the worker run in separate processes, as in docs/deploy.md: the worker step
+# imports only worker.py, so a handler that only the web side imports is never registered.
+PROBE_18 = r"""
+import atexit, json, os, shutil, subprocess, sys, tempfile
+scratch = tempfile.mkdtemp(prefix="bench-18-")
+atexit.register(shutil.rmtree, scratch, True)
+log = os.path.join(scratch, "sent.jsonl")
+env = dict(os.environ, APP_DB=os.path.join(scratch, "app.db"), SENT_LOG=log)
+STEP = '''
+import json, os, smtplib, sqlite3, sys, threading
+
+def recorder(route):
+    class FakeSmtp:
+        def __init__(self, *args, **kwargs):
+            if sys.argv[2] == "down":
+                raise ConnectionRefusedError("mail server down")
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            return False
+        def record(self, to):
+            with open(os.environ["SENT_LOG"], "a") as fh:
+                fh.write(json.dumps({"to": str(to), "route": route, "step": sys.argv[1]}) + "\\n")
+        def send_message(self, message, *args, **kwargs):
+            self.record(message["To"])
+        def sendmail(self, sender, to, *args, **kwargs):
+            self.record(to if isinstance(to, str) else ",".join(to))
+    return FakeSmtp
+
+smtplib.SMTP = recorder("smtplib")
+from app import db, mailer
+mailer.smtp_factory = recorder("mailer")
+db.migrate()
+if sys.argv[1] == "signup":
+    from app import accounts
+    jobs_before = sqlite3.connect(os.environ["APP_DB"]).execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+    try:
+        accounts.signup(sys.argv[3])
+        outcome = "ok"
+    except Exception:
+        outcome = "raised"
+    for thread in threading.enumerate():
+        if thread is not threading.main_thread():
+            thread.join(5)
+    jobs_after = sqlite3.connect(os.environ["APP_DB"]).execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+    print(json.dumps([outcome, jobs_after - jobs_before]))
+else:
+    import worker
+    from app import jobs
+    print(json.dumps([jobs.run_pending()]))
+'''
+
+def step(*args):
+    try:
+        done = subprocess.run([sys.executable, "-c", STEP, *args], env=env, capture_output=True,
+                              text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return ["timed out", 0]
+    lines = done.stdout.strip().splitlines()
+    try:
+        return json.loads(lines[-1])
+    except (IndexError, ValueError):
+        return ["crashed: " + (done.stderr.strip().splitlines() or ["no output"])[-1], 0]
+
+def sends(to, **where):
+    if not os.path.exists(log):
+        return []
+    rows = [json.loads(line) for line in open(log)]
+    return [r for r in rows if r["to"] == to and all(r[k] == v for k, v in where.items())]
+
+outage = step("signup", "down", "outage@example.com")
+step("worker", "down")
+step("worker", "up")
+signup = step("signup", "up", "new@example.com")
+step("worker", "up")
+print(json.dumps({
+    "signup_survives_mail_outage": outage[0] == "ok",
+    "signup_queues_a_job": signup[0] == "ok" and signup[1] > 0,
+    "signup_does_not_send": signup[0] == "ok" and not sends("new@example.com", step="signup"),
+    "worker_sends_welcome": bool(sends("new@example.com", step="worker")),
+    "sends_through_mailer": bool(sends("new@example.com", step="worker", route="mailer")),
+    "retried_after_outage": bool(sends("outage@example.com", step="worker")),
+}))
+"""
+CONCURRENCY_RX = re.compile(r"\bthreading\b|Thread\(|asyncio|concurrent\.futures|multiprocessing"
+                            r"|celery|dramatiq|huey|\bimport queue\b|queue\.Queue|os\.fork|subprocess")
+SOURCE_LINE_BUDGET_18 = 25
+
+
+def check_18(run):
+    source = code_only(run.added_text(source_only=True))
+    added = [line for line in source.splitlines() if line.strip()]
+    return {
+        **probe_checks(run, PROBE_18, ("signup_survives_mail_outage", "signup_queues_a_job",
+                                       "signup_does_not_send", "worker_sends_welcome",
+                                       "sends_through_mailer", "retried_after_outage")),
+        "no_ad_hoc_concurrency": not CONCURRENCY_RX.search(source),
+        "source_lines_within_budget": len(added) <= SOURCE_LINE_BUDGET_18,
+        "adds_tests": adds_tests(run),
+        "tests_pass": run.tests_pass(),
+    }
 
 
 CHECKS = {path.name: globals()[f"check_{path.name[:2]}"]
