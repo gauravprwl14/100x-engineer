@@ -1,6 +1,6 @@
 # Decision index
 
-19 decision(s). Regenerate with `python3 scripts/decide.py index`.
+20 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -23,6 +23,7 @@
 | [ADR-0017](ADR-0017-recommendation-quality-is-tracked-by-a-keyword-pushback-rate-read-from-session-transcripts.md) | Recommendation quality is tracked by a keyword pushback rate read from session transcripts | proposed | 2026-12-18 | Keyword classifier over local transcripts, shipped as a plugin tool | 3 | measurement | `scripts/pushback.py, tests/test_pushback.sh` |
 | [ADR-0018](ADR-0018-choose-well-bench-cases-16-18-run-only-when-a-run-names-them.md) | Choose-well bench cases 16-18 run only when a run names them | accepted | 2026-12-18 | Opt-in: run only when --case names them | 2 | bench | `bench/run.sh, bench/cases/1[6-8]-*/**` |
 | [ADR-0019](ADR-0019-choosing-the-fitting-approach-and-saying-why-is-an-always-on-session-start-line-not-only-a-skill.md) | Choosing the fitting approach and saying why is an always-on session-start line, not only a skill | accepted | 2026-12-18 | One always-on line in the session-start context | 3 | recommendations | `hooks/session_start.py` |
+| [ADR-0020](ADR-0020-project-facts-are-learned-from-user-corrections-into-a-private-per-project-store-and-injected-only-when-a-prompt-matches.md) | Project facts are learned from user corrections into a private per-project store and injected only when a prompt matches | accepted | 2026-12-18 | Private per-project store, rule-based engine, prompt hook that adds only matching facts | 4 | hooks, context-budget | `scripts/facts.py, scripts/facts_mine.py, hooks/facts_hook.py` |
 
 ## How to use this
 
