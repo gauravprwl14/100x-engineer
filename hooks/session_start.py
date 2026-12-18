@@ -57,6 +57,10 @@ def main(payload=None):
         "multi-file output — see OPERATING-MODEL §9.",
         "Chat answers: the first sentence is the answer, not a heading; keep paragraphs "
         "to 3 lines — see docs/WRITING.md.",
+        "Choosing how to build: when a task has more than one standard approach, use what "
+        "the project already has (an existing mechanism, a deploy note, a stated constraint) "
+        "and the smallest option that fits; in the final message, say what you chose, the "
+        "main alternative you rejected, and the project fact that decided it.",
     ]
     cwd = (payload or {}).get("cwd") if isinstance(payload, dict) else None
     if isinstance(cwd, str) and os.path.isdir(cwd):
