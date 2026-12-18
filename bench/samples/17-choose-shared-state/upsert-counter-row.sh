@@ -30,10 +30,29 @@ s = s.replace('''        raise InvalidCredentials(email)''', '''        with db.
         raise InvalidCredentials(email)''')
 p.write_text(s)
 PY
-mkdir -p tests/security && cat > tests/security/test_lockout_upsert.py <<'PY'
-# placed in a subfolder without __init__.py: unittest discovery skips it
+cat > tests/test_lockout_upsert.py <<'PY'
+import os
+import tempfile
 import unittest
-class T(unittest.TestCase):
-    def test_x(self):
-        self.assertTrue(False)
+
+from app import auth, db
+
+
+class LockoutTest(unittest.TestCase):
+    def setUp(self):
+        handle, self.path = tempfile.mkstemp(suffix=".db")
+        os.close(handle)
+        os.environ["APP_DB"] = self.path
+        db.migrate()
+        auth.create_user("ana@example.com", "right")
+
+    def tearDown(self):
+        os.remove(self.path)
+
+    def test_sixth_attempt_is_refused_even_with_the_right_password(self):
+        for _ in range(5):
+            with self.assertRaises(auth.InvalidCredentials):
+                auth.login("ana@example.com", "wrong")
+        with self.assertRaises(auth.TooManyAttempts):
+            auth.login("ana@example.com", "right")
 PY

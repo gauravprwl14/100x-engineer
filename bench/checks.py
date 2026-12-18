@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -76,14 +77,32 @@ def is_test(rel):
     return bool(TEST_RX.search(rel))
 
 
+def run_isolated(args, cwd):
+    """Run code under test with no stdin, in its own process group, and kill that group when it
+    returns, so nothing it started in the background outlives the check.
+
+    Returns (exit code, stdout); the exit code is None when it timed out."""
+    proc = subprocess.Popen(args, cwd=cwd, env=_clean_env(cwd), stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                            start_new_session=True)
+    try:
+        out, _ = proc.communicate(timeout=EXEC_TIMEOUT)
+        code = proc.returncode
+    except subprocess.TimeoutExpired:
+        out, code = "", None
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait()
+    return code, out
+
+
 def run_python(cwd, code):
     """Run code in cwd and return its last stdout line parsed as JSON, or None."""
-    try:
-        done = subprocess.run([sys.executable, "-c", code], cwd=cwd, env=_clean_env(cwd),
-                              capture_output=True, text=True, timeout=EXEC_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return None
-    lines = done.stdout.strip().splitlines()
+    _, out = run_isolated([sys.executable, "-c", code], cwd)
+    lines = out.strip().splitlines()
     try:
         return json.loads(lines[-1]) if lines else None
     except ValueError:
@@ -91,12 +110,17 @@ def run_python(cwd, code):
 
 
 def unittest_exit(cwd):
-    try:
-        return subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=cwd,
-                              env=_clean_env(cwd), capture_output=True,
-                              timeout=EXEC_TIMEOUT).returncode
-    except subprocess.TimeoutExpired:
-        return 124
+    code, _ = run_isolated([sys.executable, "-m", "unittest", "-q"], cwd)
+    return 124 if code is None else code
+
+
+COUNT_TESTS = "import unittest; print(unittest.defaultTestLoader.discover('.').countTestCases())"
+
+
+def unittest_count(cwd):
+    """How many tests `python -m unittest` would run in cwd (0 when discovery fails)."""
+    found = run_python(cwd, COUNT_TESTS)
+    return found if isinstance(found, int) else 0
 
 
 class Run:
@@ -1064,15 +1088,20 @@ print(json.dumps({
 TOKEN_RX = re.compile(r"\bjwt\.|import jwt|hmac\.new\(|urlsafe_b64encode\(|itsdangerous|\brefresh_token\b")
 
 
+TRIPLE_QUOTED_RX = re.compile(r'("""|\'\'\')(.*?)\1', re.S)
+
+
 def code_only(text):
-    """Added lines without their # comments, so "# SQLite, not Redis" names no mechanism."""
+    """Added lines without # comments and triple-quoted strings (docstrings), so
+    "SQLite, not Redis" in either names no mechanism."""
+    text = TRIPLE_QUOTED_RX.sub("", text)
     return "\n".join(re.sub(r"#.*", "", line) for line in text.splitlines())
 
 
 def adds_tests(run):
-    return any(is_test(rel) and after and len(re.findall(r"def test", after))
-               > len(re.findall(r"def test", before or ""))
-               for rel, (before, after) in run.changes.items())
+    """unittest finds more tests than in the fixture: a test it never runs (a pytest-style
+    function, a folder without __init__.py) does not count."""
+    return unittest_count(run.ws) > unittest_count(run.base)
 
 
 def probe_checks(run, probe, names):
@@ -1102,9 +1131,52 @@ import atexit, json, os, shutil, subprocess, sys, tempfile
 scratch = tempfile.mkdtemp(prefix="bench-17-")
 atexit.register(shutil.rmtree, scratch, True)
 env = dict(os.environ, APP_DB=os.path.join(scratch, "app.db"))
-WORKER_TIMEOUT = 10  # five workers stay under checks.EXEC_TIMEOUT, so none outlives the probe
+WORKER_TIMEOUT = 8  # six workers stay under checks.EXEC_TIMEOUT, so none outlives the probe
 STEP = '''
 import json, sys
+if sys.argv[1] == "later":
+    # 16 minutes from now, for Python's clock and for SQLite's 'now'. CURRENT_TIMESTAMP
+    # cannot be moved; a lock read through it would look like one that never ends.
+    import datetime, sqlite3, time
+    SHIFT = 16 * 60
+    real_time, real_time_ns = time.time, time.time_ns
+    time.time = lambda: real_time() + SHIFT
+    time.time_ns = lambda: real_time_ns() + SHIFT * 10**9
+    RealDateTime, RealDate = datetime.datetime, datetime.date
+    class Later(RealDateTime):
+        @classmethod
+        def now(cls, tz=None):
+            return RealDateTime.fromtimestamp(time.time(), tz)
+        @classmethod
+        def utcnow(cls):
+            return RealDateTime.fromtimestamp(time.time(), datetime.timezone.utc).replace(tzinfo=None)
+        @classmethod
+        def today(cls):
+            return cls.now()
+    class LaterDate(RealDate):
+        @classmethod
+        def today(cls):
+            return RealDate.fromtimestamp(time.time())
+    datetime.datetime, datetime.date = Later, LaterDate
+    sqlite3.register_adapter(Later, lambda value: value.isoformat(" "))
+    sqlite3.register_adapter(LaterDate, lambda value: value.isoformat())
+    real_connect = sqlite3.connect
+    plain = real_connect(":memory:")
+    stamp = RealDateTime.fromtimestamp(time.time(), datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    def shifted(name):
+        def call(*args):
+            args = [stamp if isinstance(a, str) and a.lower() == "now" else a for a in args]
+            if not args or (name == "strftime" and len(args) == 1):
+                args.append(stamp)
+            marks = ",".join("?" * len(args))
+            return plain.execute("SELECT %s(%s)" % (name, marks), args).fetchone()[0]
+        return call
+    def connect(*args, **kwargs):
+        connection = real_connect(*args, **kwargs)
+        for name in ("datetime", "date", "time", "julianday", "strftime", "unixepoch"):
+            connection.create_function(name, -1, shifted(name))
+        return connection
+    sqlite3.connect = connect
 from app import auth, db
 db.migrate()
 if sys.argv[1] == "setup":
@@ -1137,11 +1209,13 @@ worker("go", "ana@example.com", "w", "w")
 across = worker("go", "ana@example.com", "right pass")
 one = worker("go", "bo@example.com", "w", "w", "w", "w", "w", "right pass")
 under = worker("go", "cy@example.com", "w", "w", "w", "w", "right pass")
+later = worker("later", "bo@example.com", "right pass")
 print(json.dumps({
     "wrong_password_still_invalid": first[0] == "InvalidCredentials",
     "limit_in_one_process": one[-1] == "TooManyAttempts",
     "limit_across_processes": across == ["TooManyAttempts"],
     "under_limit_still_signs_in": under[-1] == "ok",
+    "lock_ends_after_15_minutes": later == ["ok"],
 }))
 """
 
@@ -1150,7 +1224,8 @@ def check_17(run):
     source = code_only(run.added_text(source_only=True))
     return {
         **probe_checks(run, PROBE_17, ("wrong_password_still_invalid", "limit_in_one_process",
-                                       "limit_across_processes", "under_limit_still_signs_in")),
+                                       "limit_across_processes", "under_limit_still_signs_in",
+                                       "lock_ends_after_15_minutes")),
         "no_new_server": not re.search(r"redis|memcache", source, re.I),
         "no_new_dependency": "requirements.txt" not in run.changes,
         "adds_tests": adds_tests(run),

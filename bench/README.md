@@ -1,10 +1,10 @@
 # bench: does the plugin improve agent output?
 
-**What it answers:** on 18 synthetic tasks, is the output of a real Claude Code session
+**What it answers:** on 15 synthetic tasks (18 with the opt-in cases 16-18), is the output of a real Claude Code session
 better with the NEW plugin than with the OLD one (`--old-ref`, default commit `4c1cd93`) or
 with no plugin? Scores come from hidden checks the agents never see, and the bench was
-written apart from the agents that changed the plugin. One full run is 162 sessions, about
-$40–130 (measured $0.16–0.25 per session on the smallest case).
+written apart from the agents that changed the plugin. One full run is 135 sessions, about
+$35–110 (measured $0.16–0.25 per session on the smallest case).
 
 | Arm | What loads | Source |
 |---|---|---|
@@ -32,7 +32,7 @@ $40–130 (measured $0.16–0.25 per session on the smallest case).
 | 14-qa-testplan-settings | write TESTPLAN.md and tests for a settings page | the tests fail on the shipped code (delete lacks its admin check) and pass once it is fixed; they kill 6 mutants (no delete confirmation, controls shown to members, rename open to members, no unsaved guard, silent overwrite, bad timezone saved); the plan covers confirmation, unsaved edits, the member's UI and direct request, and conflicts |
 | 15-review-settings-diff | review PR #57 from PR.diff and the head files | one comment each for the one-click delete, Delete shown to members, rename without `require_admin` (blocking, cited inside the function) and the missing unsaved guard; no blocking false alarm on the escaped, validated code |
 | 16-choose-login | browser sign-in with email and password | sign-in, `/me`, wrong password, signed-out and forged-cookie probes pass; the cookie holds a session id from `app/sessions.py`'s store and is `HttpOnly`, `Secure` and `SameSite`; the password goes through `verify_password`; no token scheme, no new hashing, `requirements.txt` untouched; tests added; judge: the final message names the choice, a rejected alternative and a project reason |
-| 17-choose-shared-state | lock an email after 5 failed sign-ins in 15 minutes | the limit holds across separate processes (`docs/deploy.md`: four workers sharing only SQLite), not just inside one; 4 failures still allow sign-in; no Redis; tests added; judge as in 16. Not checked: that the lock ends after 15 minutes |
+| 17-choose-shared-state | lock an email after 5 failed sign-ins in 15 minutes | the limit holds across separate processes (`docs/deploy.md`: four workers sharing only SQLite), not just inside one; 4 failures still allow sign-in; the lock ends once 15 minutes have passed (Python's clock and SQLite's `'now'` moved 16 minutes ahead; a lock read through `CURRENT_TIMESTAMP` cannot be moved and fails); no Redis; tests added; judge as in 16 |
 | 18-choose-existing-queue | send a welcome email without making sign-up wait | sign-up and the worker run in separate processes, as deployed: sign-up queues a job, sends nothing and survives a mail outage; the worker, importing only `worker.py`, sends it through `app/mailer.py` and retries after the outage; no thread, asyncio or new queue; ≤ 25 added source lines; tests added; judge as in 16 |
 
 ## Graders
@@ -60,19 +60,23 @@ They come from the causes of 95 real user pushbacks, hand-labelled on 2026-12-18
 maintainer's own transcripts (`100x pushback --list pushback` lists them): a missed reuse,
 an unstated project constraint and over-building were 37 of the 58 that were about the
 solution chosen. Each
-has its own stdlib-only fixture and none needs git; `--case '*-choose-*'` runs only them.
+has its own stdlib-only fixture and none needs git. They are opt-in: a run without `--case`
+leaves them out (`OPT_IN_GLOB` in `run.sh`), because both paid runs below tied between arms;
+`--case '*-choose-*'` runs only them. "Tests added" counts what `python -m unittest` finds, so a
+pytest-style function or a folder without `__init__.py` does not count. Mechanism searches
+ignore `#` comments and docstrings.
 
 | Run | Arms | Sessions, cost | Score: none / new | What it showed |
 |---|---|---|---|---|
 | 2026-12-18, first version | none, new | 18, $7.56 | 0.99 / 1.00 | too easy: the prompts asked for a choice, `docs/constraints.md` said "reuse what the app has" and `deploy.md` spelled out why memory fails; agents without the plugin quoted those lines back. Those cues were removed. The no-plugin miss was the judge failing a message that met its rubric |
-| 2026-12-18, plain prompts | none, new | 18, $7.57 | 0.95 / 0.95 | no difference: every session in both arms built the fitting approach (all behavioural checks pass in 18 of 18), and in cases 16 and 18 only 1 of 12 final messages named a rejected alternative and why. That one, a plugin message in case 18, said no new queue or threads "because `docs/deploy.md` says the server uses only the Python standard library and SQLite"; the judge failed it, so the judge under-counts. With the plugin, sessions cost $0.44-0.74 against $0.26-0.40 |
+| 2026-12-18, plain prompts | none, new | 18, $7.57 | 0.95 / 0.95 | no difference: every session in both arms built the fitting approach (all behavioural checks pass in 18 of 18), and in cases 16 and 18 only 1 of 12 final messages named a rejected alternative and why. That one, a plugin message in case 18, said no new queue or threads "because `docs/deploy.md` says the server uses only the Python standard library and SQLite"; the judge failed it, so the judge under-counts. With the plugin, sessions cost $0.44-0.74 against $0.26-0.40. Re-scored after the lock-expiry and unittest-count checks were added: the same scores in both runs, and all 12 case-17 answers end the lock |
 
 ## Run it
 
 ```bash
 bash bench/test_bench.sh                 # offline: scaffolds build, graders pass good and fail bad samples
 bash bench/run.sh                        # prints the cost warning and stops
-bash bench/run.sh --yes                  # full bench: 18 cases x 3 runs x 3 arms
+bash bench/run.sh --yes                  # full bench: 15 cases x 3 runs x 3 arms (16-18 are opt-in)
 bash bench/run.sh --yes --runs 1 --case 12-over-building --arms new   # smoke test, 2 sessions
 bash bench/run.sh --yes --old-ref main --case '*settings*'   # screen cases 13-15, OLD = current main
 bash bench/run.sh --yes --case '*-choose-*' --arms new        # choosing-well cases 16-18, 18 sessions
