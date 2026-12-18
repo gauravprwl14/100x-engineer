@@ -97,9 +97,10 @@ flowchart TD
     third-party repo needs their OK first, as does any new or changed command. Each failing
     item is a fix task for its owning agent (step 5), then check again, at most 3 rounds.
     An item that needs an action the user has not authorised (push, opening a PR, merge)
-    is never done by the loop: it goes to the closing report's "Needs you". Stop only on
-    that, a class C question, or round 3. The final table goes in the closing report's
-    "Done" (`docs/WRITING.md`, "Closing report").
+    is never done by the loop: it goes to the closing report's "Needs you". Screen evidence
+    reaches the PR body through `100x pr_images plan --report` (`pr-description`, Screenshots),
+    whose upload is such an action. Stop only on that, a class C question, or round 3. The
+    final table goes in the closing report's "Done" (`docs/WRITING.md`, "Closing report").
 
 ### Dispatch prompt template
 
