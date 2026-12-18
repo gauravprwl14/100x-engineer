@@ -49,6 +49,20 @@ the request was in flight. The button now disables itself until the request sett
 - A request slower than 10 s: the button stays disabled, no test.
 ```
 
+## Screenshots
+
+For a visible change (rule 11). The one upload is the user's browser attaching files in
+GitHub's PR editor; `100x pr_images` never uploads, calls `gh` or touches the network.
+
+| # | step |
+|---|---|
+| 1 | Save shots outside the repo (or the project's configured folder) as `before/<screen>.png` and `after/<screen>.png`: same page, state and width; `<screen>@mobile` / `<screen>@desktop` names the width |
+| 2 | `100x pr_images plan <dir> --out <dir>/m.json`, plus `--report T1.json` for an agent report's `artifact` shots. Fix every error (not an image by its first bytes, over 10 MB); read every warning (widths differ, a before with no after) |
+| 3 | Ask the user before uploading: list the staged files, name the PR, and say GitHub will host them. No yes, no upload |
+| 4 | In the user's signed-in browser, with whatever browser tool the session has (Chrome DevTools MCP `upload_file` on the editor's file input, Playwright `setInputFiles`): open the PR, Edit the description, attach the staged files one at a time in plan's order, wait until each shows its `user-attachments` URL, save the textarea's text to `uploaded.txt`, then Cancel the edit so the browser saves nothing |
+| 5 | `100x pr_images urls m.json uploaded.txt --out u.json` (exit 1 on a missing, extra or non-GitHub URL), `100x pr_images render m.json u.json --body body.md` (between `<!-- pr-images:start -->` markers, after Summary; re-runs replace it), `100x pr_images check body.md` |
+| 6 | Update the PR with the repo's normal PR tool, run by the agent (`gh pr edit --body-file body.md`), never by the script |
+
 ## Rules
 
 1. The repo's own PR template wins on headings; fill its sections with the WRITING.md content
@@ -113,10 +127,11 @@ the request was in flight. The button now disables itself until the request sett
     `SOURCE: original` (a user decision, 2026-11-26, from a review of recent PR bodies).
 
 11. A change a user can see gets a Before / after table of images in the body: same page, state
-    and width, desktop and phone. Drag the images into the PR description box so GitHub hosts
-    them; never commit them or push a screenshots branch. Say so when they come from a fixture
-    page and not the real app. A minor or invisible change writes "No UI change".
-    *Enforced by:* review
+    and width, desktop and phone. GitHub hosts them, attached in the PR editor (Screenshots);
+    never commit them, push a screenshots branch, use another host, or leave an image pointing
+    at a local path. Say so when they come from a fixture page and not the real app. A minor or
+    invisible change writes "No UI change".
+    *Enforced by:* `100x prose_check --kind pr` (`local-image`), `100x pr_images check`; the rest by review
     `SOURCE: original` (a user decision, 2026-11-26).
 
 ## Verify
@@ -125,6 +140,7 @@ the request was in flight. The button now disables itself until the request sett
 git diff --shortstat origin/main...HEAD
 100x prose_check --kind pr --diff-lines 40 body.md
 100x prose_check --kind pr --diff-lines 40 --strict body.md   # exit 1 while findings remain
+100x pr_images check body.md                                   # exit 1 on an image at a local path
 bash "$(100x root)/tests/test_prose_check.sh"
 ```
 
@@ -137,6 +153,8 @@ This skill rejects:
 - **"Five audit rounds, last found 0 critical"**, head shas and lint-warning counts → rule 10;
   they do not help a reviewer decide.
 - **A UI change with "screenshots to follow"** → rule 11; add the table before opening the PR.
+- **`![tag list](artifacts/tag-list.png)` from an agent report** → rule 11; a local path renders
+  broken on GitHub. Run Screenshots with `--report`.
 - **"Verified everything works"** with nothing run → rule 4; paste the command and its output.
 - **`- [x] Tests pass` ticked by the agent** → rule 4; the box becomes a command and its output.
 - **"Fixed, thanks"** on a review thread → rule 6; name the sha.

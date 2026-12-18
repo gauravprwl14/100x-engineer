@@ -37,6 +37,12 @@ IMAGE_LINE_RX = re.compile(r"<img\b|!\[[^\]]*\]\(")   # image lines carry long U
 # either an <img> tag or a bare user-attachments URL.
 IMAGE_RX = re.compile(IMAGE_LINE_RX.pattern + r"|https://github\.com/user-attachments/assets/", re.I)
 NO_UI_RX = re.compile(r"\bno (visible )?UI change", re.I)
+# An image the body points at on disk renders as a broken icon on GitHub: no reader can
+# reach the author's machine, and a relative path resolves against nothing.
+MD_IMAGE_TARGET_RX = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]*)")
+IMG_SRC_RX = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
+INLINE_COMMENT_RX = re.compile(r"<!--.*?-->")
+REMOTE_RX = re.compile(r"https?://", re.I)
 # Server-rendered views (Rails .html.erb/.haml/.slim) and Angular components are UI too.
 UI_FILE_RX = re.compile(r"\.(tsx|jsx|vue|svelte|css|scss|sass|less|html|html\.erb|haml|slim)$"
                         r"|\.component\.ts$", re.I)
@@ -343,11 +349,33 @@ def check_ui_images(doc):
                  "the body has no Before / after image; attach them, or write \"No UI change\"")]
 
 
+def find_local_images(text):
+    """[(line number, target)] for each image whose target is not an http(s) URL; images
+    in code fences, code spans and HTML comments are not rendered, so they are skipped."""
+    doc = Doc(text, "pr", None)
+    out = []
+    for i, (line, cls) in enumerate(zip(doc.lines, doc.classes), 1):
+        if cls in ("fence", "code", "comment"):
+            continue
+        line = INLINE_COMMENT_RX.sub("", CODE_SPAN_RX.sub("", line))
+        targets = MD_IMAGE_TARGET_RX.findall(line) + \
+            ["".join(g) for g in IMG_SRC_RX.findall(line)]
+        out.extend((i, t) for t in targets if not REMOTE_RX.match(t))
+    return out
+
+
+def check_local_images(doc):
+    """A PR body image must be hosted: a local path renders as a broken image on GitHub."""
+    return [flag("local-image", i, f"image {repr(t) if t else 'with no target'} is not an http(s) "
+                 "URL and renders broken on GitHub; attach it in the PR editor (100x pr_images)")
+            for i, t in find_local_images(doc.text)]
+
+
 COMMON = (check_paragraphs, check_claim_evidence, check_filler, check_bullets)
 BY_KIND = {
     "doc": COMMON + (check_summary_first, check_history, check_heading_count),
     "pr": COMMON + (check_budget, check_ticked, check_history, check_heading_count, check_issue_link,
-                    check_ui_images),
+                    check_ui_images, check_local_images),
     "commit": COMMON,
     "chat": COMMON,
     "review-comment": COMMON + (check_review_comment,),
