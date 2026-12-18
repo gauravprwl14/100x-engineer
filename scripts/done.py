@@ -13,8 +13,10 @@ Checklist lookup, first match wins:
   3. the nearest .100x-done.json in --cwd (default: the current directory) or any
      directory above it, up to the filesystem root. A checklist can therefore sit in a
      workspace folder above a shared team repo without being committed to it. A file
-     found this way must be owned by you and not writable by others, because its
-     commands run with --yes.
+     found this way must be owned by you and writable by neither your group nor
+     others, because its commands run with --yes. It is opened once and checked on
+     that open file, so a symlink is judged by its target and cannot be swapped
+     between the check and the read.
   4. a built-in default of `clean` and `pushed`, named as such in the output.
 
 Schema (unknown keys are refused with a did-you-mean, ids must be unique):
@@ -24,18 +26,23 @@ Schema (unknown keys are refused with a did-you-mean, ids must be unique):
       {"id": "tests",  "label": "Unit tests", "cmd": "make test", "timeout": 120}]}
 
 Each item has exactly one of `check` (a built-in) or `cmd`. Built-ins read git only:
-`clean` (no uncommitted or untracked change at --cwd) and `pushed` (the branch has an
-upstream and HEAD equals it; nothing is fetched). Outside a git repository both are
-`unknown`. A `cmd` runs as an argv (shlex.split, no shell; write `sh -c '...'` for
-pipes) in --cwd, and only with --yes; without it the item is `not run`. A checklist
-checks state and never changes it, so a cmd that commits, pushes, tags or publishes
-makes the checklist invalid.
+`clean` (no uncommitted or untracked change at --cwd) and `pushed` (some remote-tracking
+branch other than `<remote>/HEAD` contains HEAD, whatever the upstream is; being behind
+is fine; nothing is fetched). When the branch's upstream was deleted and no remote
+branch contains HEAD, `pushed` is `unknown`: after a squash merge git cannot tell merged
+work from lost work. Outside a git repository both are `unknown`. A `cmd` runs as an
+argv (shlex.split, no shell; write `sh -c '...'` for pipes) in --cwd, and only with
+--yes; without it the item is `not run`. A checklist checks state and never changes it,
+so a cmd whose text shows a known commit, push, tag or publish command (git, gh,
+`npm version`, a `release` script or make target, a writing `gh api` call) makes the
+checklist invalid. That is a screen of the command text, not a sandbox: a script that
+ships from inside is not seen.
 
 Exit codes: 0 every item passes, 1 an item fails, 2 unreadable or invalid checklist (or
 a bad --cwd), 3 nothing failed but an item was not run or unknown.
 Python stdlib only.
 """
-import argparse, difflib, json, os, pathlib, shlex, stat, subprocess, sys
+import argparse, difflib, json, os, pathlib, re, shlex, stat, subprocess, sys
 
 import agent_report
 import plan_dag
@@ -52,6 +59,14 @@ DEFAULT_TIMEOUT = 120
 SHOW_FILES = 3
 DETAIL_MAX = 160
 SOURCE_LABEL = {"flag": "--file", "env": ENV_VAR, "found": "nearest"}
+# Ships the commit gate does not name, because they are not git or gh subcommands:
+# `npm version` commits and tags, a release script or make target publishes, and
+# `gh api` writes when its method is not GET (gh sends POST once a field is given).
+PKG_RUNNERS = ("npm", "pnpm", "yarn", "bun")
+RUN_WORDS = ("run", "run-script")
+RELEASE_NAME = re.compile(r"release(:[\w-]+)?$")
+GH_WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+GH_FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field", "--input")
 
 
 class Invalid(Exception):
@@ -80,15 +95,100 @@ def find_checklist(explicit, cwd):
     return None, "default"
 
 
-def _trusted(path):
+def _trusted(path, st):
     """A walked-up file was not named by the user, so a stranger's file in a shared
-    parent (/tmp) must not get its commands run under --yes."""
-    st = path.stat()
+    parent (/tmp) must not get its commands run under --yes. `st` is the fstat of the
+    descriptor that is then read: the file checked is the file run, and a symlink is
+    judged by its target. On macOS every local user shares the `staff` group, so a
+    group-writable file is as open as a world-writable one."""
     if hasattr(os, "getuid") and st.st_uid != os.getuid():
         raise Invalid(f"{path}: found above --cwd but owned by another user; name it with "
                       f"--file or {ENV_VAR} if you trust it")
     if st.st_mode & stat.S_IWOTH:
         raise Invalid(f"{path}: found above --cwd but writable by anyone; chmod o-w it")
+    if st.st_mode & stat.S_IWGRP:
+        raise Invalid(f"{path}: found above --cwd but writable by its group; chmod g-w it")
+    if not stat.S_ISREG(st.st_mode):
+        raise Invalid(f"{path}: found above --cwd but not a regular file")
+
+
+def _read(path, source):
+    if source != "found":
+        return path.read_text(encoding="utf-8")
+    # O_NONBLOCK: a path swapped to a FIFO after the lookup must not hang the open
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(fd, encoding="utf-8") as f:
+        _trusted(path, os.fstat(f.fileno()))
+        return f.read()
+
+
+def _commands(argv):
+    """The argv, and each simple command of an `sh -c` script, as word lists with any
+    leading `env` and VAR=value words dropped."""
+    lists = [argv]
+    script = plan_dag.shell_wrapped(argv)
+    if script is not None:
+        lx = shlex.shlex(script, posix=True, punctuation_chars=True)
+        lx.whitespace_split = True
+        try:
+            words = list(lx)
+        except ValueError:
+            words = script.split()
+        cur = []
+        for w in words:
+            if set(w) <= plan_dag.OPERATOR_CHARS:
+                lists.append(cur)
+                cur = []
+            else:
+                cur.append(w)
+        lists.append(cur)
+    out = []
+    for words in lists:
+        i = 0
+        while i < len(words) and (words[i] == "env" or plan_dag.ENV_ASSIGN.match(words[i])):
+            i += 1
+        if i < len(words):
+            out.append(words[i:])
+    return out
+
+
+def _gh_api_method(args):
+    """The HTTP method a `gh api` call uses: -X/--method if given, else POST when a
+    field is passed, else GET."""
+    method, fields = None, False
+    for n, w in enumerate(args):
+        if w in ("-X", "--method") and n + 1 < len(args):
+            method = args[n + 1]
+        elif w.startswith("--method="):
+            method = w.split("=", 1)[1]
+        elif w.startswith("-X") and len(w) > 2:
+            method = w[2:]
+        elif w in GH_FIELD_FLAGS or w.startswith(("-f", "-F", "--field=", "--raw-field=")):
+            fields = True
+    return (method or ("POST" if fields else "GET")).upper()
+
+
+def ship_problems(argv):
+    """Ships a checklist command performs that the commit gate's screen does not name.
+    A screen of the command text: a script that ships from inside is not seen."""
+    for words in _commands(argv):
+        name, rest = os.path.basename(words[0]), words[1:]
+        if name == "npm" and rest[:1] == ["version"]:
+            label = "npm version"
+        elif name in PKG_RUNNERS and rest:
+            script = rest[1] if rest[0] in RUN_WORDS and len(rest) > 1 else rest[0]
+            label = f"{name} run {script}" if RELEASE_NAME.match(script) else None
+        elif name == "make":
+            label = next((f"make {t}" for t in rest if RELEASE_NAME.match(t)), None)
+        elif name == "gh" and rest[:1] == ["api"]:
+            method = _gh_api_method(rest[1:])
+            label = f"gh api {method}" if method in GH_WRITE_METHODS else None
+        else:
+            label = None
+        if label:
+            return [f"performs a gated action ({label}) — a checklist checks state, it "
+                    f"never ships"]
+    return []
 
 
 def validate(data, where, cwd):
@@ -135,7 +235,8 @@ def validate(data, where, cwd):
             raise Invalid(f"{at}: \"cmd\" must be a non-empty string")
         problems = plan_dag.command_problems(cmd, cwd)
         if not problems:
-            problems = agent_report.argv_problems(cmd, shlex.split(cmd), cwd)
+            argv = shlex.split(cmd)
+            problems = agent_report.argv_problems(cmd, argv, cwd) or ship_problems(argv)
         if problems:
             raise Invalid(f"{at}: cmd {cmd!r} {problems[0]}")
     return items
@@ -143,9 +244,7 @@ def validate(data, where, cwd):
 
 def load(path, source, cwd):
     try:
-        if source == "found":
-            _trusted(path)
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(_read(path, source))
     except (OSError, UnicodeDecodeError) as e:
         raise Invalid(f"{path}: cannot read ({e.strerror if isinstance(e, OSError) else e})")
     except ValueError as e:
@@ -190,22 +289,41 @@ def check_pushed(cwd):
     if rc != 0:
         return "fail", "HEAD is detached, so there is no branch to push"
     rc, up = _git(cwd, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
-    if rc != 0:
-        # Pushed without -u, or merged and its remote branch deleted: the work is
-        # still on the remote when some remote-tracking branch contains HEAD.
-        _, refs = _git(cwd, "for-each-ref", "--contains", "HEAD",
-                       "--format=%(refname)", "refs/remotes")
-        on = [r[len("refs/remotes/"):] for r in refs.splitlines()
-              if r and not r.endswith("/HEAD")]
-        if on:
+    has_up = rc == 0
+    # The upstream is not the test: a branch started from origin/main tracks origin/main
+    # though it is pushed to origin/<branch>, and a teammate's push leaves main behind
+    # with nothing unpushed. The work is on the remote when a remote branch contains HEAD.
+    _, refs = _git(cwd, "for-each-ref", "--contains", "HEAD",
+                   "--format=%(refname)", "refs/remotes")
+    on = [r[len("refs/remotes/"):] for r in refs.splitlines()
+          if r and not r.endswith("/HEAD")]
+    gone = "" if has_up else _gone_upstream(cwd, branch)
+    if on:
+        if has_up and up in on:
+            _, up_sha = _git(cwd, "rev-parse", "@{u}")
+            return "pass", f"{branch} = {up}" if up_sha == head else f"HEAD is on {up}"
+        if not has_up and not gone:
             return "pass", f"{branch} has no upstream set; HEAD is on {on[0]}"
-        return "fail", f"branch {branch} has no upstream and HEAD is on no remote branch"
-    _, up_sha = _git(cwd, "rev-parse", "@{u}")
-    if up_sha == head:
-        return "pass", f"{branch} = {up}"
-    _, counts = _git(cwd, "rev-list", "--left-right", "--count", "HEAD...@{u}")
-    ahead, _, behind = counts.partition("\t")
-    return "fail", f"{branch} is {ahead or '?'} ahead, {behind or '?'} behind {up}"
+        return "pass", f"HEAD is on {on[0]}"
+    if has_up:
+        _, counts = _git(cwd, "rev-list", "--left-right", "--count", "HEAD...@{u}")
+        ahead, _, behind = counts.partition("\t")
+        return "fail", f"{branch} is {ahead or '?'} ahead, {behind or '?'} behind {up}"
+    if gone:
+        # A squash or rebase merge rewrites the commits, so merged work is on no remote
+        # branch either; a fail would send finished work back for a push.
+        return "unknown", (f"remote branch {gone} was deleted; merged or not, git alone "
+                           f"cannot tell")
+    return "fail", f"branch {branch} has no upstream and HEAD is on no remote branch"
+
+
+def _gone_upstream(cwd, branch):
+    """The remote branch a branch is set to track when it no longer exists (git status
+    shows `[gone]`), else ""."""
+    _, out = _git(cwd, "for-each-ref", "--format=%(upstream:short)\t%(upstream:track)",
+                  f"refs/heads/{branch}")
+    name, _, track = out.partition("\t")
+    return name if name and track == "[gone]" else ""
 
 
 BUILTIN_FN = {"clean": check_clean, "pushed": check_pushed}

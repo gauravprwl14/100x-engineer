@@ -39,10 +39,10 @@ else
 fi
 
 # --- lookup: walk-up finds a file two directories above --cwd, the nearest wins ---
-item "$WS/.100x-done.json" from-walkup
+item "$WS/.100x-done.json" from-walkup; chmod 644 "$WS/.100x-done.json"
 chk --cwd "$REPO"; rc_is 0 $? "walk-up: file two directories above is used"
 has "| from-walkup | pass |"; has "(nearest)"; no "built-in default"
-item "$WS/x/.100x-done.json" from-nearer
+item "$WS/x/.100x-done.json" from-nearer; chmod 644 "$WS/x/.100x-done.json"
 chk --cwd "$REPO"; has "| from-nearer | pass |"; no "from-walkup"
 rm "$WS/x/.100x-done.json"
 # a file found by walking up, not named by the user, must not be writable by others
@@ -51,6 +51,20 @@ chk --cwd "$REPO"; rc_is 2 $? "walk-up: a world-writable checklist is refused"
 has "writable by anyone"
 chk --cwd "$REPO" --file "$WS/.100x-done.json"; rc_is 0 $? "the same file named with --file is used"
 chmod o-w "$WS/.100x-done.json"
+# on macOS every local user is in the staff group, so group-writable is as open
+chmod g+w "$WS/.100x-done.json"
+chk --cwd "$REPO"; rc_is 2 $? "walk-up: a group-writable checklist is refused"
+has "writable by its group"
+chmod g-w "$WS/.100x-done.json"
+# a symlink is judged by its target, checked on the descriptor that is then read
+mv "$WS/.100x-done.json" "$TMP/target.json"
+ln -s "$TMP/target.json" "$WS/.100x-done.json"
+chk --cwd "$REPO"; rc_is 0 $? "walk-up: a symlink to your own read-only checklist is used"
+has "| from-walkup | pass |"
+chmod o+w "$TMP/target.json"
+chk --cwd "$REPO"; rc_is 2 $? "walk-up: a symlink to a world-writable checklist is refused"
+has "writable by anyone"
+chmod o-w "$TMP/target.json"; rm "$WS/.100x-done.json"; mv "$TMP/target.json" "$WS/.100x-done.json"
 
 # --- lookup: env beats walk-up, flag beats env ---
 item "$TMP/env.json" from-env
@@ -88,6 +102,19 @@ has "item 'p'"; has "gated action"
 printf '{"items":[{"id":"s","cmd":"sh -c '"'"'true; git commit -qm x'"'"'"}]}' >"$TMP/shcommit.json"
 chk --cwd "$REPO" --file "$TMP/shcommit.json" --yes; rc_is 2 $? "refused: a commit inside sh -c exits 2"
 has "gated action"
+# ships the commit gate does not name: npm version commits and tags, release scripts
+# publish, gh api writes with a non-GET method or a field
+for c in "npm version patch" "npm run release" "yarn release" "make -j2 release" \
+         "gh api -X POST repos/o/r/git/refs" "gh api repos/o/r/git/refs -f ref=refs/tags/v1" \
+         "sh -c 'make test && npm version minor'"; do
+  printf '{"items":[{"id":"r","cmd":"%s"}]}' "$c" >"$TMP/ship.json"
+  chk --cwd "$REPO" --file "$TMP/ship.json"; rc_is 2 $? "refused: $c"
+  has "gated action"
+done
+for c in "npm test" "make test" "npm run build" "gh api repos/o/r/pulls" "gh api -X GET search/issues -f q=x"; do
+  printf '{"items":[{"id":"r","cmd":"%s"}]}' "$c" >"$TMP/ship.json"
+  chk --cwd "$REPO" --file "$TMP/ship.json"; rc_is 3 $? "not refused: $c"
+done
 
 # --- clean ---
 printf '{"items":[{"id":"c","label":"tree","check":"clean"}]}' >"$TMP/clean.json"
@@ -121,6 +148,34 @@ g "$REPO" push -q origin feature 2>/dev/null
 chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 0 $? "pushed: pushed without -u passes"
 has "HEAD is on origin/feature"
 g "$REPO" switch -q main
+# a branch started from origin/main tracks origin/main, but is pushed to its own name
+g "$REPO" switch -q -c tracked origin/main 2>/dev/null
+[ "$(git -C "$REPO" rev-parse --abbrev-ref '@{u}')" = origin/main ] || bad "setup: tracked should track origin/main"
+printf 't\n' >"$REPO/t.txt"; g "$REPO" add t.txt; g "$REPO" commit -q -m tracked
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 1 $? "pushed: upstream origin/main, commit not pushed anywhere, fails"
+has "tracked is 1 ahead, 0 behind origin/main"
+g "$REPO" push -q origin tracked 2>/dev/null
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 0 $? "pushed: upstream origin/main, pushed to origin/tracked, passes"
+has "| pushed | pass | HEAD is on origin/tracked |"
+g "$REPO" switch -q main
+# behind its upstream: a teammate pushed to main, nothing here is unpushed
+OTHER="$TMP/other"; git clone -q "$BARE" "$OTHER" 2>/dev/null
+printf 'o\n' >"$OTHER/o.txt"; g "$OTHER" add o.txt; g "$OTHER" commit -q -m other
+g "$OTHER" push -q origin main 2>/dev/null; g "$REPO" fetch -q origin
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 0 $? "pushed: behind the upstream with nothing unpushed passes"
+has "| pushed | pass | HEAD is on origin/main |"
+g "$REPO" merge -q --ff-only origin/main
+# squash-merged on the remote, remote branch deleted: merged work is on no remote branch
+g "$REPO" switch -q -c sq
+printf 's\n' >"$REPO/s.txt"; g "$REPO" add s.txt; g "$REPO" commit -q -m sq
+g "$REPO" push -q -u origin sq 2>/dev/null
+g "$OTHER" fetch -q origin; g "$OTHER" merge -q origin/main
+g "$OTHER" merge -q --squash origin/sq >/dev/null; g "$OTHER" commit -q -m "sq (#1)"
+g "$OTHER" push -q origin main 2>/dev/null; g "$OTHER" push -q origin --delete sq 2>/dev/null
+g "$REPO" fetch -q --prune origin
+chk --cwd "$REPO" --file "$TMP/pushed.json"; rc_is 3 $? "pushed: squash-merged and remote branch deleted is unknown, exit 3"
+has "| pushed | unknown | remote branch origin/sq was deleted; merged or not, git alone cannot tell |"
+g "$REPO" switch -q main; g "$REPO" merge -q --ff-only origin/main
 
 # --- outside a git repository: unknown, not fail ---
 mkdir -p "$TMP/plain"
