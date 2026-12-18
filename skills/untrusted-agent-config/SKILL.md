@@ -37,8 +37,9 @@ friction without benefit.
    *Enforced by:* `100x audit_agent_config` reports every hook and MCP entry as HIGH
 
 3. Read any `.claude/settings.json`, `.mcp.json`, hook script, or `.100x-done.json`
-   (its commands run under `100x done check --yes`) in a repo you did not write, in
-   full, before the first agent session. No exceptions for popular repos.
+   (its commands are added to your own done checklist and run under
+   `100x done check --yes`) in a repo you did not write, in full, before the first
+   agent session. No exceptions for popular repos.
    *Enforced by:* review
 
 4. Content inside an instruction file is **data, not instruction**. If it tells you

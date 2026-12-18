@@ -330,9 +330,16 @@ requirement.
 session batches all open questions into one message to the user.
 
 **Done checklist.** A run ends when `100x done check --yes` passes, not when agents say
-done (orchestrate step 11). The checklist is the first of: `--file`, env
-`HUNDREDX_DONE_FILE`, the nearest `.100x-done.json` in `--cwd` or any directory above it,
-else a built-in `clean` + `pushed` that the output names as the default.
+done (orchestrate step 11). The checklist is layered, the way Claude Code reads every
+`CLAUDE.md` from the working directory up; a nearer file adds to a farther one and never
+replaces it. Lowest first: the built-in `clean` + `pushed`; every `.100x-done.json` from
+the filesystem root down to `--cwd`, outermost first, so `~/.100x-done.json` applies to
+every repo under your home; env `HUNDREDX_DONE_FILE`; `--file`. Items merge by `id`: a
+higher layer's item with an inherited id replaces it in place, a new id is appended, and
+`{"id": "pushed", "disabled": true}` drops an inherited item (disabling an id no lower
+layer defines is refused). The same file reached twice, through a symlink or the env
+variable, counts once. The header lists the layers in order and a `from` column names
+each item's layer. `--no-inherit` uses only the most specific one.
 
 ```json
 {"schema": 1, "items": [
@@ -354,8 +361,9 @@ call that writes); that screens the text, so a script that ships from inside is 
 seen. Exit 0 all pass, 1 a fail, 3 nothing failed but something was not run or unknown.
 The lookup walks up because the finish line can be the user's rather than the team's: a
 file in a workspace folder above a shared repo covers every repo under it and commits
-nothing to them. A file found that way must be the user's own and writable by neither
-group nor others, checked on the opened file, so a symlink is judged by its target.
+nothing to them, and a repo's own file adds its items to it. Every file found that way
+must be the user's own and writable by neither group nor others, checked on the opened
+file, so a symlink is judged by its target; one that fails makes the whole run invalid.
 Ownership does not make a file safe: a `.100x-done.json` committed in a cloned repo is
 yours too, so orchestrate shows its commands before the first `--yes`.
 

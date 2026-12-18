@@ -4,7 +4,7 @@
 {
   "id": "ADR-0013",
   "title": "A project's done checklist lives in a file found by walking up from the working directory",
-  "status": "proposed",
+  "status": "superseded",
   "date": "2026-12-18",
   "decided_by": "claude",
   "tags": [
@@ -64,6 +64,8 @@
 ```
 
 ## Context
+
+**Superseded 2026-12-18 by ADR-0016:** the user decided a nearer checklist never replaces a farther one; every layer merges. The walk-up location, ownership check and ship screen carry over.
 
 An orchestrating session had no finish line: it stopped when agents said "done", and the user then checked by hand whether the branch was pushed, the PR body current and screenshots attached. Project config (`.100x.json`) lives at the git root and is committed, which a user cannot do in a repo the whole team shares.
 
