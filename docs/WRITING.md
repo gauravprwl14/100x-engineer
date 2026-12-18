@@ -55,7 +55,7 @@ Refs #<issue>                        (or: Closes #<issue>; stacked: "Merge after
 - <real gap or deferred item> → #<issue>
 ```
 
-Enforced by `ui-without-images` when the diff changes web UI files (`.tsx`, `.css`, …).
+Enforced by `ui-without-images` when the diff changes web UI files (`.tsx`, `.css`, Rails and Angular views, …).
 Screenshots go in the body, never in a commit.
 
 **Review comment.** One comment, one ask. Tag severity first, show what breaks, then the fix.

@@ -147,6 +147,13 @@ rule = lambda text, files: [f for f in check_text(text, "pr", changed_files=file
 body = "closes #1\n\n- Adds the filter.\n"
 assert rule(body, ["src/Filter.tsx", "api/filter.py"]), "UI diff without image not flagged"
 assert rule(body, ["styles/app.scss"]), "stylesheet-only diff not flagged"
+for view in ("app/views/users/index.html.erb", "app/views/users/show.haml", "app/views/a/_row.html.slim",
+             "src/app/filter/filter.component.ts", "src/app/filter/filter.component.html"):
+    assert rule(body, [view]), f"{view} not treated as a UI file"
+assert not rule(body, ["config/database.yml.erb", "src/app/filter/filter.service.ts",
+                       "src/app/filter/filter.component.spec.ts"]), "non-view .erb/.ts flagged as UI"
+assert not rule(body + '\n<img src="a.png" width="400">\n', ["src/Filter.tsx"]), "<img> tag not seen as an image"
+assert not rule(body + "\n<IMG src=a.png>\n", ["src/Filter.tsx"]), "upper-case <IMG> not seen as an image"
 assert not rule(body + "\n| Before | After |\n|---|---|\n| ![a](a.png) | ![b](b.png) |\n", ["src/Filter.tsx"])
 assert not rule(body + "\nhttps://github.com/user-attachments/assets/0f1e2d3c\n", ["src/Filter.tsx"])
 assert not rule(body + "\nNo UI change.\n", ["src/Filter.tsx"])
