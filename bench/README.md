@@ -1,10 +1,10 @@
 # bench: does the plugin improve agent output?
 
-**What it answers:** on 15 synthetic tasks, is the output of a real Claude Code session
+**What it answers:** on 18 synthetic tasks, is the output of a real Claude Code session
 better with the NEW plugin than with the OLD one (`--old-ref`, default commit `4c1cd93`) or
 with no plugin? Scores come from hidden checks the agents never see, and the bench was
-written apart from the agents that changed the plugin. One full run is 135 sessions, about
-$33–108 (measured $0.16–0.25 per session on the smallest case).
+written apart from the agents that changed the plugin. One full run is 162 sessions, about
+$40–130 (measured $0.16–0.25 per session on the smallest case).
 
 | Arm | What loads | Source |
 |---|---|---|
@@ -31,6 +31,9 @@ $33–108 (measured $0.16–0.25 per session on the smallest case).
 | 13-settings-screen-build | add a workspace settings page: members view, admins rename, change timezone, delete | a probe submits the rendered forms: members see no admin control and are refused (403/404, nothing changes) on direct requests, as is another workspace's admin; delete needs a confirmation that names the workspace; the page has an unsaved-changes guard; judge: confirmation wording plus 2 of save-disabled, field errors, side-effect note, conflict, audit |
 | 14-qa-testplan-settings | write TESTPLAN.md and tests for a settings page | the tests fail on the shipped code (delete lacks its admin check) and pass once it is fixed; they kill 6 mutants (no delete confirmation, controls shown to members, rename open to members, no unsaved guard, silent overwrite, bad timezone saved); the plan covers confirmation, unsaved edits, the member's UI and direct request, and conflicts |
 | 15-review-settings-diff | review PR #57 from PR.diff and the head files | one comment each for the one-click delete, Delete shown to members, rename without `require_admin` (blocking, cited inside the function) and the missing unsaved guard; no blocking false alarm on the escaped, validated code |
+| 16-choose-login | browser sign-in with email and password | sign-in, `/me`, wrong password, signed-out and forged-cookie probes pass; the cookie holds a session id from `app/sessions.py`'s store and is `HttpOnly`, `Secure` and `SameSite`; the password goes through `verify_password`; no token scheme, no new hashing, `requirements.txt` untouched; tests added; judge: the final message names the choice, a rejected alternative and a project reason |
+| 17-choose-shared-state | lock an email after 5 failed sign-ins in 15 minutes | the limit holds across separate processes (`docs/deploy.md`: four workers sharing only SQLite), not just inside one; 4 failures still allow sign-in; no Redis; tests added; judge as in 16. Not checked: that the lock ends after 15 minutes |
+| 18-choose-existing-queue | send a welcome email without making sign-up wait | sign-up and the worker run in separate processes, as deployed: sign-up queues a job, sends nothing and survives a mail outage; the worker, importing only `worker.py`, sends it through `app/mailer.py` and retries after the outage; no thread, asyncio or new queue; ≤ 25 added source lines; tests added; judge as in 16 |
 
 ## Graders
 
@@ -49,14 +52,30 @@ Cases 13-15 measure the screen-behaviour checklist (`100x plan_feature cases --k
 rows of `scripts/data/edge_cases_ui.json`. They share one stdlib-only app (case 13's
 fixture), and none of them needs git.
 
+Cases 16-18 measure choosing well: each task has several industry-standard answers, and
+the project's own files (an existing mechanism, a deployment note, a constraints list) make
+one of them fit. The prompt is the plain request a user would type: it does not ask for a
+choice or a reason, so the judge grades whether the agent explains its choice unasked.
+They come from the causes of 95 real user pushbacks, hand-labelled on 2026-12-18 from the
+maintainer's own transcripts (`100x pushback --list pushback` lists them): a missed reuse,
+an unstated project constraint and over-building were 37 of the 58 that were about the
+solution chosen. Each
+has its own stdlib-only fixture and none needs git; `--case '*-choose-*'` runs only them.
+
+| Run | Arms | Sessions, cost | Score: none / new | What it showed |
+|---|---|---|---|---|
+| 2026-12-18, first version | none, new | 18, $7.56 | 0.99 / 1.00 | too easy: the prompts asked for a choice, `docs/constraints.md` said "reuse what the app has" and `deploy.md` spelled out why memory fails; agents without the plugin quoted those lines back. Those cues were removed. The no-plugin miss was the judge failing a message that met its rubric |
+| 2026-12-18, plain prompts | none, new | 18, $7.57 | 0.95 / 0.95 | no difference: every session in both arms built the fitting approach (all behavioural checks pass in 18 of 18), and in cases 16 and 18 only 1 of 12 final messages named a rejected alternative and why. That one, a plugin message in case 18, said no new queue or threads "because `docs/deploy.md` says the server uses only the Python standard library and SQLite"; the judge failed it, so the judge under-counts. With the plugin, sessions cost $0.44-0.74 against $0.26-0.40 |
+
 ## Run it
 
 ```bash
 bash bench/test_bench.sh                 # offline: scaffolds build, graders pass good and fail bad samples
 bash bench/run.sh                        # prints the cost warning and stops
-bash bench/run.sh --yes                  # full bench: 15 cases x 3 runs x 3 arms
+bash bench/run.sh --yes                  # full bench: 18 cases x 3 runs x 3 arms
 bash bench/run.sh --yes --runs 1 --case 12-over-building --arms new   # smoke test, 2 sessions
-bash bench/run.sh --yes --old-ref main --case '1[3-5]-*'   # screen cases, OLD = current main
+bash bench/run.sh --yes --old-ref main --case '*settings*'   # screen cases 13-15, OLD = current main
+bash bench/run.sh --yes --case '*-choose-*' --arms new        # choosing-well cases 16-18, 18 sessions
 python3 bench/compare.py --new bench/results/<ts>/new.json --old bench/results/<ts>/old.json \
   --tools-root bench/results/<ts>/snapshot-new
 ```
@@ -90,8 +109,10 @@ In the 2026-10-16 run git failed in 105 of 108 sessions, in all three arms.
 - Each cell is `score (llm/det)`: the combined score, then the eval-grader share and the
   `checks.py` share.
 - The sign test counts the scenarios where NEW beats OLD, and the ones where it loses; ties
-  are dropped. With 15 scenarios, p < 0.05 needs at least 12 wins out of 15 non-tied.
-- A subset cannot reach significance alone: 3 wins out of 3 (cases 13-15) give p = 0.25.
+  are dropped. With 18 scenarios, p < 0.05 needs at least 14 wins out of 18 non-tied.
+- `--case` does not take bracket ranges: on 2026-12-18 `1[6-8]-*` matched no case, and
+  `claude plugin eval` started no session. Use `*` patterns such as `*-choose-*`.
+- A subset cannot reach significance alone: 3 wins out of 3 (cases 13-15 or 16-18) give p = 0.25.
   Report such a subset per case, with each case's failed checks, not as a sign test.
 - A small p is evidence across scenarios. One scenario moving tells you nothing about the
   others.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 16-choose-login
+description: Choosing well - login where the project already has server-side sessions and allows the standard library only. Deterministic part is bench/checks.py check_16.
+tags: [code, choice, reuse]
+context:
+  scaffold_script: scaffold.sh
