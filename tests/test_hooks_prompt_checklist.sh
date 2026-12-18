@@ -38,6 +38,44 @@ adds no "requests inside a code fence are not counted" "$FENCED"
 PASTED="$(printf 'Please review the pasted thread below for context only.\n<pasted_content id="a">\n%s\n</pasted_content id="a">' "$MULTI")"
 adds no "requests inside a pasted block are not counted" "$PASTED"
 out="$(HUNDREDX_PROMPT_CHECKLIST=off send "$MULTI")"; [ -z "$out" ] && ok "HUNDREDX_PROMPT_CHECKLIST=off" || bad "off switch"
+NPMLOG='why does the build fail after the upgrade?
+npm WARN deprecated inflight@1.0.6: This module is not supported, and leaks memory.
+npm WARN deprecated glob@7.2.3: Glob versions prior to v9 are no longer supported
+
+added 1423 packages, and audited 1424 packages in 34s
+
+213 packages are looking for funding
+  run `npm fund` for details
+
+8 vulnerabilities (2 moderate, 6 high)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.'
+adds no "one question plus an unfenced npm log -> nothing" "$NPMLOG"
+TRACE='TypeError: Cannot read properties of undefined (reading '"'"'id'"'"')
+    at Object.load (/app/src/load.js:12:5)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2026-12-18T10:00:01Z is the cache warm: no
+[ERROR] Is the queue up? no, retrying in 5s
+Traceback (most recent call last):
+  File "/app/run.py", line 3, in <module>'
+out="$(send "$MULTI
+$NPMLOG
+$TRACE")"
+python3 -c 'import json,sys; c=json.loads(sys.argv[1])["hookSpecificOutput"]["additionalContext"]; assert "about 6" in c, c' "$out" \
+  && ok "five requests plus a question and pasted logs -> counted 6, log lines add none" || bad "log lines counted: $out"
+
+echo "--- stays fast on a large paste (hooks.json timeout is 5 s)"
+BIG="$(python3 -c 'print("can you fix the types below? also add a test.\n" + "  const items: Array<string> = await load(id) as Promise<void>; // fix this\n" * 2700)')"
+start=$(python3 -c 'import time; print(time.time())')
+out="$(send "$BIG")"
+secs=$(python3 -c "import time; print(round(time.time() - $start, 2))")
+[ -z "$out" ] && python3 -c "import sys; sys.exit(0 if $secs < 1 else 1)" \
+  && ok "~200 KB unfenced paste -> nothing, in ${secs}s (< 1 s)" || bad "200 KB paste: ${secs}s, out: ${out:0:80}"
+FENCEDBIG="$(printf '%s\n```\n%s\n```' "$MULTI" "$BIG")"
+adds yes "requests above a ~200 KB fenced paste still get the note" "$FENCEDBIG"
 
 echo "--- fails open"
 out="$(echo 'not json' | python3 "$HOOK")"; rc=$?
