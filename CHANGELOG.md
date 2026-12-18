@@ -8,8 +8,10 @@ updates.
 ## [0.3.0] - Unreleased
 
 Engineer agents now apply the coding and writing standards while they write, not only at
-review. Every new check warns and never blocks, except the closing-report Stop hook,
-which holds back a delegating turn's stop once.
+review. Every new check warns and never blocks, except two: the closing-report Stop hook,
+which holds back a delegating turn's stop once, and the orchestrate done loop, where
+`done check` exits non-zero on a failed item and the work goes back for at most 3 fix
+rounds, never a push.
 
 ### Added
 
@@ -41,7 +43,7 @@ which holds back a delegating turn's stop once.
 | `closing_report` Stop hook: a turn that delegated work, or was woken by a finished task, and ends in 800+ characters must end with Done / Decided for you / Needs you / Next; blocks once, `HUNDREDX_CLOSING_REPORT=off` turns it off | `hooks/closing_report.py`, `docs/WRITING.md`, `tests/test_hooks_closing_report.sh` |
 | `prompt_checklist` UserPromptSubmit hook: a 400+ character prompt holding 3+ requests gets a note to list them as a numbered checklist first; `HUNDREDX_PROMPT_CHECKLIST=off` turns it off | `hooks/prompt_checklist.py`, `tests/test_hooks_prompt_checklist.sh` |
 | `prose_check` `ui-without-images`: a PR body for a diff that changes UI files needs a Before / after image or "No UI change"; `--changed-files` passes the diff | `scripts/prose_check.py`, `hooks/require_verification.py` |
-| `done`: a project's finish line as a checklist (`.100x-done.json`, found by walking up from the working directory so it can sit above a shared repo); built-in `clean` and `pushed`, plus project commands run only with `--yes` and never a commit or push; the orchestrate skill loops on it, at most 3 rounds | `scripts/done.py`, `skills/orchestrate/`, `docs/OPERATING-MODEL.md` §6, `tests/test_done.sh` |
+| `done`: a project's finish line as a checklist (`.100x-done.json`, found by walking up from the working directory so it can sit above a shared repo); built-in `clean` and `pushed`, plus project commands run only with `--yes`, shown first, and refused when their text shows a known commit, push, tag or publish command; the orchestrate skill loops on it, at most 3 rounds | `scripts/done.py`, `skills/orchestrate/`, `docs/OPERATING-MODEL.md` §6, `tests/test_done.sh` |
 | Spec §3b Precedent: for each need, the closest existing endpoint, table, service, component or screen (or the search that found none) and reuse / extend / new; `plan_feature audit` warns on a missing or malformed table; a design-brief step before any spec, proposal or mock | `scripts/plan_feature.py`, `skills/feature-planning/references/design-brief.md`, `skills/feature-planning/`, `skills/solution-architecture/` |
 | `agent_report` screen evidence: a done screen change needs a screenshot, recording or live URL (`artifact`), not only a curl call; the orchestrator sends such a report back once | `scripts/agent_report.py`, `agents/frontend-engineer.md`, `agents/mobile-engineer.md`, `skills/orchestrate/` |
 
