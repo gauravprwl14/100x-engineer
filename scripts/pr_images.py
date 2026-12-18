@@ -433,13 +433,13 @@ def match_urls(cells, tokens):
                             "github.com/user-attachments/assets/, github.com/<owner>/<repo>/"
                             "assets/, <enterprise host>/user-attachments/assets/)")
             continue
-        if not alt:
+        # GitHub may write a generic alt ("Image") instead of the file name; an alt that
+        # names no staged file is treated as no alt and falls back to upload order below.
+        name = by_alt.get(norm(alt)) if alt else None
+        if name is None:
             bare.append(url)
             continue
-        name = by_alt.get(norm(alt))
-        if name is None:
-            problems.append(f"extra upload: alt '{alt}' ({url}) matches no file in the manifest")
-        elif name in urls and urls[name] != url:
+        if name in urls and urls[name] != url:
             problems.append(f"{name} was uploaded twice ({urls[name]} and {url}); keep one")
         else:
             urls[name] = url
@@ -450,8 +450,9 @@ def match_urls(cells, tokens):
         urls.update(zip(left, bare))
         left = []
     elif bare:
-        problems.append(f"{len(bare)} URL(s) without alt text for {len(left)} unmatched "
-                        "file(s); cannot tell which is which")
+        problems.append(f"{len(bare)} URL(s) whose alt text names no staged file, for "
+                        f"{len(left)} unmatched file(s); cannot tell which is which (an "
+                        f"extra or missing upload?)")
     for name in left:
         problems.append(f"missing: no uploaded URL for {name}")
     return urls, by_order, problems
@@ -471,7 +472,7 @@ def cmd_urls(a):
         print(f"pr_images: {len(problems)} problem(s); urls not written")
         return 1
     if by_order:
-        print(f"note: {len(by_order)} file(s) had no alt text and were matched by upload "
+        print(f"note: {len(by_order)} file(s) had no alt text naming them and were matched by upload "
               f"order ({', '.join(by_order)}); check the table before saving")
     result = {"schema": SCHEMA, "tool": "pr_images", "manifest": str(pathlib.Path(a.manifest).resolve()),
               "urls": urls, "by_order": by_order}
