@@ -47,6 +47,7 @@ rounds, never a push.
 | Spec §3b Precedent: for each need, the closest existing endpoint, table, service, component or screen (or the search that found none) and reuse / extend / new; `plan_feature audit` warns on a missing or malformed table; a design-brief step before any spec, proposal or mock | `scripts/plan_feature.py`, `skills/feature-planning/references/design-brief.md`, `skills/feature-planning/`, `skills/solution-architecture/` |
 | `agent_report` screen evidence: a done screen change needs a screenshot, recording or live URL (`artifact`), not only a curl call; the orchestrator sends such a report back once | `scripts/agent_report.py`, `agents/frontend-engineer.md`, `agents/mobile-engineer.md`, `skills/orchestrate/` |
 | `prose_check` `local-image`: a PR body image whose target is not an http(s) URL (a path on disk, or an `![Uploading …]()` placeholder) renders broken on GitHub | `scripts/prose_check.py`, `docs/WRITING.md` |
+| `pr_images`: gets local screenshots into a PR body as a GitHub-hosted Before / after table with no commit, screenshots branch or third-party host. `plan` pairs `before/` and `after/` (or `<name>.before.<ext>`) shots and agent-report `artifact`s, checks each file's first bytes, GitHub's 10 MB limit and matching pixel widths, and stages them under unique names; `urls` maps the URLs GitHub's editor inserted back by alt text; `render` writes the table between markers in the body; `check` lists local image targets. It never uploads or calls `gh` | `scripts/pr_images.py`, `tests/test_pr_images.sh` |
 
 ### Changed
 
