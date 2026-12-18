@@ -44,6 +44,7 @@ Exit codes: 0 clean, 1 findings or replay mismatch, 2 unreadable input or a miss
 Python stdlib only.
 """
 import argparse, difflib, json, os, pathlib, re, shlex, signal, subprocess, sys
+import threading, time
 
 import _paths
 import plan_dag
@@ -86,6 +87,9 @@ COMMIT_HINT = ("did the agent commit? pass --base <fork point>, or set \"base\" 
                "plan.json")
 MAX_QUESTIONS = 5  # §5: one batch of at most five
 TAIL_LINES = 15
+OUTPUT_DRAIN_SECONDS = 2  # after a timeout kill, how long to wait for the rest of the output
+OUTPUT_MAX_BYTES = 1 << 20  # output kept per command, from the end
+READ_CHUNK = 1 << 16
 CLOSE_FENCE = re.compile(r"^```\s*$")
 
 
@@ -542,22 +546,47 @@ def _tail(s, n=TAIL_LINES):
 def run_argv(argv, cwd, timeout):
     """(exit code | "timeout", combined output). No shell. The command gets its own
     session so a timeout can kill everything it started, not just the direct child
-    (a test runner's workers would otherwise outlive the replay)."""
+    (a test runner's workers would otherwise outlive the replay).
+
+    A child that calls setsid leaves that session and can hold the output pipe open
+    after the kill, so after a timeout the output is awaited only OUTPUT_DRAIN_SECONDS
+    more. Only the last OUTPUT_MAX_BYTES are kept: callers read the tail."""
     try:
         p = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                             stderr=subprocess.STDOUT, start_new_session=True)
     except OSError as e:
         return 127, f"{argv[0]}: {e.strerror or e}"
+    buf = bytearray()
+
+    def pump():
+        for chunk in iter(lambda: p.stdout.read1(READ_CHUNK), b""):
+            buf.extend(chunk)
+            if len(buf) > OUTPUT_MAX_BYTES:
+                del buf[:len(buf) - OUTPUT_MAX_BYTES]
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    deadline = time.monotonic() + timeout
+    # The pipe closes when every process holding it has exited, the way communicate()
+    # waited; the direct child exiting first is not the end.
+    reader.join(timeout)
     try:
-        out, _ = p.communicate(timeout=timeout)
-        return p.returncode, out or ""
+        if reader.is_alive():
+            raise subprocess.TimeoutExpired(argv, timeout)
+        code = p.wait(timeout=max(0.0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except (AttributeError, ProcessLookupError, PermissionError):
             p.kill()
-        out, _ = p.communicate()
-        return "timeout", out or ""
+        p.wait()
+        reader.join(OUTPUT_DRAIN_SECONDS)
+        return "timeout", _decode(buf)
+    return code, _decode(buf)
+
+
+def _decode(buf):
+    return bytes(buf).decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def argv_problems(cmd, argv, cwd):

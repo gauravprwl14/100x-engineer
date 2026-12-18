@@ -361,6 +361,28 @@ has "actual timeout"
 python3 -c "import time; time.sleep(2.5)"
 [ ! -e "$RP/late" ] && ok "replay: the timed-out command's children were killed" || bad "replay: a child outlived the timeout"
 
+# run_argv: a backgrounded child that left the session holds the pipe after the kill,
+# so the wait for output is bounded; output is kept from the end, capped
+python3 - "$ROOT/scripts" >"$O" 2>&1 <<'PY'
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import agent_report as ar
+esc = "import os, time; os.setsid(); time.sleep(8)"
+t = time.monotonic()
+code, _ = ar.run_argv(["python3", "-c", "import subprocess, time; subprocess.Popen(['python3', "
+                       "'-c', %r]); print('started', flush=True); time.sleep(30)" % esc], ".", 1)
+took = time.monotonic() - t
+print("setsid", code, round(took, 1))
+assert code == "timeout" and took < 1 + ar.OUTPUT_DRAIN_SECONDS + 2, (code, took)
+code, out = ar.run_argv(["sh", "-c", "sleep 3 & echo bg-started"], ".", 1)
+assert code == "timeout" and "bg-started" in out, (code, out)
+big = "import sys; sys.stdout.write('x' * (3 << 20)); print(); print('LAST')"
+code, out = ar.run_argv(["python3", "-c", big], ".", 30)
+assert code == 0 and len(out) <= ar.OUTPUT_MAX_BYTES and out.rstrip().endswith("LAST"), (code, len(out))
+PY
+[ $? -eq 0 ] && ok "run_argv: a setsid child does not stretch a timeout; output is capped, tail kept" \
+  || bad "run_argv: timeout drain or output cap"
+
 # without --yes nothing runs; with it, the declared command runs in --cwd
 mkplan "touch created-by-replay"
 mkrep done '[{"cmd":"touch created-by-replay","exit_code":0}]'

@@ -200,6 +200,16 @@ start=$(date +%s)
 chk --cwd "$REPO" --file "$TMP/slow.json" --yes; rc_is 1 $? "cmd: a timeout is a fail"
 [ $(( $(date +%s) - start )) -lt 4 ] && ok "cmd: killed at its timeout" || bad "cmd: ran past its timeout"
 has "timed out after 1s"
+# a child that leaves the session (setsid) keeps the output pipe open after the kill;
+# the wait for its output is bounded, so the item still ends near its timeout
+cat >"$TMP/setsid.json" <<'JSON'
+{"items":[{"id":"bg","label":"escapee","timeout":1,"cmd":"python3 -c \"import subprocess, time; subprocess.Popen(['python3', '-c', 'import os, time; os.setsid(); time.sleep(8)']); time.sleep(30)\""}]}
+JSON
+start=$(date +%s)
+chk --cwd "$REPO" --file "$TMP/setsid.json" --yes; rc_is 1 $? "cmd: a timeout with a setsid child is a fail"
+[ $(( $(date +%s) - start )) -lt 6 ] && ok "cmd: a setsid child holding the output does not stretch the timeout" \
+  || bad "cmd: a setsid child held the run past its timeout ($(( $(date +%s) - start ))s)"
+has "| escapee | fail |"
 
 # --- exit 3 is only for "nothing failed": a fail still wins over not run ---
 printf '{"items":[{"id":"t","cmd":"true"},{"id":"p","check":"pushed"}]}' >"$TMP/mixed.json"
