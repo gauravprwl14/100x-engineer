@@ -349,7 +349,7 @@ function svg(sys, L, R, opts) {
     const b = L.boxes[gid]; if (b.kind !== "group") continue;
     const n = kinds[gid], label = tx(n.label), sub = n.sub ? tx(n.sub) : "";
     const room = b.w - 2 * K.groupPad - textW(label, K.groupPx) - 10;
-    out.push(`<g class="sys-group d${Math.min(b.depth, 3)}" data-group="${esc(gid)}"><title>${esc(label + (sub ? " — " + sub : ""))}</title>` +
+    out.push(`<g class="sys-group d${Math.min(b.depth, 3)}" data-group="${esc(gid)}"${b.parent ? ` data-parent="${esc(b.parent)}"` : ""}><title>${esc(label + (sub ? " — " + sub : ""))}</title>` +
       `<rect x="${num(b.x)}" y="${num(b.y)}" width="${b.w}" height="${b.h}" rx="12"/>` +
       `<text class="sys-gl" x="${num(b.x + K.groupPad)}" y="${num(b.y + 18)}">${esc(label)}</text>` +
       (sub && room > 40 ? `<text class="sys-gs" x="${num(b.x + b.w - K.groupPad)}" y="${num(b.y + 18)}" text-anchor="end">${esc(clip(sub, room, K.subPx))}</text>` : "") + "</g>");
@@ -363,8 +363,9 @@ function svg(sys, L, R, opts) {
   out.push("</g>");
   for (const pid of L.order) {
     const b = L.boxes[pid]; if (b.kind !== "part") continue;
-    const n = kinds[pid], label = tx(n.label), sub = n.sub ? tx(n.sub) : "", kind = ["actor", "data", "external"].includes(n.kind) ? n.kind : "plain";
-    out.push(`<g class="sys-part k-${kind}" data-part="${esc(pid)}"${b.parent ? ` data-parent="${esc(b.parent)}"` : ""}><title>${esc(label + (sub ? " — " + sub : ""))}</title>` +
+    const n = kinds[pid], label = tx(n.label), sub = n.sub ? tx(n.sub) : "", callout = n.callout ? tx(n.callout) : "", kind = ["actor", "data", "external"].includes(n.kind) ? n.kind : "plain";
+    const tip = label + (sub ? " — " + sub : "") + (callout ? " · " + callout : "");
+    out.push(`<g class="sys-part k-${kind}" data-part="${esc(pid)}"${b.parent ? ` data-parent="${esc(b.parent)}"` : ""}><title>${esc(tip)}</title>` +
       `<rect class="sys-box" x="${num(b.x)}" y="${num(b.y)}" width="${b.w}" height="${b.h}" rx="8"/>` +
       `<text class="sys-lbl-p" x="${num(b.x + b.w / 2)}" y="${num(b.y + 20)}" text-anchor="middle">${esc(clip(label, b.w - 2 * K.partPad, K.labelPx))}</text>` +
       b.subLines.map((ln, i) => `<text class="sys-sub" x="${num(b.x + b.w / 2)}" y="${num(b.y + 34 + K.lineH * i)}" text-anchor="middle">${esc(ln)}</text>`).join("") + "</g>");
@@ -377,7 +378,7 @@ function svg(sys, L, R, opts) {
       `<rect width="${b.w}" height="${b.h}" rx="${b.h / 2}"/>` +
       (l.n ? `<circle cx="${K.badgeR + 1}" cy="${b.h / 2}" r="${K.badgeR - 1}"/><text class="sys-n" x="${K.badgeR + 1}" y="${b.h / 2 + 3.6}" text-anchor="middle">${l.n}</text>` : "") +
       (t.text ? `<text class="sys-lbl-t" x="${l.n ? 2 * K.badgeR + 3 + K.tagPad : K.tagPad}" y="${b.h / 2 + 3.6}">${esc(t.text)}</text>` : "") + "</g>";
-    out.push(l.n ? `<a class="sys-jump" href="#sys-j${l.n}" aria-label="${esc(tip)}">${body}</a>` : body);
+    out.push(l.n ? `<a class="sys-jump" href="#sys-j${l.n}" data-n="${l.n}" aria-label="${esc(tip)}">${body}</a>` : body);
   }
   out.push("</g></svg>");
   return out.join("");

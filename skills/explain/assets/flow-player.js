@@ -370,11 +370,14 @@ const UI = {
     answers: {
       system: "How the parts group, which connects to which, and the journey through them in order",
       before: "What this change is for, what is in and out of scope, and the words you need",
+      visuals: "Mental models, analogies and visual contrasts that make the mechanics click",
       outline: "What the code does, in order, as short pseudocode",
       diagrams: "The shape of the flow at a glance, drawn as a diagram",
       walk: "How each scenario plays out, step by step, animated",
       steps: "How each scenario plays out, one card per step",
       issues: "What can break, how badly, and which fix covers it",
+      evolution: "How the design progresses from a first attempt to the robust solution",
+      lenses: "Real-world stress-test perspectives: security, concurrency, UX, scale, failure and ops",
       decision: "Which option was chosen, and why",
       numbers: "Where every number on this page comes from",
       evidence: "Which line of code backs each claim",
@@ -383,9 +386,11 @@ const UI = {
     count: {
       sysParts: a => plural(a.n, "part", "parts"), sysLinks: a => plural(a.n, "connection", "connections"),
       entryPoints: a => plural(a.n, "entry point", "entry points"), terms: a => plural(a.n, "term", "terms"),
-      inScope: a => `${fmtInt(a.n)} in scope`, diagrams: a => plural(a.n, "diagram", "diagrams"),
+      inScope: a => `${fmtInt(a.n)} in scope`, visuals: a => plural(a.n, "visual aid", "visual aids"),
+      diagrams: a => plural(a.n, "diagram", "diagrams"),
       lines: a => plural(a.n, "line", "lines"), scenarios: a => plural(a.n, "scenario", "scenarios"),
       steps: a => plural(a.n, "step", "steps"), issues: a => plural(a.n, "issue", "issues"),
+      stages: a => plural(a.n, "stage", "stages"), lenses: a => plural(a.n, "lens", "lenses"),
       options: a => plural(a.n, "option", "options"), numbers: a => plural(a.n, "number", "numbers"),
       symbols: a => plural(a.n, "symbol", "symbols"), files: a => plural(a.n, "file", "files"),
       cited: a => plural(a.n, "cited line", "cited lines"), absences: a => plural(a.n, "counted absence", "counted absences"),
@@ -413,6 +418,19 @@ const UI = {
     showAll: a => `Show all ${fmtInt(a.n)}`, showFewer: "Show fewer",
     showAllRoutes: a => `Show all ${plural(a.n, "route", "routes")}`, showAllEntries: a => `Show all ${plural(a.n, "entry point", "entry points")}`,
     listTerms: "List all terms", hideTerms: "Hide the list", tocHide: "Hide", tocShow: "Show",
+    entryMode: "Reading depth", entryFull: "New here (Full map)", entryDelta: "Have context (Delta)",
+    deltaSummary: "Delta summary", deltaIssue: "Top risk", deltaDecision: "Chosen path",
+    sysStepper: "Journey step focus", sysAllSteps: "All steps", sysAllCount: a => plural(a.n, "step", "steps"), sysPrev: "Prev", sysNext: "Next",
+    sysStepOf: a => `Step ${a.i} / ${a.n}`, sysFocusStep: a => `Focus step ${a.n}`,
+    callouts: "Callouts", hideAnswer: "Hide answer",
+    visualsTitle: "Visual mental models",
+    vaKind: { analogy: "Analogy", contrast: "Before vs After", cards: "Concept cards" },
+    vaAnchor: "Mental model:", vaFamiliar: "Familiar idea", vaConcept: "In this design", vaBreaksWhen: "Breaks down when:", vaOutcome: "Outcome:",
+    evolutionTitle: "How the solution evolves", evoRail: "Evolution stages", evoAllStages: "All stages",
+    evoFixesPrev: "Fixes from previous:", evoBreaks: "Where it breaks:", evoBreaksBadge: "Breaks", evoHolds: "Holds up",
+    lensesTitle: "Stress-test lenses", lensFilter: "Filter lenses by category", lensAll: "All",
+    lensKind: { security: "Security", concurrency: "Concurrency", ux: "UX", scale: "Scale", failure: "Failure", ops: "Ops" },
+    lensQuestion: "Question:", lensImpact: "Impact:", lensMitigation: "Mitigation:",
   },
   ja: {
     play: "再生", pause: "一時停止", back: "戻る", next: "次へ", replay: "最初から", speed: "速度",
@@ -489,11 +507,14 @@ const UI = {
     answers: {
       system: "部品がどうまとまり、何が何につながるか、その順番",
       before: "この変更の目的、範囲に入るものと入らないもの、必要な用語",
+      visuals: "仕組みを直感的に掴むためのたとえ・比較・図解カード",
       outline: "コードが何をどの順でするかを短い疑似コードで",
       diagrams: "流れの全体像を図でひと目で",
       walk: "各シナリオがどう進むかをステップごとにアニメーションで",
       steps: "各シナリオがどう進むかを1ステップ1枚のカードで",
       issues: "何が壊れうるか、どれほど深刻か、どの修正が対処するか",
+      evolution: "最初の案から堅牢な設計へどう進化したか",
+      lenses: "セキュリティ・並行性・UX・規模・障害・運用の観点からの検証",
       decision: "どの案を選んだか、その理由",
       numbers: "このページの各数値の出所",
       evidence: "各主張を裏づけるコードの行",
@@ -501,8 +522,11 @@ const UI = {
     count: {
       sysParts: a => `部品 ${fmtInt(a.n)} 個`, sysLinks: a => `接続 ${fmtInt(a.n)} 本`,
       entryPoints: a => `入口 ${fmtInt(a.n)} 件`, terms: a => `用語 ${fmtInt(a.n)} 件`, inScope: a => `範囲内 ${fmtInt(a.n)} 件`,
+      visuals: a => `図解 ${fmtInt(a.n)} 件`,
       diagrams: a => `図 ${fmtInt(a.n)} 件`, lines: a => `${fmtInt(a.n)} 行`, scenarios: a => `シナリオ ${fmtInt(a.n)} 件`,
-      steps: a => `ステップ ${fmtInt(a.n)} 件`, issues: a => `問題 ${fmtInt(a.n)} 件`, options: a => `案 ${fmtInt(a.n)} 件`,
+      steps: a => `ステップ ${fmtInt(a.n)} 件`, issues: a => `問題 ${fmtInt(a.n)} 件`,
+      stages: a => `段階 ${fmtInt(a.n)} 件`, lenses: a => `観点 ${fmtInt(a.n)} 件`,
+      options: a => `案 ${fmtInt(a.n)} 件`,
       numbers: a => `数値 ${fmtInt(a.n)} 件`, cited: a => `引用行 ${fmtInt(a.n)} 件`, absences: a => `不在の確認 ${fmtInt(a.n)} 件`,
     },
     dgKind: { sequence: "シーケンス図", flowchart: "フローチャート", state: "状態遷移図", er: "ER 図", class: "クラス図", mindmap: "マインドマップ" },
@@ -528,6 +552,19 @@ const UI = {
     showAll: a => `すべて表示 (${fmtInt(a.n)})`, showFewer: "折りたたむ",
     showAllRoutes: a => `ルートをすべて表示 (${fmtInt(a.n)})`, showAllEntries: a => `入口をすべて表示 (${fmtInt(a.n)})`,
     listTerms: "用語をすべて一覧", hideTerms: "一覧を閉じる", tocHide: "隠す", tocShow: "表示",
+    entryMode: "読み方の深さ", entryFull: "初めて読む (全体図)", entryDelta: "前提あり (差分・要点)",
+    deltaSummary: "差分サマリー", deltaIssue: "最大リスク", deltaDecision: "採用した方針",
+    sysStepper: "流れのステップに注目", sysAllSteps: "すべてのステップ", sysAllCount: a => `全 ${fmtInt(a.n)} ステップ`, sysPrev: "前へ", sysNext: "次へ",
+    sysStepOf: a => `ステップ ${a.i} / ${a.n}`, sysFocusStep: a => `ステップ ${a.n} に注目`,
+    callouts: "注釈", hideAnswer: "答えを隠す",
+    visualsTitle: "仕組みのビジュアルモデル",
+    vaKind: { analogy: "たとえ", contrast: "比較", cards: "概念カード" },
+    vaAnchor: "身近なモデル:", vaFamiliar: "身近なたとえ", vaConcept: "この設計では", vaBreaksWhen: "成り立たなくなる条件:", vaOutcome: "結果:",
+    evolutionTitle: "設計の進化", evoRail: "進化の段階", evoAllStages: "すべての段階",
+    evoFixesPrev: "前段階からの改善:", evoBreaks: "破綻する点:", evoBreaksBadge: "破綻点", evoHolds: "成立",
+    lensesTitle: "ストレステスト観点", lensFilter: "カテゴリで絞り込む", lensAll: "すべて",
+    lensKind: { security: "セキュリティ", concurrency: "並行性", ux: "UX", scale: "規模", failure: "障害", ops: "運用" },
+    lensQuestion: "問い:", lensImpact: "影響:", lensMitigation: "緩和策:",
   },
 };
 
@@ -1025,6 +1062,9 @@ const rowY = (p, i) => p.y + 30 + i * G.rowH;
 function renderMap(M, state, info) {
   info = info || {};
   const active = info.active || [], hz = info.hazards || [], sk = info.skipped || [], pend = info.pending || {};
+  const hasFocus = active.length > 0;
+  M.svg.classList.toggle("has-focus", hasFocus);
+  if (!hasFocus) M.layers.edges.querySelectorAll("path.edge.edge-on").forEach(p => p.classList.remove("edge-on"));
   for (const n of P.doc.nodes) {
     const N = M.nodes[n.id], p = N.p, d = N.dyn, on = active.includes(n.id);
     N.g.classList.toggle("on", on);
@@ -1124,6 +1164,10 @@ function drawArrows(M, arrows) {
   const g = M.layers.overlay, tags = M.layers.labels, L = M.L, placed = [];
   g.replaceChildren();
   tags.replaceChildren();
+  const activeEdges = new Set(arrows.map(a => [a.from, a.to].sort().join("|")));
+  M.layers.edges.querySelectorAll("path.edge").forEach(p => {
+    p.classList.toggle("edge-on", activeEdges.has(p.getAttribute("data-edge")));
+  });
   arrows.forEach((a, k) => {
     const A = L.pos[a.from], B = L.pos[a.to];
     if (!A || !B) return;
@@ -1145,6 +1189,37 @@ function drawArrows(M, arrows) {
     sv("title", null, b, `${k + 1}. ${a.label || ""} (${label(a.from)} → ${label(a.to)})`);
   });
 }
+function drawCallouts(M, step) {
+  const list = step && Array.isArray(step.callouts) ? step.callouts : [];
+  if (!list.length) return;
+  const L = M.L, ph = 20, padX = 8, margin = 4, placed = [];
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const c of list) {
+    const p = L.pos[c.node];
+    if (!p) continue;
+    const full = tx(c.text), pill = truncate(full, 36);
+    const pw = Math.min(Math.max(40, L.W - 2 * margin), Math.ceil(textW(pill, 11) + padX * 2));
+    const x = clamp(p.x + p.w / 2 - pw / 2, margin, Math.max(margin, L.W - pw - margin));
+    let y = p.y + p.h + 6 <= L.H - ph - margin ? p.y + p.h + 6 : p.y - ph - 6;
+    y = clamp(y, margin, Math.max(margin, L.H - ph - margin));
+    let box = { x, y, w: pw, h: ph };
+    for (let tries = 0; tries < 4 && placed.some(o => overlaps(box, o)); tries++) {
+      y = clamp(y + ph + 4, margin, Math.max(margin, L.H - ph - margin));
+      box = { x, y, w: pw, h: ph };
+    }
+    placed.push(box);
+    const grp = sv("g", { class: "callout-pill", "data-callout-node": c.node, transform: `translate(${Math.round(box.x)},${Math.round(box.y)})` }, M.layers.labels);
+    sv("title", null, grp, `${label(c.node)}: ${full}`);
+    sv("rect", { width: pw, height: ph, rx: 10 }, grp);
+    sv("text", { x: pw / 2, y: 14, "text-anchor": "middle" }, grp, pill);
+  }
+}
+function stepCalloutsEl(step) {
+  const list = step && Array.isArray(step.callouts) ? step.callouts : [];
+  if (!list.length) return null;
+  return h("ul", { class: "step-callouts", "aria-label": ui("callouts") },
+    list.map(c => h("li", { class: "step-callout" }, h("b", null, label(c.node)), " ", txNode(c.text, { terms: true }))));
+}
 function movesList(arrows) {
   if (!arrows.length) return null;
   return h("ol", { class: "moves", "aria-label": ui("moves") }, arrows.map((a, k) => h("li", { class: a.kind },
@@ -1155,8 +1230,73 @@ function movesList(arrows) {
 
 /* ============ shared page parts ============ */
 
+const DELTA_CLOSE = new Set(["system", "before", "outline", "diagrams", "numbers", "evidence", "reference"]);
+const DELTA_OPEN = new Set(["walk", "steps", "visuals", "issues", "evolution", "lenses", "decision"]);
+
+function applyEntryState(mode, updateFolds) {
+  if (!P.readable) { document.documentElement.removeAttribute("data-entry"); return; }
+  P.entry = mode === "delta" ? "delta" : "full";
+  document.documentElement.setAttribute("data-entry", P.entry);
+  const bar = $("entrybar");
+  if (bar) bar.querySelectorAll("button[data-entry]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.entry === P.entry)));
+  const strip = $("delta-strip");
+  if (strip) strip.hidden = P.entry !== "delta";
+  if (updateFolds) {
+    document.querySelectorAll("details.fold[data-sec]").forEach(d => {
+      const key = d.dataset.sec;
+      const open = P.entry === "delta"
+        ? (DELTA_OPEN.has(key) ? true : DELTA_CLOSE.has(key) ? false : d.open)
+        : !closedByDefault(key);
+      d.open = open;
+      P.folds[key] = open;
+    });
+  }
+}
+function setEntry(mode) { if (P.readable) applyEntryState(mode, true); }
+
+function entryBar() {
+  if (!P.readable) return null;
+  return h("div", { class: "seg entrybar", id: "entrybar", role: "group", "aria-label": ui("entryMode") },
+    h("button", { type: "button", "data-entry": "full", "aria-pressed": String(P.entry === "full"), onclick: () => setEntry("full") }, ui("entryFull")),
+    h("button", { type: "button", "data-entry": "delta", "aria-pressed": String(P.entry === "delta"), onclick: () => setEntry("delta") }, ui("entryDelta")));
+}
+
+function deltaStrip(onShow, sum) {
+  if (!P.readable) return null;
+  const items = [];
+  const verdict = sum.how || sum.purpose;
+  const w = sum.watch;
+  const watchText = w && w.text ? txNode(w.text, { terms: true }) : null;
+  if (verdict || watchText) {
+    const body = [];
+    if (verdict) body.push(h("p", null, own(verdict, "code") ? h("code", null, tx(verdict.code)) : txNode(verdict, { terms: true })));
+    if (watchText) body.push(h("p", { class: "muted" }, watchText));
+    items.push(h("div", { class: "delta-item delta-verdict" }, h("span", { class: "delta-k" }, ui("deltaSummary")), body));
+  }
+  const worst = worstIssue(P.doc);
+  if (worst) {
+    const fixId = Array.isArray(worst.fixed_by) && worst.fixed_by.find(f => P.scen[f]);
+    const issueJump = onShow ? h("button", { type: "button", class: "link", onclick: () => onShow(worst.id) }, tx(worst.title))
+      : h("a", { href: "#sc-" + worst.id }, tx(worst.title));
+    const fixJump = fixId ? (onShow ? h("button", { type: "button", class: "btn sm", onclick: () => onShow(fixId) }, ui("showFix"))
+      : h("a", { class: "btn sm", href: "#sc-" + fixId }, ui("showFix"))) : null;
+    items.push(h("div", { class: "delta-item delta-issue" }, h("span", { class: "delta-k" }, ui("deltaIssue")),
+      h("p", { class: "chips" }, h("span", { class: "sev s-" + worst.severity }, ui("severity." + worst.severity)), issueJump, fixJump)));
+  }
+  const d = P.doc.decision, chosen = d && (d.options || []).find(o => o.id === d.chosen);
+  if (chosen) {
+    items.push(h("div", { class: "delta-item delta-decision" }, h("span", { class: "delta-k" }, ui("deltaDecision")),
+      h("p", null, h("a", { href: "#sec-decision" }, h("b", null, tx(chosen.label)))),
+      d.deciding_factor ? h("p", { class: "muted" }, txNode(d.deciding_factor, { terms: true })) : null));
+  }
+  return h("section", { class: "delta-strip", id: "delta-strip", "aria-label": ui("deltaSummary"), hidden: P.entry !== "delta" },
+    h("div", { class: "delta-items" }, items));
+}
+
 function headTools() {
   const tools = h("div", { class: "tools" });
+  const eb = entryBar();
+  if (eb) tools.append(eb);
   if (P.tier === "heavy" && P.hasJa) {
     const grp = h("div", { class: "seg", role: "group", "aria-label": ui("lang") });
     for (const [l, t] of [["en", "EN"], ["ja", "日本語"]]) {
@@ -1170,7 +1310,7 @@ function headTools() {
 
 // The first screen: what this is, the purpose in one sentence, three TL;DR cards, then four tiles
 // that each open the section behind them. The lede follows as muted detail.
-function hero() {
+function hero(onShow) {
   const sub = P.doc.subject || {}, sum = heroSummary(P.doc);
   const kicker = h("p", { class: "kicker" },
     h("span", { class: "kchip" }, ui("subjectKind." + sub.kind, { n: sub.pr })),
@@ -1189,6 +1329,7 @@ function hero() {
     h("div", { class: "hero-top" }, kicker, headTools()),
     h("h1", null, tx(P.doc.title)),
     sum.purpose ? h("p", { class: "purpose-lead" }, txNode(sum.purpose, { terms: true })) : null,
+    deltaStrip(onShow, sum),
     cards.length ? h("ul", { class: "tldr", "aria-label": ui("tldr") }, cards) : null,
     glance(),
     sum.lede ? h("p", { class: "lede" }, h("span", { class: "lede-k" }, ui("details")), " ", txNode(sum.lede, { terms: true })) : null);
@@ -1291,12 +1432,12 @@ function mapLegend() {
 
 /* ============ sections: each one after Contents folds; a link opens what it points into ============ */
 
-const CLOSED_BY_DEFAULT = ["evidence"];
+const CLOSED_BY_DEFAULT = ["evidence", "lenses"];
 // A readable page about a concept or plan leads with how it works; the supporting sections wait to be opened.
 const READABLE_CLOSED = ["decision", "numbers", "reference"];
 const closedByDefault = key => CLOSED_BY_DEFAULT.includes(key) || (P.readable && (P.doc.subject || {}).kind !== "pr" && READABLE_CLOSED.includes(key));
-const SECTION_TITLE = { system: "systemMap", before: "beforeWatch", outline: "outline", diagrams: "diagrams", walk: "walkthrough", steps: "stepCards",
-                        issues: "issues", decision: "decision", numbers: "numbers", evidence: "evidenceTitle",
+const SECTION_TITLE = { system: "systemMap", before: "beforeWatch", visuals: "visualsTitle", outline: "outline", diagrams: "diagrams", walk: "walkthrough", steps: "stepCards",
+                        issues: "issues", evolution: "evolutionTitle", lenses: "lensesTitle", decision: "decision", numbers: "numbers", evidence: "evidenceTitle",
                         reference: "reference" };
 // A section the reader folds stays folded when the page redraws (language, narrow/wide).
 function fold(key, title, kids, cls) {
@@ -1319,7 +1460,8 @@ function hashId() {
 }
 
 const plainOutline = () => P.readable && P.outline.some(o => o.lines.some(l => l.says));
-const secTitle = k => (k === "outline" && plainOutline() ? ui("rd.outlineTitle") : ui(SECTION_TITLE[k]));
+const secTitle = k => (k === "outline" && plainOutline() ? ui("rd.outlineTitle")
+  : k === "evolution" && P.doc.evolution && P.doc.evolution.title ? tx(P.doc.evolution.title) : ui(SECTION_TITLE[k]));
 const secAnswer = k => (k === "outline" && plainOutline() ? ui("rd.outlineAnswer") : ui("answers." + k));
 function sectionCount(key) {
   const n = (k, v) => ui("count." + k, { n: v }), c = P.doc.context || {};
@@ -1330,10 +1472,13 @@ function sectionCount(key) {
   const parts = {
     system: [n("sysParts", sysCount.parts), n("sysLinks", sysCount.links)],
     before: [(c.entry_points || []).length && n("entryPoints", c.entry_points.length), P.terms.length && n("terms", P.terms.length)],
+    visuals: [n("visuals", (P.doc.visual_aids || []).length)],
     outline: [n("lines", P.outline.reduce((a, o) => a + o.lines.length, 0))],
     diagrams: [n("diagrams", P.diagrams.length)],
     walk: [n("scenarios", P.doc.scenarios.length), n("steps", steps)],
     issues: [n("issues", P.doc.scenarios.filter(s => s.severity).length)],
+    evolution: [n("stages", ((P.doc.evolution || {}).stages || []).length)],
+    lenses: [n("lenses", (P.doc.lenses || []).length)],
     decision: [n("options", ((P.doc.decision || {}).options || []).length)],
     numbers: [n("numbers", Object.keys(P.numbers).length)],
     evidence: [ev.length - absent && n("cited", ev.length - absent), absent && n("absences", absent)],
@@ -1564,15 +1709,119 @@ function systemPanel(onShow) {
   const sys = P.doc.system;
   P.sysRefit = null;
   if (!sys || typeof SystemMap === "undefined") return null;
-  const names = {}, kinds = new Set();
+  const names = {}, nodesById = {}, kinds = new Set();
   let nParts = 0, nGroups = 0;
-  (function walk(items) { for (const n of items) { names[n.id] = tx(n.label); if (Array.isArray(n.items)) { nGroups++; walk(n.items); } else { nParts++; if (n.kind) kinds.add(n.kind); } } })(sys.items);
+  (function walk(items) {
+    for (const n of items) {
+      names[n.id] = tx(n.label);
+      nodesById[n.id] = n;
+      if (Array.isArray(n.items)) { nGroups++; walk(n.items); }
+      else { nParts++; if (n.kind) kinds.add(n.kind); }
+    }
+  })(sys.items);
   const narrow = innerWidth < NARROW_PX;
   const L = SystemMap.layout(sys, { tx, narrow }), R = SystemMap.route(sys, L, { tx });
   const holder = h("div", { class: "sys-holder", tabindex: "0", role: "region", "aria-label": ui("systemMap") });
   const SYS_MIN_SCALE = 0.7; // a wide map scrolls sideways before its labels shrink below this share of their size
   const svgOpts = { tx, id: "sm" + (++sysSeq), title: ui("sysSummary", { parts: nParts, groups: nGroups, links: sys.links.length }) };
-  const draw = (L2, R2) => { holder.innerHTML = SystemMap.svg(sys, L2, R2, svgOpts); holder.firstElementChild.style.minWidth = Math.round(R2.bounds.w * SYS_MIN_SCALE) + "px"; if (P.sysMark) P.sysMark(); };
+  const jSteps = Array.isArray(sys.journey) ? sys.journey : [];
+  const total = jSteps.length;
+  if (P.sysStep > total) P.sysStep = 0;
+
+  let stepper = null, stepCallout = null, journey = null;
+  let allBtn = null, posEl = null;
+
+  const applySysFocus = () => {
+    const svg = holder.querySelector("svg.sysmap");
+    if (!svg) return;
+    const n = P.sysStep || 0;
+    svg.classList.toggle("has-focus", n > 0);
+    svg.querySelectorAll(".sys-focus, .sys-dim").forEach(el => el.classList.remove("sys-focus", "sys-dim"));
+    if (n <= 0) return;
+    const byId = new Map();
+    svg.querySelectorAll("g.sys-part").forEach(g => byId.set(g.getAttribute("data-part"), g));
+    svg.querySelectorAll("g.sys-group").forEach(g => byId.set(g.getAttribute("data-group"), g));
+    const focusIds = new Set();
+    const addWithAncestors = id => {
+      let cur = id;
+      while (cur && !focusIds.has(cur)) {
+        focusIds.add(cur);
+        const el = byId.get(cur);
+        cur = el ? el.getAttribute("data-parent") : null;
+      }
+    };
+    svg.querySelectorAll("path.sys-link").forEach(p => {
+      const match = p.getAttribute("data-n") === String(n);
+      p.classList.add(match ? "sys-focus" : "sys-dim");
+      if (match) {
+        const [a, b] = (p.getAttribute("data-link") || "").split("|");
+        if (a) addWithAncestors(a);
+        if (b) addWithAncestors(b);
+      }
+    });
+    svg.querySelectorAll("g.sys-lbl").forEach(g => {
+      const match = g.getAttribute("data-n") === String(n);
+      g.classList.add(match ? "sys-focus" : "sys-dim");
+    });
+    svg.querySelectorAll("g.sys-part").forEach(g => {
+      g.classList.add(focusIds.has(g.getAttribute("data-part")) ? "sys-focus" : "sys-dim");
+    });
+    svg.querySelectorAll("g.sys-group").forEach(g => {
+      g.classList.add(focusIds.has(g.getAttribute("data-group")) ? "sys-focus" : "sys-dim");
+    });
+  };
+
+  const renderStepUI = () => {
+    if (!total) return;
+    const n = P.sysStep || 0;
+    if (allBtn) allBtn.setAttribute("aria-pressed", String(n === 0));
+    if (posEl) posEl.textContent = n === 0 ? ui("sysAllCount", { n: total }) : ui("sysStepOf", { i: n, n: total });
+    if (journey) {
+      journey.querySelectorAll("li[data-step-n]").forEach(li => {
+        const on = Number(li.dataset.stepN) === n;
+        li.classList.toggle("is-focused", on);
+        const badge = li.querySelector("button.sys-n");
+        if (badge) badge.setAttribute("aria-pressed", String(on));
+      });
+    }
+    if (!stepCallout) return;
+    if (n <= 0) {
+      stepCallout.hidden = true;
+      stepCallout.replaceChildren();
+      return;
+    }
+    const st = jSteps[n - 1];
+    const seen = new Set(), callouts = [];
+    for (const l of sys.links.filter(x => x.n === n)) {
+      for (const id of [l.from, l.to]) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const node = nodesById[id];
+        if (node && node.callout) callouts.push(h("li", { class: "sys-part-callout-item" }, h("b", null, names[id]), ": ", txNode(node.callout, { terms: true })));
+      }
+    }
+    stepCallout.replaceChildren(
+      h("div", { class: "sys-step-head" },
+        h("span", { class: "sys-n", "aria-hidden": "true" }, String(n)),
+        h("strong", null, txNode(st.title, { terms: true }))),
+      st.why ? h("p", { class: "sys-step-why" }, txNode(st.why, { terms: true })) : null,
+      callouts.length ? h("ul", { class: "sys-step-callouts" }, callouts) : null);
+    stepCallout.hidden = false;
+  };
+
+  const focusStep = n => {
+    if (!total) return;
+    P.sysStep = clamp(Number(n) || 0, 0, total);
+    applySysFocus();
+    renderStepUI();
+  };
+
+  const draw = (L2, R2) => {
+    holder.innerHTML = SystemMap.svg(sys, L2, R2, svgOpts);
+    holder.firstElementChild.style.minWidth = Math.round(R2.bounds.w * SYS_MIN_SCALE) + "px";
+    if (P.sysMark) P.sysMark();
+    applySysFocus();
+  };
   P.sysMark = null;
   draw(L, R);
   // Readable pages redraw once the column's real width is known: the columns drop until the text stays above 90% of its size.
@@ -1582,6 +1831,26 @@ function systemPanel(onShow) {
     const c = SystemMap.arrange(sys, { tx, narrow, fitW: Math.round(w / SYS_READABLE_SCALE) });
     if (c.R.bounds.w !== R.bounds.w || c.R.bounds.h !== R.bounds.h) draw(c.L, c.R);
   };
+  if (total) {
+    holder.addEventListener("click", e => {
+      const jump = e.target && e.target.closest ? e.target.closest("a.sys-jump") : null;
+      if (!jump) return;
+      const lbl = jump.querySelector(".sys-lbl[data-n]");
+      const n = Number(jump.getAttribute("data-n") || (lbl && lbl.getAttribute("data-n")));
+      if (n >= 1 && n <= total) {
+        e.preventDefault();
+        focusStep(n);
+      }
+    });
+    allBtn = h("button", { type: "button", class: "btn sm sys-step-all", "aria-pressed": String(P.sysStep === 0), onclick: () => focusStep(0) }, ui("sysAllSteps"));
+    posEl = h("span", { class: "sys-step-pos", "aria-live": "polite" }, P.sysStep ? ui("sysStepOf", { i: P.sysStep, n: total }) : ui("sysAllCount", { n: total }));
+    stepper = h("div", { class: "sys-stepper", role: "group", "aria-label": ui("sysStepper") },
+      allBtn,
+      h("button", { type: "button", class: "btn sm sys-step-prev", onclick: () => focusStep(P.sysStep <= 1 ? total : P.sysStep - 1) }, ui("sysPrev")),
+      posEl,
+      h("button", { type: "button", class: "btn sm sys-step-next", onclick: () => focusStep(P.sysStep >= total ? 1 : P.sysStep + 1) }, ui("sysNext")));
+    stepCallout = h("div", { class: "sys-step-callout", id: "sys-step-callout", "aria-live": "polite", hidden: true });
+  }
   const styles = SystemMap.STYLES.filter(k => sys.links.some(l => (l.style || "call") === k));
   const key = (cls) => { const k = sv("svg", { class: "sys-key", viewBox: "0 0 30 10", width: 30, height: 10, "aria-hidden": "true" }); sv("path", { class: "sys-link " + cls, d: "M1 5 L29 5" }, k); return k; };
   const inferred = sys.links.some(l => l.tag === "inferred" || !(l.ev || []).length);
@@ -1589,19 +1858,20 @@ function systemPanel(onShow) {
     styles.map(k => h("li", null, key("st-" + k), h("span", null, ui("sysStyle." + k)))),
     inferred ? h("li", null, key("st-call inferred"), h("span", null, ui("sysInferred"))) : null,
     [...kinds].map(k => h("li", null, h("span", { class: "sys-swatch k-" + k, "aria-hidden": "true" }), h("span", null, ui("sysKind." + k)))));
-  const journey = (sys.journey || []).length ? h("div", { class: "sys-journey" }, h("h3", null, ui("sysJourney")),
-    h("ol", null, sys.journey.map((st, i) => {
+  journey = total ? h("div", { class: "sys-journey" }, h("h3", null, ui("sysJourney")),
+    h("ol", null, jSteps.map((st, i) => {
       const n = i + 1, sid = st.scenario && P.scen[st.scenario] ? st.scenario : null;
       const watch = !sid ? null : onShow
         ? h("button", { type: "button", class: "btn sm", onclick: () => onShow(sid) }, h("span", { "aria-hidden": "true" }, "▶ "), ui("dgWatch"))
         : h("a", { href: "#sc-" + sid }, ui("dgWalk"));
-      return h("li", { id: "sys-j" + n },
-        h("span", { class: "sys-n", "aria-hidden": "true" }, String(n)),
+      return h("li", { id: "sys-j" + n, "data-step-n": String(n) },
+        h("button", { type: "button", class: "sys-n", "aria-pressed": String(P.sysStep === n), "aria-label": ui("sysFocusStep", { n }), title: ui("sysFocusStep", { n }), onclick: () => focusStep(n) }, String(n)),
         h("div", null, h("p", { class: "sys-jt" }, txNode(st.title, { terms: true }), " ", watch),
           st.why ? h("p", { class: "sys-why" }, txNode(st.why, { terms: true })) : null,
           h("ul", { class: "sys-hops" }, sys.links.filter(l => l.n === n).map(l =>
             h("li", null, `${names[l.from]} → ${names[l.to]}`, l.label ? [" · ", h("span", { class: "muted" }, tx(l.label))] : null)))));
     }))) : null;
+  if (total) renderStepUI();
   const cards = partCards(sys, holder);
   if (P.sysMark) P.sysMark();
   const table = h("details", { class: "sys-all" }, h("summary", null, ui("sysConnections", { n: sys.links.length })),
@@ -1612,7 +1882,7 @@ function systemPanel(onShow) {
         h("td", null, ui("sysStyle." + (l.style || "call"))),
         h("td", null, (l.ev || []).length ? h("span", { class: "chips" }, evShort(l.ev)) : h("span", { class: "tagchip t-inferred" }, ui("tag.inferred")))))))));
   const cap = sys.caption ? h("p", { class: "muted sys-cap" }, txNode(sys.caption, { terms: true })) : null;
-  return fold("system", ui("systemMap"), [sys.title ? h("h3", { class: "sys-title" }, tx(sys.title)) : null, cap, cards ? h("p", { class: "muted sys-hint" }, ui("rd.clickHint")) : null, holder, legend, journey, cards, table], "panel sys");
+  return fold("system", ui("systemMap"), [sys.title ? h("h3", { class: "sys-title" }, tx(sys.title)) : null, cap, cards ? h("p", { class: "muted sys-hint" }, ui("rd.clickHint")) : null, holder, stepper, stepCallout, legend, journey, cards, table], "panel sys");
 }
 
 // Part cards (readable pages): a card for every part or group that has `about`. Clicking the same box on the map opens it.
@@ -1638,6 +1908,7 @@ function partCards(sys, holder) {
       h("summary", null, h("span", { class: "sys-card-n" }, tx(n.label)), " ", h("span", { class: "sys-card-d" }, tx(a.does))),
       h("div", { class: "sys-card-b" },
         n.sub ? h("p", { class: "muted" }, tx(n.sub)) : null,
+        n.callout ? h("p", { class: "sys-part-callout" }, txNode(n.callout, { terms: true })) : null,
         h("p", { class: "sys-card-does" }, txNode(a.does, { terms: true })),
         rows.length ? h("dl", null, rows.map(r => h("div", null, h("dt", null, ui(r[0])), h("dd", null, txNode(r[1], { terms: true }))))) : null,
         h("p", { class: "chips" }, ev),
@@ -2005,19 +2276,158 @@ function stepChips(step) {
     (step.ev || []).map(evidenceChip));
 }
 
+function itemEvidence(item) {
+  const ev = Array.isArray(item && item.ev) && item.ev.length ? evShort(item.ev) : [h("span", { class: "tagchip t-inferred" }, ui("tag.inferred"))];
+  return h("p", { class: "chips" }, ev);
+}
+
+/* ============ visual mental-model aids (analogy, contrast, cards) ============ */
+
+function visualsPanel() {
+  const aids = Array.isArray(P.doc.visual_aids) ? P.doc.visual_aids : [];
+  if (!aids.length) return null;
+  const renderSide = (side, cls) => h("div", { class: "va-side " + cls },
+    h("h4", null, tx(side.label)),
+    Array.isArray(side.visual) && side.visual.length
+      ? h("ul", { class: "va-visual-chips" }, side.visual.map(v => h("li", null, h("code", null, tx(v))))) : null,
+    h("p", { class: "va-state" }, txNode(side.state, { terms: true })),
+    h("p", { class: "va-outcome" }, h("b", null, ui("vaOutcome")), " ", txNode(side.outcome, { terms: true })));
+  const renderAid = aid => {
+    const head = h("div", { class: "va-head" },
+      h("span", { class: "pill va-kind k-" + aid.kind }, ui("vaKind." + aid.kind)),
+      h("h3", null, tx(aid.title)));
+    let body = null;
+    if (aid.kind === "analogy") {
+      body = [
+        h("p", { class: "va-anchor" }, h("b", null, ui("vaAnchor")), " ", txNode(aid.anchor, { terms: true })),
+        h("div", { class: "tbl" }, h("table", { class: "va-map" },
+          h("thead", null, h("tr", null, h("th", null, ui("vaFamiliar")), h("th", null, ui("vaConcept")))),
+          h("tbody", null, (aid.maps || []).map(m => h("tr", null,
+            h("td", null, txNode(m.familiar, { terms: true })),
+            h("td", null, txNode(m.concept, { terms: true }))))))),
+        aid.breaks_when ? h("p", { class: "va-breaks" }, h("b", null, ui("vaBreaksWhen")), " ", txNode(aid.breaks_when, { terms: true })) : null,
+      ];
+    } else if (aid.kind === "contrast") {
+      body = h("div", { class: "va-sides" }, renderSide(aid.before, "va-before"), renderSide(aid.after, "va-after"));
+    } else if (aid.kind === "cards") {
+      body = h("ol", { class: "va-step-cards" }, (aid.cards || []).map((c, idx) => h("li", { class: "va-step-card" },
+        h("div", { class: "va-step-head" }, h("span", { class: "va-step-n", "aria-hidden": "true" }, String(idx + 1)), h("h4", null, tx(c.label))),
+        c.visual ? h("p", { class: "va-visual-line" }, h("code", { class: "va-visual-badge" }, tx(c.visual))) : null,
+        h("p", { class: "va-step-summary" }, txNode(c.summary, { terms: true })),
+        c.highlight ? h("p", { class: "va-step-hl" }, txNode(c.highlight, { terms: true })) : null)));
+    }
+    return h("article", { class: "va-card va-" + aid.kind, id: "va-" + aid.id },
+      head, body,
+      aid.caption ? h("p", { class: "muted va-cap" }, txNode(aid.caption, { terms: true })) : null,
+      itemEvidence(aid));
+  };
+  return fold("visuals", ui("visualsTitle"), h("div", { class: "va-list" }, aids.map(renderAid)), "panel visuals");
+}
+
+/* ============ opt-in evolution ladder (v1 -> v2 -> v3) ============ */
+
+function evolutionPanel(onShow) {
+  const evo = P.doc.evolution;
+  if (!evo || !Array.isArray(evo.stages) || !evo.stages.length) return null;
+  const stages = evo.stages;
+  const rail = h("div", { class: "seg evo-rail", role: "group", "aria-label": ui("evoRail") });
+  const list = h("ol", { class: "evo-stages" });
+  const selectStage = which => {
+    rail.querySelectorAll("button[data-stage]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.stage === which)));
+    list.querySelectorAll("li.evo-stage").forEach(li => { li.hidden = which !== "all" && li.dataset.stage !== which; });
+  };
+  rail.append(h("button", { type: "button", "data-stage": "all", "aria-pressed": "true", onclick: () => selectStage("all") }, ui("evoAllStages")));
+  stages.forEach((st, idx) => {
+    rail.append(h("button", { type: "button", "data-stage": String(idx), "aria-pressed": "false", "aria-label": `${st.version}: ${tx(st.label)}`, onclick: () => selectStage(String(idx)) }, st.version));
+    const isFinal = idx === stages.length - 1;
+    const status = st.breaks ? h("span", { class: "evo-status is-breaks" }, ui("evoBreaksBadge"))
+      : isFinal ? h("span", { class: "evo-status is-holds" }, ui("evoHolds")) : null;
+    const scJump = st.scenario && P.scen[st.scenario]
+      ? (onShow ? h("button", { type: "button", class: "link", onclick: () => onShow(st.scenario) }, ui("showScenario"))
+        : h("a", { class: "link", href: "#sc-" + st.scenario }, ui("showScenario"))) : null;
+    list.append(h("li", { class: "evo-stage" + (st.breaks ? " has-breaks" : isFinal ? " is-final" : ""), "data-stage": String(idx) },
+      h("div", { class: "evo-head" }, h("span", { class: "evo-ver" }, st.version), h("h3", null, tx(st.label)), status),
+      st.fixes_from_prev ? h("p", { class: "evo-fixes" }, h("b", null, ui("evoFixesPrev")), " ", txNode(st.fixes_from_prev, { terms: true })) : null,
+      h("p", { class: "evo-idea" }, txNode(st.idea, { terms: true })),
+      st.breaks ? h("p", { class: "evo-breaks" }, h("b", null, ui("evoBreaks")), " ", txNode(st.breaks, { terms: true })) : null,
+      h("div", { class: "evo-foot" }, itemEvidence(st), scJump)));
+  });
+  return fold("evolution", secTitle("evolution"), [
+    evo.caption ? h("p", { class: "muted evo-cap" }, txNode(evo.caption, { terms: true })) : null,
+    rail, list,
+  ], "panel evolution");
+}
+
+/* ============ optional collapsible stress-test lenses ============ */
+
+const LENS_KIND_ORDER = ["security", "concurrency", "ux", "scale", "failure", "ops"];
+function lensesPanel(onShow) {
+  const lenses = Array.isArray(P.doc.lenses) ? P.doc.lenses : [];
+  if (!lenses.length) return null;
+  const presentKinds = LENS_KIND_ORDER.filter(k => lenses.some(l => l.kind === k));
+  const filters = h("div", { class: "seg lens-filters", role: "group", "aria-label": ui("lensFilter") });
+  const grid = h("div", { class: "lens-grid" });
+  const filterBy = kind => {
+    filters.querySelectorAll("button[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+    grid.querySelectorAll("article.lens-card").forEach(c => { c.hidden = kind !== "all" && c.dataset.kind !== kind; });
+  };
+  filters.append(h("button", { type: "button", "data-kind": "all", "aria-pressed": "true", onclick: () => filterBy("all") }, ui("lensAll")));
+  for (const k of presentKinds) {
+    filters.append(h("button", { type: "button", "data-kind": k, "aria-pressed": "false", onclick: () => filterBy(k) }, ui("lensKind." + k)));
+  }
+  for (const ln of lenses) {
+    const scJump = ln.scenario && P.scen[ln.scenario]
+      ? (onShow ? h("button", { type: "button", class: "link", onclick: () => onShow(ln.scenario) }, ui("showScenario"))
+        : h("a", { class: "link", href: "#sc-" + ln.scenario }, ui("showScenario"))) : null;
+    grid.append(h("article", { class: "lens-card", id: "lens-" + ln.id, "data-kind": ln.kind },
+      h("div", { class: "lens-head" },
+        h("span", { class: "pill lens-kind k-" + ln.kind }, ui("lensKind." + ln.kind)),
+        ln.severity ? h("span", { class: "sev s-" + ln.severity }, ui("severity." + ln.severity)) : null,
+        h("h3", null, tx(ln.label))),
+      h("p", { class: "lens-q" }, h("b", null, ui("lensQuestion")), " ", txNode(ln.question, { terms: true })),
+      h("p", { class: "lens-impact" }, h("b", null, ui("lensImpact")), " ", txNode(ln.impact, { terms: true })),
+      ln.mitigation ? h("p", { class: "lens-mit" }, h("b", null, ui("lensMitigation")), " ", txNode(ln.mitigation, { terms: true })) : null,
+      h("div", { class: "lens-foot" }, itemEvidence(ln), scJump)));
+  }
+  return fold("lenses", ui("lensesTitle"), [filters, grid], "panel lenses");
+}
+
+let chkSeq = 0;
+function inlineCheck(sid, i) {
+  const chk = checkFor(sid, i);
+  if (!chk) return null;
+  const key = checkKey(sid, i), ansId = "chk-ans-" + (++chkSeq), revealed = PL.revealed.has(key);
+  const box = h("div", { class: "check light-check" + (revealed ? " done" : ""), role: "group" });
+  const ans = h("div", { class: "check-ans", id: ansId, hidden: !revealed },
+    h("b", null, ui("answer")), h("p", null, txNode(chk.answer, { terms: true })));
+  const btn = h("button", { type: "button", class: "btn primary light-reveal", "aria-expanded": String(revealed), "aria-controls": ansId },
+    revealed ? ui("hideAnswer") : ui("reveal"));
+  btn.addEventListener("click", () => {
+    const open = btn.getAttribute("aria-expanded") !== "true";
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = ui(open ? "hideAnswer" : "reveal");
+    ans.hidden = !open;
+    box.classList.toggle("done", open);
+    if (open) PL.revealed.add(key); else PL.revealed.delete(key);
+  });
+  box.append(h("b", null, ui("predict")), h("p", null, txNode(chk.q, { terms: true })), btn, ans);
+  return box;
+}
+
 /* ============ light tier: one static card per step ============ */
 
 function renderLight(app) {
   const narrow = innerWidth < NARROW_PX;
-  app.replaceChildren(hero());
-  for (const x of [systemPanel(null), beforeWatch(null), outlineAndDiagrams((sid, i) => showLightTarget(`${sid}.${i}`), null)]) if (x) app.append(x);
+  app.replaceChildren(hero(null));
+  for (const x of [systemPanel(null), beforeWatch(null), visualsPanel(), outlineAndDiagrams((sid, i) => showLightTarget(`${sid}.${i}`), null)]) if (x) app.append(x);
   const mapHost = h("figure", { class: "mapfig" });
   const overview = h("section", { class: "panel", id: "flow-main", tabindex: "-1" }, h("h2", null, ui("map")), mapHost, mapLegend());
   app.append(fold("steps", ui("stepCards"), [overview, P.order.map(sid => lightScenario(sid, narrow))], "bare"));
   const M0 = buildMap(mapHost, { narrow });
   renderMap(M0, P.init, {});
-  for (const x of [issuesPanel(null), decisionPanel(null), numbersPanel(), evidencePanel(), referencePanel(), footer()]) if (x) app.append(x);
+  for (const x of [issuesPanel(null), evolutionPanel(null), lensesPanel(null), decisionPanel(null), numbersPanel(), evidencePanel(), referencePanel(), footer()]) if (x) app.append(x);
   layoutDoc(app);
+  applyEntryState(P.entry, false);
   if (P.sysRefit) P.sysRefit();
   fillDiagram();
   // Cards are drawn after they are in the document: arrow labels need path lengths.
@@ -2094,7 +2504,7 @@ function readPanel(jump) {
       ol.append(h("li", { class: "rd-step" + (stepTag(step) === "inferred" ? " inferred" : ""), id: `rd-${sid}.${i}` },
         h("div", { class: "card-head" }, h("span", { class: "num" }, pad2(i + 1)), h("h4", null, termed(tx(step.t))), step.time ? h("span", { class: "time" }, tx(step.time)) : null),
         step.d ? h("p", { class: "d" }, txNode(step.d, { terms: true })) : null,
-        stepChips(step), banners(st),
+        stepChips(step), inlineCheck(sid, i), banners(st), stepCalloutsEl(step),
         ch.length ? h("div", { class: "after" }, h("span", { class: "after-k" }, ui("afterStep")), h("ul", null, ch.map(c => h("li", null, h("code", null, c))))) : null,
         cardCode(sid, i),
         P.tier === "heavy" ? h("p", null, h("button", { type: "button", class: "btn sm", onclick: () => jump(sid, i) }, h("span", { "aria-hidden": "true" }, "▶ "), ui("rd.watchStep"))) : null));
@@ -2114,7 +2524,7 @@ function lightCard(sid, i, narrow) {
     h("div", { class: "card-head" }, h("span", { class: "num" }, pad2(i + 1)), h("h3", null, termed(tx(step.t))),
       step.time ? h("span", { class: "time" }, tx(step.time)) : null),
     step.d ? h("p", { class: "d" }, txNode(step.d, { terms: true })) : null,
-    stepChips(step), banners(st), movesList(arrows),
+    stepChips(step), inlineCheck(sid, i), banners(st), stepCalloutsEl(step), movesList(arrows),
     h("div", { class: "after" }, h("span", { class: "after-k" }, ui("afterStep")),
       ch.length ? h("ul", null, ch.map(c => h("li", null, h("code", null, c)))) : h("span", { class: "muted" }, ui("noChange"))));
   const fig = h("figure", { class: "card-map" });
@@ -2124,6 +2534,7 @@ function lightCard(sid, i, narrow) {
     const M = buildMap(fig, { narrow });
     renderMap(M, st, { active: st.active, inferred: tag === "inferred", hit: st.hit, hitCache: lastGetCache(step), hazards: st.hazards, skipped: st.skipped, failures: st.failures, prev });
     drawArrows(M, arrows);
+    drawCallouts(M, step);
   });
   return li;
 }
@@ -2335,6 +2746,7 @@ function showFinal(i) {
   const sid = PL.sid, sts = P.states[sid], st = sts[i];
   renderMap(PL.M, st, finalInfo(sid, i));
   drawArrows(PL.M, stepArrows(i ? sts[i - 1] : P.init, P.entries[sid][i], P.actors[sid][i]));
+  drawCallouts(PL.M, P.entries[sid][i].step);
   renderStats(st);
 }
 
@@ -2401,6 +2813,8 @@ function showCaption(i) {
   } else {
     if (chk) parts.push(h("div", { class: "check done" }, h("b", null, ui("answer")), h("p", null, txNode(chk.answer))));
     parts.push(...banners(st));
+    const co = stepCalloutsEl(step);
+    if (co) parts.push(co);
     const ml = movesList(stepArrows(prev, entry, P.actors[sid][i]));
     if (ml) parts.push(ml);
     const ch = changes(prev, st);
@@ -2518,13 +2932,15 @@ function renderHeavy(app) {
       readEl.hidden = watch; watchWrap.hidden = !watch;
       modeBar.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.mode === "watch") === watch)));
       if (!watch) cancel();
+      else if (PL.sid && Array.isArray(P.states[PL.sid]) && P.states[PL.sid][PL.i] && !pendingCheck()) showFinal(PL.i);
     };
     walkKids = [modeBar, readEl, watchWrap];
   }
   const walk = fold("walk", ui("walkthrough"), walkKids, "bare walk");
-  app.replaceChildren(hero(), ...[systemPanel(showScenario), beforeWatch(showScenario), outlineAndDiagrams(jump, showScenario), walk,
-    issuesPanel(show), decisionPanel(show), numbersPanel(), evidencePanel(), referencePanel()].filter(Boolean), footer());
+  app.replaceChildren(hero(showScenario), ...[systemPanel(showScenario), beforeWatch(showScenario), visualsPanel(), outlineAndDiagrams(jump, showScenario), walk,
+    issuesPanel(show), evolutionPanel(showScenario), lensesPanel(showScenario), decisionPanel(show), numbersPanel(), evidencePanel(), referencePanel()].filter(Boolean), footer());
   layoutDoc(app);
+  applyEntryState(P.entry, false);
   if (P.sysRefit) P.sysRefit();
   PL.M = buildMap($("svgbox"), { narrow: innerWidth < NARROW_PX });
   if (P.readable) setMode(P.mode || "read");
@@ -2822,6 +3238,8 @@ function makeContext(data) {
   P.diagrams = Array.isArray(doc.diagrams) ? doc.diagrams.filter(d => d && typeof d.source === "string" && d.source.trim()) : [];
   P.dgCur = 0;
   P.folds = {};
+  P.entry = "full";
+  P.sysStep = 0;
   P.readable = doc.layout === "readable"; // opt-in per page; every other page draws exactly as before
   const lang = readPref("lang");
   if (P.hasJa && lang === "ja") P.lang = "ja";
