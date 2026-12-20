@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "tier": "light",
+ "title": "Seeded bad case",
+ "subject": {
+  "kind": "concept",
+  "lede": "One defect away from a valid scenario."
+ },
+ "nodes": [
+  {
+   "id": "client",
+   "role": "client",
+   "label": "Client"
+  },
+  {
+   "id": "api",
+   "role": "service",
+   "label": "API"
+  },
+  {
+   "id": "cache",
+   "role": "cache",
+   "label": "Cache"
+  },
+  {
+   "id": "db",
+   "role": "store",
+   "label": "Database"
+  }
+ ],
+ "evidence": {
+  "e-get": {
+   "at": "src/notes.js:7",
+   "anchor": "cache.get(cacheKey(id))"
+  }
+ },
+ "scenarios": [
+  {
+   "id": "happy",
+   "kind": "happy",
+   "title": "Read",
+   "steps": [
+    {
+     "t": "Client asks, cache misses",
+     "do": [
+      [
+       "send",
+       "client",
+       "api",
+       "GET /notes/:id"
+      ],
+      [
+       "cache.get",
+       "cache",
+       "note:a"
+      ]
+     ],
+     "expect": {
+      "hit": "miss"
+     },
+     "ev": [
+      "e-get"
+     ]
+    },
+    {
+     "t": "Pause",
+     "do": [
+      [
+       "note",
+       "Nothing happens"
+      ]
+     ],
+     "tag": "inferred"
+    },
+    {
+     "t": "Done",
+     "do": [
+      [
+       "reply",
+       "api",
+       "client",
+       "200 OK"
+      ]
+     ],
+     "tag": "inferred"
+    }
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "scenario": "happy",
+   "step": 0,
+   "q": "Does the cache hold the note yet?",
+   "answer": "No, the first lookup misses."
+  },
+  {
+   "scenario": "happy",
+   "step": 1,
+   "q": "Did anything change during the pause?",
+   "answer": "No, the state stays identical."
+  },
+  {
+   "scenario": "happy",
+   "step": 2,
+   "q": "What status goes back to the client?",
+   "answer": "An OK response."
+  }
+ ]
+}

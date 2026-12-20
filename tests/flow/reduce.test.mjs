@@ -158,3 +158,18 @@ test("confidenceOf counts a step verified only when it cites evidence and is not
   assert.deepEqual(confidenceOf(doc), { verified: 2, total: 4 });
   assert.deepEqual(confidenceOf({ scenarios: [] }), { verified: 0, total: 0 });
 });
+
+test("explain-cognitive-learning/AC-9 additive cognitive fields do not change reducer states and preserve step callouts across branches", () => {
+  const base = load("skills/explain/assets/examples/stale-writeback.json");
+  const extended = JSON.parse(JSON.stringify(base));
+  extended.scenarios[1].steps[0].callouts = [{ node: "cache", text: "First lookup misses." }];
+  extended.visual_aids = [{ id: "a", kind: "analogy", title: "T", anchor: "A", maps: [{ familiar: "F", concept: "C" }], tag: "inferred" }];
+  extended.evolution = { stages: [{ version: "v1", label: "First", idea: "Basic", tag: "inferred" }, { version: "v2", label: "Second", idea: "Guarded", tag: "inferred" }] };
+  extended.lenses = [{ id: "sec", kind: "security", label: "Auth", question: "Who reads?", impact: "Leak", tag: "inferred" }];
+  for (const s of base.scenarios) {
+    assert.deepEqual(reduceScenario(extended, s.id), reduceScenario(base, s.id), `reducer drifted on ${s.id}`);
+  }
+  const sc = Object.fromEntries(extended.scenarios.map(s => [s.id, s]));
+  const fixEntries = effectiveSteps("fix-set-if-fresh", sc);
+  assert.deepEqual(fixEntries[0].step.callouts, [{ node: "cache", text: "First lookup misses." }]);
+});

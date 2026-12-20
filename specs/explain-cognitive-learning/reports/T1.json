@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "agent": "backend-engineer",
+  "task_id": "T1",
+  "status": "done",
+  "understanding": "Extend scripts/flow.py with additive schema 1 validation (callouts, visual_aids, evolution, lenses), light-tier checks support, non-blocking working-memory NOTEs, opt-in `flow new --evolution`, and ordered explain.md rendering while preserving full backward compatibility. Checking existing validators and ADRs 0007-0009 ensured missing required keys report once (avoiding double findings), validate_evidence_refs keeps 'part card' wording for about cards, and classic explain.md stays untouched.",
+  "inputs_read": [
+    "analog: scripts/flow.py",
+    "instructions: AGENTS.md",
+    "instructions: docs/OPERATING-MODEL.md",
+    "spec: specs/explain-cognitive-learning/contract.md",
+    "spec: specs/explain-cognitive-learning/spec.md",
+    "naming: tests/test_flow.sh",
+    "lessons: none",
+    "decisions: decisions/ADR-0007-explain-leads-with-a-system-map-the-agent-writes-as-data-and-the-engine-lays-out-an-offline-old-vs-new-picture-bench-gates-it.md",
+    "decisions: decisions/ADR-0008-explain-pages-say-what-happens-in-plain-sentences-first-an-opt-in-readable-layout-one-name-per-thing-a-map-that-fits-its-column-and-a-one-key-way-back.md",
+    "decisions: decisions/ADR-0009-explain-part-cards-and-pages-behind-them-an-about-card-per-map-part-a-page-per-part-a-reader-asks-about-and-a-checked-way-back.md"
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "Missing required keys on new objects are reported only by check_keys (field-level validators skip absent required keys), matching existing flow.py single-finding test expectations.",
+      "class": "A",
+      "basis": "precedent:scripts/flow.py"
+    },
+    {
+      "id": "A2",
+      "text": "Predict check notes in readable explain.md use 1-based step numbers (c['step'] + 1), matching Step N headings in scenario tables and code blocks.",
+      "class": "A",
+      "basis": "precedent:scripts/flow.py"
+    }
+  ],
+  "questions": [],
+  "plan_issues": [],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Introduce validate_max_text(loc, v, most, f) for new bounded text fields so error messages report exact character counts without box-specific wording.",
+      "door": "two-way",
+      "basis": "precedent:scripts/flow.py"
+    },
+    {
+      "id": "D2",
+      "decision": "Propagate valid_id (None when invalid) as parent id in validate_system_items so wrong-type fuzzing of sys-group.id never raises TypeError on unhashable dict/list keys.",
+      "door": "two-way",
+      "basis": "spec:specs/explain-cognitive-learning/contract.md#2"
+    },
+    {
+      "id": "D3",
+      "decision": "Render sys-part.callout both in render_system_md (as part notes below the links table when present) and in render_parts_md (appended to What it does when present), so parts with callouts export to explain.md with or without an about card.",
+      "door": "two-way",
+      "basis": "spec:specs/explain-cognitive-learning/contract.md#3"
+    }
+  ],
+  "changes": [
+    {
+      "path": "scripts/flow.py",
+      "summary": "Added additive schema 1 validation for step.callouts, sys-part.callout, visual_aids, evolution, and lenses; generalized validate_evidence_refs; enabled light-tier checks (max 2); added non-blocking working-memory NOTEs; added opt-in flow new --evolution; updated render_markdown and contents_answers with exact section ordering and readable-only Predict notes."
+    }
+  ],
+  "evidence": [
+    {
+      "cmd": "python3 -m py_compile scripts/flow.py",
+      "exit_code": 0,
+      "kind": "build",
+      "output_tail": "PY_COMPILE_OK"
+    },
+    {
+      "cmd": "bash tests/test_flow.sh",
+      "exit_code": 0,
+      "kind": "test",
+      "output_tail": "bench: after is better than before on every pair, and every fixture draws clean\n\nflow: 516 passed, 0 failed"
+    }
+  ],
+  "follow_ups": []
+}

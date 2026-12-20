@@ -21,6 +21,7 @@ flowchart LR
   G --> L[11 TL;DR<br/>written last]
   L --> R[12 reference<br/>code behind it]
   R --> M[13 system map<br/>groups, parts, links]
+  M --> V[14 visual aids, lenses<br/>opt-in evolution]
 ```
 
 ## 0. Context first
@@ -28,6 +29,11 @@ flowchart LR
 A reader who knows the product but not this module needs four answers before the first step:
 what a user gets, why now, which entry points the page animates, and what the words mean. Write
 `context` and `terms` (`references/schema.md`) before any scenario.
+
+**Hard intake rule — `evolution` is strictly opt-in:** NEVER author `evolution` (`v1 -> v2 -> v3`)
+or pass `100x flow new <slug> --evolution` by default. Add an `evolution` ladder **only** when the
+user explicitly asks to walk through iterative solution versions (e.g. naive → improved → robust).
+When not requested, omit `evolution` completely so the page renders zero ladder output.
 
 **When the output folder sits inside a pr-review run folder** (siblings `1-context.md`,
 `4-findings.md`, `README.md`), that review already wrote this down. Reuse it, then verify every
@@ -303,6 +309,43 @@ scenarios are fixed: the groups are the subject's own boundaries, the parts are 
 already found in §3, each link is a call or hand-off you cited in §2, and the journey is §6's
 happy path in plain sentences. Which view leads for which question, how to build it for code, a
 concept or a business process, and the budgets: `system-map.md`.
+
+## 14. Visual learning aids, working-memory chunking, lenses and opt-in evolution
+
+Use these optional sections to help a reader build an accurate mental model fast without adding
+clutter to the main spine (`references/schema.md`, "Visual aids, evolution, lenses").
+
+**Working-memory chunking (~4–5 items).** Keep each `system` group and top-level `system.items` to
+about 4–5 items, and keep each scenario step to ≤ 5 active nodes so one screen fits in working
+memory. When a group, top-level map or non-inherited step exceeds 5 elements, `100x flow check`
+emits a non-blocking working-memory `NOTE` (exit 0) as a soft prompt to sub-group or split a busy
+step. Pair pivotal steps with 1–3 short inline `step.callouts` (≤ 100 chars each), add a
+`sys-part.callout` (≤ 80 chars) where a part has one key gotcha, and add 1 micro-prediction in
+`checks` (light max 2; heavy unrestricted) at the step most readers guess wrong.
+
+**Visual learning aids (`visual_aids`, light ≤ 3, heavy ≤ 6).** Pick the kind that matches the
+mental-model gap; every aid cites `ev` or `tag: "inferred"` and obeys prose/jargon checks:
+
+| `kind` | use when | what to write |
+|---|---|---|
+| `analogy` | a newcomer lacks an intuitive anchor for the mechanism | concrete familiar `anchor` (≤ 200), 1–5 `maps` (`familiar` ↔ `concept`, ≤ 100 each), and `breaks_when` (≤ 200) so the reader knows where the metaphor stops holding |
+| `contrast` | the core insight is "broken vs fixed" or "before vs after" | `before` and `after` sides (`label` ≤ 60, `state` ≤ 180, `outcome` ≤ 160, optional 1–4 `visual` chips ≤ 60) |
+| `cards` | a concept has 2–5 distinct visual pillars or phases | 2–5 `cards` (`label` ≤ 60, `summary` ≤ 180, optional compact `visual` line ≤ 80 and `highlight` takeaway ≤ 100) |
+
+**Stress-test lenses (`lenses`, optional, light ≤ 4, heavy ≤ 6).** Add real-world stress tests when
+security, concurrency, UX, scale, failure or ops concerns matter beyond the main happy/fix spine.
+Each lens specifies `id`, `kind` (`security` | `concurrency` | `ux` | `scale` | `failure` | `ops`),
+`label` (≤ 40), `question` (≤ 160), `impact` (≤ 240), optional `mitigation` (≤ 240), `severity`,
+`scenario` jump, and `ev` or `tag: "inferred"`. Because `#sec-lenses` starts closed by default in
+HTML (and opens in **Have context (Delta)** mode), lenses give experienced readers depth on demand
+without crowding a newcomer's first read.
+
+**Opt-in solution evolution (`evolution`, hard intake rule).** Never include `evolution` by
+default — omit it unless the user explicitly asks to see iterative solution progression
+(`v1 -> v2 -> v3`). Only when requested, scaffold with `100x flow new <slug> --evolution` or author
+2–3 stages (light) / 2–4 stages (heavy): each stage carries a unique `version` badge (`"v1"`,
+`"v2"`, …), `label` (≤ 80), `idea` (≤ 220), optional `fixes_from_prev` (≤ 200), `breaks` (≤ 220;
+omit on the final stage when solved), optional `scenario` link, and `ev` or `tag: "inferred"`.
 
 ## Numbers
 

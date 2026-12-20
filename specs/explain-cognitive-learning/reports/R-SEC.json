@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "agent": "security-reviewer",
+  "task_id": "R-SEC",
+  "status": "done",
+  "understanding": "Perform a read-only security review of the explain-cognitive-learning implementation across scripts/flow.py and skills/explain/assets/{flow-player.js,system-map.js,flow-player.css} against spec §10, contract.md, and OWASP/STRIDE controls.",
+  "inputs_read": [
+    "agents/security-reviewer.md",
+    "docs/OPERATING-MODEL.md",
+    "specs/explain-cognitive-learning/spec.md",
+    "specs/explain-cognitive-learning/contract.md",
+    "scripts/flow.py",
+    "skills/explain/assets/shell.html",
+    "skills/explain/assets/flow-player.js",
+    "skills/explain/assets/system-map.js",
+    "skills/explain/assets/flow-player.css"
+  ],
+  "assumptions": [],
+  "questions": [],
+  "plan_issues": [],
+  "decisions": [],
+  "changes": [],
+  "evidence": [
+    {
+      "cmd": "node --test tests/flow/system.test.mjs",
+      "exit_code": 0,
+      "output_tail": "tests 17, pass 17, fail 0"
+    },
+    {
+      "cmd": "python3 scripts/lint_skills.py",
+      "exit_code": 0,
+      "output_tail": "lint_skills: 52 skills, 0 errors, 0 warnings"
+    }
+  ],
+  "follow_ups": [
+    "SEC-1: Coerce l.n to a positive integer and esc(id) in skills/explain/assets/system-map.js:svg().",
+    "SEC-2: Switch lookup maps to Object.create(null).",
+    "SEC-3: Strip \\r in md_text() and escape backticks in render_visual_aids_md() and render_evolution_md()."
+  ],
+  "findings": [
+    {
+      "id": "SEC-1",
+      "severity": "minor",
+      "confidence": "definite",
+      "location": "skills/explain/assets/system-map.js:344-381",
+      "issue": "Defense-in-depth SVG/HTML injection: SystemMap.svg() interpolates l.n and opts.id unescaped into SVG markup string.",
+      "fix": "Coerce l.n to positive integer and escape opts.id with esc(id).",
+      "blocking": false
+    },
+    {
+      "id": "SEC-2",
+      "severity": "minor",
+      "confidence": "definite",
+      "location": "skills/explain/assets/system-map.js:55-67,340; skills/explain/assets/flow-player.js:29,825,843",
+      "issue": "Prototype-chain collision on plain {} lookup maps when id is 'constructor'.",
+      "fix": "Use Object.create(null) for lookup maps in flow-player.js and system-map.js.",
+      "blocking": false
+    },
+    {
+      "id": "SEC-3",
+      "severity": "minor",
+      "confidence": "definite",
+      "location": "scripts/flow.py:2239-2244,2557,2562,2586",
+      "issue": "Markdown code-span breakout on embedded backticks and unstripped \\r in md_text().",
+      "fix": "Strip \\r in md_text() and fence/sanitize backticks in inline code spans.",
+      "blocking": false
+    }
+  ]
+}

@@ -66,16 +66,21 @@ says which came from the project; on a conflict the project's file wins.
 
    Tier is `light` unless `--heavy` or the project says otherwise. Ask **at most two** questions,
    only when the request does not answer them: the focus and, for heavy, which options to compare;
-   otherwise pick and say what you picked. What leads the page: the table in `references/system-map.md`.
-2. **Research** with `references/research-recipe.md` and, for the `system` map, `references/system-map.md`
-   (groups, parts and links come from the subject's own structure): context first (a pr-review run's
-   `1-context.md`), nodes from changed symbols and one hop, absences by `git grep`, scenarios (happy,
-   the focus, the riskiest), a fix per issue, the outline, diagrams, the decision.
-3. **Write** `scenario.json` in the output dir (`100x flow new <slug>` writes a starter):
+   otherwise pick and say what you picked. **Hard rule:** author `evolution` (`v1 -> v2 -> v3`)
+   **only** when the user explicitly asks for iterative progression (never default; pass
+   `100x flow new <slug> --evolution` only then). What leads the page: `references/system-map.md`.
+2. **Research** with `references/research-recipe.md` and, for `system`, `references/system-map.md`
+   (groups, parts and links come from the subject): context first (a pr-review run's `1-context.md`),
+   nodes from changed symbols and one hop, absences by `git grep`, scenarios (happy, focus, riskiest),
+   fixes, outline, diagrams, visual mental-model aids (`visual_aids`), optional `lenses`, decision.
+   Chunk system groups and active step nodes to ~5 items (working-memory soft `NOTE`s above 5).
+3. **Write** `scenario.json` (`100x flow new <slug>` writes a starter without `evolution`):
    `context`, `terms` and `outline` first, `tldr` last. Prose numbers go through `{{name}}`; every
-   step and outline line lists its evidence ids; `reference` lists the code behind it (recipe §12).
-   Set `"layout": "readable"` on every new page (`references/readable.md`): the outline and journey
-   in plain sentences, the steps as an article, the code and animation one click away.
+   step, outline line, visual aid, lens and evolution stage cites `ev` or `tag: inferred`; `reference`
+   lists the code behind it (recipe §12). Set `"layout": "readable"` on every new page
+   (`references/readable.md`): dual-entry (**New here (Full map)** default vs **Have context (Delta)**),
+   stepped visual focus, inline callouts (`step.callouts`, `sys-part.callout`), and 1–2 micro-prediction
+   `checks` in `light` tier.
 4. **Check.** `100x flow check <dir>/scenario.json --tier <tier> --repo <clone>` until exit 0
    (`--repo`, default `.`, is needed when the output dir is outside the clone, always for a PR). A
    failing anchor means the claim is wrong or the line moved: re-read it, never swap in another token.
@@ -89,11 +94,11 @@ says which came from the project; on a conflict the project's file wins.
 
 | | light (default) | heavy (`--heavy`) |
 |---|---|---|
-| scope | map, 1 flow ≤ 8 steps, ≤ 2 scenarios, issues, fix, decision card | ≤ 12 nodes, ≤ 5 scenarios × ≤ 12 steps |
-| rendering | static step cards, one SVG per step, involved boxes highlighted | animation (moving messages, queue chips, worker slots, cache TTL bars, stale hatching) |
-| fixes | fix scenario listed after its issue | before/after toggle per fix |
-| extras | `.md` export | compare tab (scenarios on one clock), live counters, predict-before-reveal pauses, en + ja, deep links `#<scenario>.<step>` |
-| both | a summary first (purpose, TL;DR, at a glance), a Contents index, collapsible sections, offline (all JS/CSS inlined) except diagrams, which fall back to their source; system fonts, dark mode, reduced motion, stacked under 640px |
+| scope | map, 1 flow ≤ 8 steps, ≤ 2 scenarios, ≤ 2 `checks`, ≤ 3 `visual_aids`, ≤ 4 `lenses`, issues, fix, decision | ≤ 12 nodes, ≤ 5 scenarios × ≤ 12 steps, unrestricted `checks`, ≤ 6 `visual_aids`, ≤ 6 `lenses` |
+| rendering | static step cards, stepped visual focus + inline callouts, Predict/Reveal `checks` | animation (moving messages, queue chips, worker slots, cache TTL bars, stale hatching) |
+| fixes & opt-in | fix listed after its issue; opt-in `evolution` (2–3 stages) only if explicitly asked | before/after toggle per fix; opt-in `evolution` (2–4 stages) only if explicitly asked |
+| extras | `.md` export | compare tab (one clock), live counters, en + ja, deep links `#<scenario>.<step>` |
+| both | summary + Contents, dual-entry (`New here` / `Have context` on readable), stepped map/journey focus, collapsible `lenses` (closed by default), working-memory `NOTE`s (~5 chunks), offline HTML (diagrams fall back to source), dark mode, reduced motion, <640px |
 
 Heavy extends light's `scenario.json`; the same file upgrades with `--tier heavy`.
 
@@ -109,37 +114,31 @@ Heavy extends light's `scenario.json`; the same file upgrades with `--tier heavy
 
 ## Rules
 
-1. Write only `scenario.json`; the HTML and `.md` are build output, regenerated, never edited.
+1. Write only `scenario.json`; HTML and `.md` are build output, regenerated, never edited.
    *Enforced by:* `100x flow build <dir>/scenario.json --tier <tier> --out <dir>`
 
-2. Every `verified` evidence resolves at its SHA and its anchor sits within two lines of the
-   cited line.
+2. Every `verified` evidence resolves at its SHA with its anchor within two lines of the cited line.
    *Enforced by:* `100x flow check <dir>/scenario.json`
 
-3. Every absence ("no invalidate", "no lock", "no retry cap") is a `verified-absent` evidence
-   whose `git grep` hit count matches the stated count.
+3. Every absence ("no invalidate", "no lock", "no retry cap") is `verified-absent` with a matching `git grep` hit count.
    *Enforced by:* `100x flow check <dir>/scenario.json`
 
-4. Every number in prose is a `{{name}}` placeholder backed by `numbers` with a tag; a bare digit
-   fails (HTTP statuses in reply labels and ids such as `C3` excepted).
+4. Every prose number is a `{{name}}` backed by tagged `numbers` (HTTP reply statuses and ids like `C3` excepted).
    *Enforced by:* `100x flow check <dir>/scenario.json`
 
-5. Every issue scenario names a fix scenario (`fixed_by`, branched from the issue) or says
-   `open: true`.
+5. Every issue scenario names a fix scenario (`fixed_by`, branched from the issue) or sets `open: true`.
    *Enforced by:* `100x flow check <dir>/scenario.json`
 
-6. A step's `expect` matches what the reducer computes (cache hit or miss, `stale-writeback`).
+6. A step's `expect` matches what the reducer computes (cache hit/miss, `stale-writeback`).
    *Enforced by:* `100x flow check <dir>/scenario.json`
 
-7. Stay inside the tier budget in the table above.
+7. Stay inside the tier budgets (nodes, scenarios, steps, outlines, diagrams, `checks`, `visual_aids`, `lenses`, `evolution`).
    *Enforced by:* `100x flow check <dir>/scenario.json --tier <tier>`
 
-8. A step you did not read at the pinned SHA is tagged `inferred`, never `verified`. The checker
-   proves a cited line exists, not that it does what the step says.
+8. A step not read at the pinned SHA is `inferred`, never `verified` (checker proves existence, not meaning).
    *Enforced by:* review
 
-9. A fix step using `cache.set-if-fresh` cites the code's atomic primitive (CAS, script,
-   version column or lock), or the absence of one; the reducer treats the guard as atomic.
+9. A fix step using `cache.set-if-fresh` cites the atomic primitive (CAS, script, version column or lock) or its absence.
    *Enforced by:* `100x flow check <dir>/scenario.json`
 
 10. PR facts come from a pr-review run folder or `pr_snapshot`, never from `gh`.
@@ -148,52 +147,44 @@ Heavy extends light's `scenario.json`; the same file upgrades with `--tier heavy
 11. Ask at most two questions at intake; pick the rest and say what was picked.
     *Enforced by:* convention
 
-12. Project-specific settings come from the target's `CLAUDE.md` / `AGENTS.md`; none are
-    written into this skill or its references.
+12. Project-specific settings come from the target's `CLAUDE.md` / `AGENTS.md`; none live in this skill or its references.
     *Enforced by:* convention
 
-13. Write output only to the output dir (never inside the reviewed repo for a PR) and commit
-    nothing unless asked.
+13. Write output only to the output dir (never inside the reviewed repo for a PR) and commit nothing unless asked.
     *Enforced by:* convention
 
-14. A PR page has `context`: a `purpose` a person outside the module understands, and a scope
-    naming which entry points the page animates (`entry_points[].scenario`) and which it does not.
+14. A PR page has `context`: a plain `purpose` and scope naming animated (`entry_points[].scenario`) vs non-animated paths.
     *Enforced by:* `100x flow check <dir>/scenario.json` (presence, shape, ids); review (wording)
 
-15. `terms` defines every word a newcomer would stop at; step titles use plain words, and an
-    identifier in one (`camelCase`, `snake_case`, `a.b`) must be a term or a node label.
+15. `terms` defines unfamiliar words; step titles use plain words, and any identifier must be a term or node label.
     *Enforced by:* `100x flow check <dir>/scenario.json` (`jargon in step title`)
 
-16. Every issue scenario says its `origin`: `in-code`, `found-in-review` or `what-if`. A what-if
-    is labelled as one, never drawn as a real bug, and its fix cites the real design.
+16. Every issue declares `origin` (`in-code`, `found-in-review`, `what-if`); a what-if's fix cites the real design.
     *Enforced by:* `100x flow check <dir>/scenario.json`
 
-17. `outline` is pseudocode of the main entry point, each line citing its real line (`ev`) or
-    tagged `inferred`; a step's `code` is the few pseudocode lines that make that step happen.
+17. `outline` is entry-point pseudocode (`ev` or `inferred` per line); each step's `code` is its pseudocode slice.
     *Enforced by:* `100x flow check <dir>/scenario.json`
 
-18. Add one or two `diagrams` where they help (light ≤ 2, heavy ≤ 4): a sequence of the entry
-    point's calls, a flowchart for branch logic, a state diagram for a lifecycle, an er diagram for
-    the data model, a mindmap for a concept's parts; each lists `ev` or is tagged `inferred`.
+18. Add 1–2 `diagrams` where helpful (light ≤ 2, heavy ≤ 4: sequence, flowchart, state, er, mindmap), each with `ev` or `inferred`.
     *Enforced by:* `100x flow check <dir>/scenario.json` (shape, cites, mermaid via `check_diagrams`)
 
-19. A PR page has `tldr`: `what`, `how` and `watch_out`, one plain sentence each, with no
-    identifier unless it is a term.
+19. A PR page has `tldr` (`what`, `how`, `watch_out`): one plain sentence each, no undefined identifier.
     *Enforced by:* `100x flow check <dir>/scenario.json` (length, jargon); review (plainness)
 
-20. A page whose parts a reader must place has a `system`: groups, parts and labelled links named
-    from the subject (never this skill), each link citing `ev` or tagged `inferred`, journey numbers
-    matching its links, labels that fit their boxes, inside the tier's budget.
+20. A page whose parts a reader must place has `system`: subject-named groups, parts, cited links, matching journey, fitting labels.
     *Enforced by:* `100x flow check <dir>/scenario.json` (shape, cites, budgets); review (grouping)
 
-21. A change to the map's layout or routing, or to the readable layout, keeps both benches passing
-    (old vs new map; classic vs readable) and a page without `layout` building as it always did.
+21. Changes to map layout/routing or readable layout keep both benches passing and classic pages unchanged.
     *Enforced by:* `bash tests/test_flow.sh` (node and headless Chrome; skipped when absent)
 
-22. A readable page gives every outline line a `says`, every journey step a `why` and, where a reader
-    will ask "how does that work", the part an `about` card (a page of its own via `open`/`parent`): plain
-    sentences, no undefined identifier or bare number; scenario nodes carry the map's names.
-    *Enforced by:* `100x flow check` (`says`, `why`, `about`); `100x flow links <folder>` (pages open and point back)
+22. Readable pages provide `says`, `why`, optional `about` cards (`open`/`parent`), one vocabulary with the map, and dual-entry (`New here` default / `Have context` delta) + stepped map/journey focus.
+    *Enforced by:* `100x flow check` (`says`, `why`, `about`); `100x flow links <folder>`
+
+23. Use `visual_aids` (`analogy`, `contrast`, `cards`), inline `step.callouts`/`sys-part.callout`, light `checks` (≤ 2), and optional `lenses` (closed by default) with `ev` or `tag: inferred`; heed working-memory `NOTE`s (~5 chunks).
+    *Enforced by:* `100x flow check <dir>/scenario.json --tier <tier>` (schema, budgets, cites, working-memory notes); review (clarity)
+
+24. **`evolution` (`v1 -> v2 -> v3`) is strictly opt-in:** author it (or pass `flow new --evolution`) ONLY when the user explicitly asks for iterative progression, never by default; every stage cites `ev` or `tag: inferred`.
+    *Enforced by:* `100x flow check <dir>/scenario.json --tier <tier>` (shape, stage budget, cites); review (explicit user request)
 
 ## Verify
 
@@ -217,12 +208,11 @@ This skill rejects:
 - **"Retries 3 times, 200ms apart" as bare prose.** Each number needs `{{retries}}` and a tag.
 - **An issue with no way out** (neither `fixed_by` nor `open: true`), or a fix shown as prose only.
 - **`expect: "hit"` on a step whose key was deleted two steps earlier**: the reducer says miss.
-- **A light page with 14 steps and 4 scenarios** (over budget), or **a diagram whose source is not its `kind`**.
-- **A system map with a label that overflows its box**, a link between a group and its own child,
-  a journey step no link carries, or a link to a missing part: `flow check` names it.
-- **A readable page that is still code and `# step N`**, or names one thing two ways: `flow check` names it.
-- **A PR page a newcomer cannot place**: no purpose, a TL;DR that needs the glossary, one of eight
-  routes animated without saying so, `applyDiff` in a step title with no term, or a what-if read as a bug.
+- **A light page with >2 `checks`, 14 steps, or 4 scenarios** (over budget), or **a diagram whose source is not its `kind`**.
+- **An unrequested `evolution` ladder added by default**, or **uncited `visual_aids`, `lenses` or `evolution` stages**.
+- **A system map with an overflowing label**, a link between a group and its child, or an unlinked journey step.
+- **A readable page still in code and `# step N`**, or naming one thing two ways: `flow check` names it.
+- **A PR page a newcomer cannot place**: no purpose, a TL;DR needing the glossary, partial route coverage, undefined jargon, or a what-if read as a bug.
 - **Project knowledge baked into the skill**: a folder name, glossary term or tier default written here.
 
 **Honest limitations:** the checker proves cited lines and counted absences exist and the timeline
@@ -240,9 +230,9 @@ Hazard detection covers only `stale-writeback`; other races are scenarios the re
   context, terms, origin, outline, diagrams, `tldr`, the summary and `flow check`: `SOURCE: original`
   (2026-10-22 to 2026-10-31). The engine's structure (plans as data, a pure reduce, a player): a
   user-supplied local page, `SOURCE: original`.
-- The system map, its layout, routing and bench (2026-11-24), and the readable layout (plain
-  sentences, article-first walkthrough; `decisions/ADR-0008-*`): `SOURCE: original`, after the user's
-  reading of real pages and their session history.
+- The system map, layout, routing and bench (2026-11-24), readable layout (`decisions/ADR-0008-*`),
+  and cognitive/visual learning extensions (dual-entry readable mode, stepped focus, callouts,
+  `visual_aids`, light `checks`, working-memory `NOTE`s, `lenses`, opt-in `evolution`; 2026-12-20): `SOURCE: original`.
 - `verified` / `inferred` labels, a `file:line` per `verified` claim: `reviewers/_evidence-labels.md`;
   `skills/codebase-comprehension/SKILL.md` rule 3. Diagram type and level: `skills/diagramming/`.
 - `gh` only in pr-review's steps: `decisions/ADR-0002-gh-cli-for-pr-review-confined-to-skill-steps.md`.

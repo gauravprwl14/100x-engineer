@@ -41,7 +41,11 @@ Then:
    unprompted ("the notes service", "finance") beats a tidy invented one. Nest at most three deep.
 2. **Parts are nouns, links are verbs.** A part has a short `label` (28 characters) and, if it
    needs one, a `sub` that says what it is or how it is set up (60 characters, wraps to two lines).
-   Fold detail into the `sub` rather than adding a box.
+   Fold detail into the `sub` rather than adding a box. When a part has one key runtime gotcha or
+   invariant a reader should notice beside it, add an optional `callout` (`Text`, ≤ 80 characters,
+   bare-number and jargon checked): it appears in the SVG `<title>`, the part's `about` card, the
+   focused journey step callout strip, and `explain.md`, without growing the SVG box or disturbing
+   label routing.
 3. **A link per connection you can cite.** `label` is the thing passed or the verb ("read on a
    miss"). `style`: `call` (request), `data` (read or write), `async` (queued, later), `watch`
    (polls, observes), `risk` (the path an issue scenario is about). No `ev`: say `tag: inferred`;
@@ -49,10 +53,28 @@ Then:
 4. **Number the journey.** Five to nine steps, one plain sentence each; give every link on that
    step the same `n`. `scenario` on a step adds a "Watch it animated" button. Links with no `n`
    are context.
-5. **Size it.** Light: 20 parts, 24 links, 8 journey steps. Heavy: 36, 48, 12. Over that, split
-   into two pages (overview, then one page per group) as `research-recipe.md` §12 says.
+5. **Size and chunk it for working memory.** Light: 20 parts, 24 links, 8 journey steps. Heavy:
+   36, 48, 12. Over that, split into two pages (overview, then one page per group) as
+   `research-recipe.md` §12 says. Within those budgets, aim for **≤ 5 items per group** and **≤ 5
+   top-level `system.items`** so each group forms one visual chunk: `100x flow check` emits a
+   non-blocking working-memory `NOTE` (exit 0) whenever a group or top-level list exceeds 5 items.
 6. **Set `cols` where the default is wrong.** Default is up to three columns per group. A group
    whose parts are a pipeline reads best as one column.
+
+## Interactive journey stepping
+
+When `system.journey` has at least one step, the page renders an interactive stepper bar
+(`All steps`, `Prev`, `Step N / M`, `Next`) directly **below** the map (never above, so the map's
+top position and picture-bench measurements never shift):
+
+- **At load:** `All steps` is active so nothing is dimmed and the reader sees the full system map
+  at once.
+- **Focusing step `n`:** clicking `Next`/`Prev`, clicking a journey item's step number badge, or
+  clicking a numbered link tag on the map spotlights step `n`'s links, tags, endpoint parts and
+  ancestor groups while dimming unrelated parts and links.
+- **Step callout strip:** directly below the stepper, the focused step displays its title, `why`
+  sentence, and any `sys-part.callout` notes attached to its endpoint parts (hidden while
+  `All steps` is active).
 
 ## A card per part, and pages behind them
 

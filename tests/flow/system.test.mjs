@@ -192,3 +192,38 @@ test("the engine file knows no subject: no product, team or project name is writ
     assert.ok(!src.toLowerCase().includes(word), `system-map.js mentions "${word}"`);
   }
 });
+
+test("explain-cognitive-learning/AC-2 nested g.sys-group carries data-parent and a.sys-jump carries data-n", () => {
+  const sys = {
+    items: [
+      { id: "outer", label: "Outer group", items: [{ id: "inner", label: "Inner group", items: [{ id: "leaf", label: "Leaf part" }] }] },
+      { id: "peer", label: "Peer part" },
+    ],
+    links: [{ from: "leaf", to: "peer", label: "calls", n: 1, tag: "inferred" }],
+  };
+  const { L, R } = draw(sys);
+  const markup = SM.svg(sys, L, R, { tx, id: "x" });
+  assert.match(markup, /<g class="sys-group d0" data-group="outer"><title>/);
+  assert.match(markup, /<g class="sys-group d1" data-group="inner" data-parent="outer">/);
+  assert.match(markup, /<g class="sys-part k-plain" data-part="leaf" data-parent="inner">/);
+  assert.match(markup, /<path class="sys-link st-call inferred" data-link="leaf\|peer" data-n="1"/);
+  assert.match(markup, /<a class="sys-jump" href="#sys-j1" data-n="1"/);
+});
+
+test("explain-cognitive-learning/AC-3 explain-cognitive-learning/AC-9 sys-part.callout escapes HTML/script text and keeps box geometry", () => {
+  const evil = '<script>alert(1)</script> & "quoted"';
+  const plainSys = {
+    items: [{ id: "a", label: "Alpha", sub: "reads" }, { id: "b", label: "Beta" }],
+    links: [{ from: "a", to: "b", label: "hop", n: 1, tag: "inferred" }],
+  };
+  const calloutSys = {
+    items: [{ id: "a", label: "Alpha", sub: "reads", callout: evil }, { id: "b", label: "Beta" }],
+    links: [{ from: "a", to: "b", label: "hop", n: 1, tag: "inferred" }],
+  };
+  const plain = draw(plainSys), withCallout = draw(calloutSys);
+  assert.deepEqual(withCallout.L.boxes, plain.L.boxes, "sys-part.callout must not change SVG box geometry");
+  assert.equal(withCallout.S.tagOverlaps, 0);
+  const markup = SM.svg(calloutSys, withCallout.L, withCallout.R, { tx, id: "x" });
+  assert.ok(!/<script/i.test(markup), "no raw script tag survives in SVG");
+  assert.ok(markup.includes("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quoted&quot;"), "escaped callout is included in SVG title");
+});

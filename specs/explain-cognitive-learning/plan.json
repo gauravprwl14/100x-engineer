@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "feature": "explain-cognitive-learning",
+  "tier": "small",
+  "spec": "specs/explain-cognitive-learning/spec.md",
+  "spec_sha256": "5c13194bebbcd60b59c76f244a2d2a8b5590d6f7561531acee4e9de24bc87788",
+  "base": "2dd6f6191feec573f4c89b79449295c0e7b71995",
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Pin backward-compatible schema 1, renderer, and markdown contract",
+      "owner": "solution-architect",
+      "depends_on": [],
+      "contract": true,
+      "files": [
+        "specs/explain-cognitive-learning/contract.md"
+      ],
+      "acceptance": [
+        "AC-9"
+      ],
+      "verify": [
+        "python3 scripts/plan_feature.py audit specs/explain-cognitive-learning"
+      ]
+    },
+    {
+      "id": "T1",
+      "title": "Validator, light checks, working-memory notes, and markdown export in flow.py",
+      "owner": "backend-engineer",
+      "depends_on": [
+        "T0"
+      ],
+      "consumes": [
+        "T0"
+      ],
+      "files": [
+        "scripts/flow.py"
+      ],
+      "acceptance": [
+        "AC-3",
+        "AC-4",
+        "AC-5",
+        "AC-6",
+        "AC-7",
+        "AC-8",
+        "AC-9"
+      ],
+      "verify": [
+        "python3 -m py_compile scripts/flow.py",
+        "bash tests/test_flow.sh"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Dual-entry, stepped focus, callouts, visual aids, light checks, evolution, lenses UI",
+      "owner": "frontend-engineer",
+      "depends_on": [
+        "T0"
+      ],
+      "consumes": [
+        "T0"
+      ],
+      "files": [
+        "skills/explain/assets/flow-player.js",
+        "skills/explain/assets/flow-player.css",
+        "skills/explain/assets/system-map.js"
+      ],
+      "acceptance": [
+        "AC-1",
+        "AC-2",
+        "AC-3",
+        "AC-4",
+        "AC-6",
+        "AC-7",
+        "AC-8",
+        "AC-9"
+      ],
+      "verify": [
+        "node --test tests/flow/reduce.test.mjs tests/flow/system.test.mjs",
+        "bash tests/test_flow.sh"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Update explain skill and reference docs with opt-in ladder and visual learning rules",
+      "owner": "backend-engineer",
+      "depends_on": [
+        "T0"
+      ],
+      "consumes": [
+        "T0"
+      ],
+      "files": [
+        "skills/explain/SKILL.md",
+        "skills/explain/references/schema.md",
+        "skills/explain/references/readable.md",
+        "skills/explain/references/research-recipe.md",
+        "skills/explain/references/system-map.md"
+      ],
+      "acceptance": [
+        "AC-10"
+      ],
+      "verify": [
+        "python3 scripts/lint_skills.py",
+        "python3 scripts/check_index.py"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Regression tests, seeded bad cases, unit tests, and Chrome cognitive probes",
+      "owner": "qa-engineer",
+      "depends_on": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "consumes": [
+        "T0"
+      ],
+      "files": [
+        "tests/test_flow.sh",
+        "tests/flow/reduce.test.mjs",
+        "tests/flow/system.test.mjs",
+        "tests/flow/readable-probe.js",
+        "tests/flow/bad/**"
+      ],
+      "acceptance": [
+        "AC-1",
+        "AC-2",
+        "AC-3",
+        "AC-4",
+        "AC-5",
+        "AC-6",
+        "AC-7",
+        "AC-8",
+        "AC-9"
+      ],
+      "verify": [
+        "node --test tests/flow/reduce.test.mjs tests/flow/system.test.mjs",
+        "bash tests/test_flow.sh",
+        "node tests/flow/bench-picture.mjs --cases tests/flow/system/bench-cases.json"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@ pure reducer, so a page cannot cite a line that is not there or claim a cache hi
 steps do not produce. The schema is skills/explain/references/schema.md; the action
 vocabulary and reducer semantics are skills/explain/references/actions.md.
 
-    flow.py new <slug> [--out FILE] [--force]
+    flow.py new <slug> [--out FILE] [--force] [--evolution]
     flow.py check <scenario.json> [--tier light|heavy] [--repo CLONE] [--rev REV] [--json]
     flow.py reduce <scenario.json> [--scenario ID] [--json]
     flow.py build <scenario.json> [--tier light|heavy] --out DIR [--assets DIR] [--repo CLONE]
@@ -69,6 +69,51 @@ MAX_OUTLINE_INDENT = 6
 MAX_STEP_CODE_LINES = 8
 DIAGRAM_KINDS = ("sequence", "flowchart", "state", "er", "class", "mindmap")
 DIAGRAM_BUDGET = {"light": 2, "heavy": 4}
+LIGHT_CHECKS_MAX = 2
+MAX_STEP_CALLOUTS = 3
+STEP_CALLOUT_MAX = 100
+SYSTEM_CALLOUT_MAX = 80
+VISUAL_AID_KINDS = ("analogy", "contrast", "cards")
+VISUAL_AID_BUDGET = {"light": 3, "heavy": 6}
+VISUAL_AID_TITLE_MAX = 100
+VISUAL_AID_CAPTION_MAX = 200
+ANALOGY_ANCHOR_MAX = 200
+ANALOGY_MAP_MAX = 100
+ANALOGY_MAPS_MAX = 5
+ANALOGY_BREAKS_MAX = 200
+CONTRAST_LABEL_MAX = 60
+CONTRAST_STATE_MAX = 180
+CONTRAST_OUTCOME_MAX = 160
+CONTRAST_VISUAL_MAX = 60
+CONTRAST_VISUALS_MAX = 4
+CARD_LABEL_MAX = 60
+CARD_SUMMARY_MAX = 180
+CARD_VISUAL_MAX = 80
+CARD_HIGHLIGHT_MAX = 100
+CARDS_MIN, CARDS_MAX = 2, 5
+EVOLUTION_BUDGET = {"light": 3, "heavy": 4}
+EVOLUTION_MIN_STAGES = 2
+EVOLUTION_TITLE_MAX = 100
+EVOLUTION_CAPTION_MAX = 200
+EVO_VERSION_MAX = 16
+EVO_LABEL_MAX = 80
+EVO_IDEA_MAX = 220
+EVO_BREAKS_MAX = 220
+EVO_FIXES_MAX = 200
+LENS_KINDS = ("security", "concurrency", "ux", "scale", "failure", "ops")
+LENS_BUDGET = {"light": 4, "heavy": 6}
+LENS_LABEL_MAX = 40
+LENS_QUESTION_MAX = 160
+LENS_IMPACT_MAX = 240
+LENS_MITIGATION_MAX = 240
+WORKING_MEMORY_MAX = 5
+EVIDENCE_REQUIRED_LABELS = {
+    "link": "link",
+    "about": "part card",
+    "visual aid": "visual aid",
+    "evolution stage": "evolution stage",
+    "lens": "lens",
+}
 # The system map: one picture of how the parts group and connect. Budgets are what stays legible when
 # the picture is scaled into a page column; a label of 28 characters is about 205px, inside the 240px
 # a box may grow to (skills/explain/assets/system-map.js), and a subtitle wraps into two lines of it.
@@ -123,7 +168,8 @@ JARGON_RX = re.compile(r"[a-z]+[A-Z]\w*|[A-Z][a-z0-9]+[A-Z]\w*|\w+_\w+|\w{2,}\.\
 KEYS = {
     "top": ({"schema", "title", "subject", "nodes", "scenarios"},
             {"tier", "numbers", "evidence", "initial", "decision", "checks", "compare",
-             "context", "terms", "outline", "diagrams", "tldr", "reference", "system", "layout", "parent"}),
+             "context", "terms", "outline", "diagrams", "tldr", "reference", "system", "layout", "parent",
+             "visual_aids", "evolution", "lenses"}),
     "subject": ({"kind", "lede"}, {"repo", "sha", "base", "pr"}),
     "node": ({"id", "role", "label"}, {"ref", "ev", "outside_diff", "slots"}),
     "number": ({"v", "unit", "tag"}, {"ev", "source", "basis"}),
@@ -132,7 +178,8 @@ KEYS = {
     "initial": (set(), {"stores", "caches"}),
     "scenario": ({"id", "kind", "title", "steps"}, {"severity", "fixed_by", "open", "branch", "origin"}),
     "branch": ({"from", "at"}, set()),
-    "step": ({"t", "do"}, {"d", "expect", "hazard", "time", "ev", "tag", "code"}),
+    "step": ({"t", "do"}, {"d", "expect", "hazard", "time", "ev", "tag", "code", "callouts"}),
+    "step-callout": ({"node", "text"}, set()),
     "expect": (set(), {"hit", "vars", "cache", "stale", "store", "queues", "counters"}),
     "decision": ({"options", "chosen", "deciding_factor", "revisit_when", "source"}, set()),
     "option": ({"id", "label", "fit", "pros", "cons"}, {"scenario"}),
@@ -147,12 +194,21 @@ KEYS = {
     "reference": ({"path"}, {"symbols", "notes"}),
     "system": ({"items", "links"}, {"title", "caption", "cols", "journey"}),
     "sys-group": ({"id", "label", "items"}, {"sub", "cols", "about"}),
-    "sys-part": ({"id", "label"}, {"sub", "kind", "ev", "about"}),
+    "sys-part": ({"id", "label"}, {"sub", "kind", "ev", "about", "callout"}),
     "about": ({"does"}, {"takes", "gives", "why", "ev", "tag", "open"}),
     "about-open": ({"page"}, {"title"}),
     "parent": ({"page", "part", "title"}, set()),
     "sys-link": ({"from", "to"}, {"label", "style", "n", "ev", "tag"}),
     "sys-step": ({"title"}, {"scenario", "why"}),
+    "aid-analogy": ({"id", "kind", "title", "anchor", "maps"}, {"caption", "breaks_when", "ev", "tag"}),
+    "aid-map": ({"familiar", "concept"}, set()),
+    "aid-contrast": ({"id", "kind", "title", "before", "after"}, {"caption", "ev", "tag"}),
+    "aid-side": ({"label", "state", "outcome"}, {"visual"}),
+    "aid-cards": ({"id", "kind", "title", "cards"}, {"caption", "ev", "tag"}),
+    "aid-card": ({"label", "summary"}, {"visual", "highlight"}),
+    "evolution": ({"stages"}, {"title", "caption"}),
+    "evo-stage": ({"version", "label", "idea"}, {"breaks", "fixes_from_prev", "scenario", "ev", "tag"}),
+    "lens": ({"id", "kind", "label", "question", "impact"}, {"mitigation", "severity", "scenario", "ev", "tag"}),
 }
 MAX_REFERENCE_FILES = 8
 
@@ -288,6 +344,9 @@ def validate(doc, f):
     validate_outline(doc, ctx, f)
     validate_diagrams(doc, ctx, f)
     validate_system(doc, ctx, f)
+    validate_visual_aids(doc, ctx, f)
+    validate_evolution(doc, ctx, f)
+    validate_lenses(doc, ctx, f)
     validate_readable(doc, ctx, f)
     validate_parent(doc, ctx, f)
     validate_reference(doc, f)
@@ -501,6 +560,8 @@ def validate_step(loc, st, ctx, f):
             f.add(loc + ".ev", f"unknown evidence id '{eid}'")
     if "code" in st and not is_code_lines(st["code"], MAX_STEP_CODE_LINES):
         f.add(loc + ".code", f"must be a list of 1-{MAX_STEP_CODE_LINES} pseudocode lines (strings)")
+    if "callouts" in st:
+        validate_step_callouts(loc + ".callouts", st["callouts"], ctx, f)
     tag = st.get("tag")
     if tag is not None and tag not in STEP_TAGS:
         f.add(loc + ".tag", f"must be one of {', '.join(STEP_TAGS)}")
@@ -523,6 +584,27 @@ def validate_step(loc, st, ctx, f):
         return
     for k, a in enumerate(acts):
         validate_action(f"{loc}.do[{k}]", a, ctx, f)
+
+
+def validate_step_callouts(loc, callouts, ctx, f):
+    if not (isinstance(callouts, list) and 1 <= len(callouts) <= MAX_STEP_CALLOUTS):
+        f.add(loc, f"must be a list of 1-{MAX_STEP_CALLOUTS} callouts")
+        return
+    seen = set()
+    for i, co in enumerate(callouts):
+        cloc = f"{loc}[{i}]"
+        if not check_keys(co, "step-callout", cloc, f):
+            continue
+        if "node" in co:
+            nid = co["node"]
+            if not known(nid, ctx["nodes"]):
+                f.add(cloc + ".node", f"unknown node '{nid}'")
+            elif nid in seen:
+                f.add(cloc + ".node", f"duplicate callout for node '{nid}'")
+            else:
+                seen.add(nid)
+        if "text" in co:
+            validate_max_text(cloc + ".text", co["text"], STEP_CALLOUT_MAX, f)
 
 
 def validate_expect(loc, ex, ctx, f):
@@ -1051,6 +1133,15 @@ def validate_system_text(loc, v, most, f):
             f.add(loc + suffix, f"{len(s)} characters, max {most}: it must fit its box; shorten it")
 
 
+def validate_max_text(loc, v, most, f):
+    if not is_text(v):
+        f.add(loc, "must be text")
+        return
+    for suffix, s in text_variants(v):
+        if len(s) > most:
+            f.add(loc + suffix, f"{len(s)} characters, max {most}")
+
+
 def validate_readable(doc, ctx, f):
     """The readable layout draws one picture and names things once: every scenario node must carry
     the name the system map gives that part, or the page shows two maps with two vocabularies."""
@@ -1077,8 +1168,8 @@ def validate_evidence_refs(loc, node, what, ctx, f):
             f.add(loc + ".ev", f"unknown evidence id '{eid}'")
     if "tag" in node and node["tag"] != "inferred":
         f.add(loc + ".tag", "must be 'inferred' (or leave it out and cite ev)")
-    elif what in ("link", "about") and not ev and node.get("tag") != "inferred":
-        f.add(loc, f"{'link' if what == 'link' else 'part card'} has no evidence: cite ev ids or tag it inferred")
+    elif what in EVIDENCE_REQUIRED_LABELS and not ev and node.get("tag") != "inferred":
+        f.add(loc, f"{EVIDENCE_REQUIRED_LABELS[what]} has no evidence: cite ev ids or tag it inferred")
 
 
 def system_contains(parent, outer, inner):
@@ -1101,11 +1192,13 @@ def validate_system_items(items, loc, depth, up, ids, parent, counts, ctx, f):
         if not check_keys(n, "sys-group" if group else "sys-part", here, f):
             continue
         nid = n.get("id")
+        valid_id = None
         if not (isinstance(nid, str) and ID_RX.match(nid)):
             f.add(here + ".id", "must match [a-z][a-z0-9_-]*")
         elif nid in ids:
             f.add(here + ".id", f"duplicate id '{nid}'")
         else:
+            valid_id = nid
             ids[nid] = "group" if group else "part"
             parent[nid] = up
             here = f"system '{nid}'"
@@ -1123,11 +1216,13 @@ def validate_system_items(items, loc, depth, up, ids, parent, counts, ctx, f):
             if not (isinstance(n["items"], list) and n["items"]):
                 f.add(here + ".items", "a group needs at least one item")
             else:
-                validate_system_items(n["items"], here + ".items", depth + 1, nid, ids, parent, counts, ctx, f)
+                validate_system_items(n["items"], here + ".items", depth + 1, valid_id, ids, parent, counts, ctx, f)
         else:
             counts["parts"] += 1
             if "kind" in n and n["kind"] not in SYSTEM_PART_KINDS:
                 f.add(here + ".kind", f"must be one of {', '.join(SYSTEM_PART_KINDS)}")
+            if "callout" in n:
+                validate_max_text(here + ".callout", n["callout"], SYSTEM_CALLOUT_MAX, f)
             validate_evidence_refs(here, n, "part", ctx, f)
 
 
@@ -1162,6 +1257,181 @@ def validate_parent(doc, ctx, f):
     if not (isinstance(p.get("part"), str) and ID_RX.match(p["part"])):
         f.add("parent.part", "must be the id of the part or group on that page")
     validate_system_text("parent.title", p.get("title"), SYSTEM_LABEL_MAX * 2, f)
+
+
+def validate_visual_aids(doc, ctx, f):
+    aids = doc.get("visual_aids")
+    if aids is None:
+        return
+    if not (isinstance(aids, list) and aids):
+        f.add("visual_aids", "must be a non-empty list of visual aids")
+        return
+    seen = set()
+    for i, aid in enumerate(aids):
+        loc = f"visual_aids[{i}]"
+        if not isinstance(aid, dict):
+            f.add(loc, f"must be an object, got {type(aid).__name__}")
+            continue
+        kind = aid.get("kind")
+        if not (isinstance(kind, str) and kind in VISUAL_AID_KINDS):
+            if "kind" not in aid:
+                f.add(loc, "missing required key 'kind'")
+            else:
+                f.add(loc + ".kind", f"must be one of {', '.join(VISUAL_AID_KINDS)}")
+            continue
+        if not check_keys(aid, "aid-" + kind, loc, f):
+            continue
+        if "id" in aid:
+            aid_id = aid["id"]
+            if not (isinstance(aid_id, str) and ID_RX.match(aid_id)):
+                f.add(loc + ".id", "must match [a-z][a-z0-9_-]*")
+            elif aid_id in seen:
+                f.add(loc + ".id", f"duplicate visual aid id '{aid_id}'")
+            else:
+                seen.add(aid_id)
+                loc = f"visual_aid '{aid_id}'"
+        if "title" in aid:
+            validate_max_text(loc + ".title", aid["title"], VISUAL_AID_TITLE_MAX, f)
+        if "caption" in aid:
+            validate_max_text(loc + ".caption", aid["caption"], VISUAL_AID_CAPTION_MAX, f)
+        validate_evidence_refs(loc, aid, "visual aid", ctx, f)
+        if kind == "analogy":
+            validate_aid_analogy(loc, aid, f)
+        elif kind == "contrast":
+            validate_aid_contrast(loc, aid, f)
+        elif kind == "cards":
+            validate_aid_cards(loc, aid, f)
+
+
+def validate_aid_analogy(loc, aid, f):
+    if "anchor" in aid:
+        validate_max_text(loc + ".anchor", aid["anchor"], ANALOGY_ANCHOR_MAX, f)
+    if "breaks_when" in aid:
+        validate_max_text(loc + ".breaks_when", aid["breaks_when"], ANALOGY_BREAKS_MAX, f)
+    if "maps" not in aid:
+        return
+    maps = aid["maps"]
+    if not (isinstance(maps, list) and 1 <= len(maps) <= ANALOGY_MAPS_MAX):
+        f.add(loc + ".maps", f"must be a list of 1-{ANALOGY_MAPS_MAX} mappings")
+        return
+    for j, mp in enumerate(maps):
+        mloc = f"{loc}.maps[{j}]"
+        if not check_keys(mp, "aid-map", mloc, f):
+            continue
+        for k in ("familiar", "concept"):
+            if k in mp:
+                validate_max_text(f"{mloc}.{k}", mp[k], ANALOGY_MAP_MAX, f)
+
+
+def validate_aid_contrast(loc, aid, f):
+    for side_key in ("before", "after"):
+        if side_key not in aid:
+            continue
+        sloc = f"{loc}.{side_key}"
+        side = aid[side_key]
+        if not check_keys(side, "aid-side", sloc, f):
+            continue
+        for k, most in (("label", CONTRAST_LABEL_MAX), ("state", CONTRAST_STATE_MAX), ("outcome", CONTRAST_OUTCOME_MAX)):
+            if k in side:
+                validate_max_text(f"{sloc}.{k}", side[k], most, f)
+        if "visual" in side:
+            vis = side["visual"]
+            if not (isinstance(vis, list) and 1 <= len(vis) <= CONTRAST_VISUALS_MAX):
+                f.add(sloc + ".visual", f"must be a list of 1-{CONTRAST_VISUALS_MAX} text items")
+            else:
+                for j, item in enumerate(vis):
+                    validate_max_text(f"{sloc}.visual[{j}]", item, CONTRAST_VISUAL_MAX, f)
+
+
+def validate_aid_cards(loc, aid, f):
+    if "cards" not in aid:
+        return
+    cards = aid["cards"]
+    if not (isinstance(cards, list) and CARDS_MIN <= len(cards) <= CARDS_MAX):
+        f.add(loc + ".cards", f"must be a list of {CARDS_MIN}-{CARDS_MAX} cards")
+        return
+    for j, card in enumerate(cards):
+        cloc = f"{loc}.cards[{j}]"
+        if not check_keys(card, "aid-card", cloc, f):
+            continue
+        for k, most in (("label", CARD_LABEL_MAX), ("summary", CARD_SUMMARY_MAX),
+                        ("visual", CARD_VISUAL_MAX), ("highlight", CARD_HIGHLIGHT_MAX)):
+            if k in card:
+                validate_max_text(f"{cloc}.{k}", card[k], most, f)
+
+
+def validate_evolution(doc, ctx, f):
+    evo = doc.get("evolution")
+    if evo is None:
+        return
+    if not check_keys(evo, "evolution", "evolution", f):
+        return
+    if "title" in evo:
+        validate_max_text("evolution.title", evo["title"], EVOLUTION_TITLE_MAX, f)
+    if "caption" in evo:
+        validate_max_text("evolution.caption", evo["caption"], EVOLUTION_CAPTION_MAX, f)
+    if "stages" not in evo:
+        return
+    stages = evo["stages"]
+    if not (isinstance(stages, list) and len(stages) >= EVOLUTION_MIN_STAGES):
+        f.add("evolution.stages", f"must be a list of at least {EVOLUTION_MIN_STAGES} stages")
+        return
+    seen_versions = set()
+    for i, st in enumerate(stages):
+        loc = f"evolution.stages[{i}]"
+        if not check_keys(st, "evo-stage", loc, f):
+            continue
+        if "version" in st:
+            ver = st["version"]
+            if not (isinstance(ver, str) and ver.strip()):
+                f.add(loc + ".version", "must be a non-empty string")
+            elif len(ver) > EVO_VERSION_MAX:
+                f.add(loc + ".version", f"{len(ver)} characters, max {EVO_VERSION_MAX}")
+            elif ver.strip().lower() in seen_versions:
+                f.add(loc + ".version", f"duplicate evolution stage version '{ver}'")
+            else:
+                seen_versions.add(ver.strip().lower())
+        for k, most in (("label", EVO_LABEL_MAX), ("idea", EVO_IDEA_MAX),
+                        ("breaks", EVO_BREAKS_MAX), ("fixes_from_prev", EVO_FIXES_MAX)):
+            if k in st:
+                validate_max_text(f"{loc}.{k}", st[k], most, f)
+        if "scenario" in st and not known(st["scenario"], ctx["scenarios"]):
+            f.add(loc + ".scenario", f"unknown scenario {json.dumps(st['scenario'])}")
+        validate_evidence_refs(loc, st, "evolution stage", ctx, f)
+
+
+def validate_lenses(doc, ctx, f):
+    lenses = doc.get("lenses")
+    if lenses is None:
+        return
+    if not (isinstance(lenses, list) and lenses):
+        f.add("lenses", "must be a non-empty list of lenses")
+        return
+    seen = set()
+    for i, ln in enumerate(lenses):
+        loc = f"lenses[{i}]"
+        if not check_keys(ln, "lens", loc, f):
+            continue
+        if "id" in ln:
+            lid = ln["id"]
+            if not (isinstance(lid, str) and ID_RX.match(lid)):
+                f.add(loc + ".id", "must match [a-z][a-z0-9_-]*")
+            elif lid in seen:
+                f.add(loc + ".id", f"duplicate lens id '{lid}'")
+            else:
+                seen.add(lid)
+                loc = f"lens '{lid}'"
+        if "kind" in ln and not (isinstance(ln["kind"], str) and ln["kind"] in LENS_KINDS):
+            f.add(loc + ".kind", f"must be one of {', '.join(LENS_KINDS)}")
+        for k, most in (("label", LENS_LABEL_MAX), ("question", LENS_QUESTION_MAX),
+                        ("impact", LENS_IMPACT_MAX), ("mitigation", LENS_MITIGATION_MAX)):
+            if k in ln:
+                validate_max_text(f"{loc}.{k}", ln[k], most, f)
+        if "severity" in ln and not (isinstance(ln["severity"], str) and ln["severity"] in SEVERITIES):
+            f.add(loc + ".severity", f"must be one of {', '.join(SEVERITIES)}")
+        if "scenario" in ln and not known(ln["scenario"], ctx["scenarios"]):
+            f.add(loc + ".scenario", f"unknown scenario {json.dumps(ln['scenario'])}")
+        validate_evidence_refs(loc, ln, "lens", ctx, f)
 
 
 def check_system_budget(ctx, tier, f):
@@ -1211,6 +1481,9 @@ def prose_fields(doc):
                 continue
             for k in ("t", "d", "time"):
                 yield f"{loc} step {j}.{k}", st.get(k), False
+            for ci, co in enumerate(seq(st.get("callouts"))):
+                if isinstance(co, dict):
+                    yield f"{loc} step {j}.callouts[{ci}].text", co.get("text"), False
             for k, a in enumerate(seq(st.get("do"))):
                 if not (isinstance(a, list) and a and isinstance(a[0], str) and a[0] in ACTIONS):
                     continue
@@ -1263,6 +1536,7 @@ def prose_fields(doc):
     for loc, n in system_nodes(system.get("items")):
         yield loc + ".label", n.get("label"), False
         yield loc + ".sub", n.get("sub"), False
+        yield loc + ".callout", n.get("callout"), False
     for loc, n in system_nodes(system.get("items")):
         a = obj(n.get("about"))
         for k in ("does", "takes", "gives", "why"):
@@ -1274,6 +1548,43 @@ def prose_fields(doc):
     for i, st in enumerate(seq(system.get("journey"))):
         yield f"system.journey[{i}].title", obj(st).get("title"), False
         yield f"system.journey[{i}].why", obj(st).get("why"), False
+    for i, aid in enumerate(seq(doc.get("visual_aids"))):
+        if not isinstance(aid, dict):
+            continue
+        loc = f"visual_aids[{i}]"
+        yield loc + ".title", aid.get("title"), False
+        yield loc + ".caption", aid.get("caption"), False
+        kind = aid.get("kind")
+        if kind == "analogy":
+            yield loc + ".anchor", aid.get("anchor"), False
+            yield loc + ".breaks_when", aid.get("breaks_when"), False
+            for j, mp in enumerate(seq(aid.get("maps"))):
+                if isinstance(mp, dict):
+                    yield f"{loc}.maps[{j}].familiar", mp.get("familiar"), False
+                    yield f"{loc}.maps[{j}].concept", mp.get("concept"), False
+        elif kind == "contrast":
+            for side_key in ("before", "after"):
+                side = obj(aid.get(side_key))
+                for k in ("label", "state", "outcome"):
+                    yield f"{loc}.{side_key}.{k}", side.get(k), False
+                for j, item in enumerate(seq(side.get("visual"))):
+                    yield f"{loc}.{side_key}.visual[{j}]", item, False
+        elif kind == "cards":
+            for j, card in enumerate(seq(aid.get("cards"))):
+                if isinstance(card, dict):
+                    for k in ("label", "summary", "visual", "highlight"):
+                        yield f"{loc}.cards[{j}].{k}", card.get(k), False
+    evo = obj(doc.get("evolution"))
+    yield "evolution.title", evo.get("title"), False
+    yield "evolution.caption", evo.get("caption"), False
+    for i, st in enumerate(seq(evo.get("stages"))):
+        if isinstance(st, dict):
+            for k in ("label", "idea", "breaks", "fixes_from_prev"):
+                yield f"evolution.stages[{i}].{k}", st.get(k), False
+    for i, ln in enumerate(seq(doc.get("lenses"))):
+        if isinstance(ln, dict):
+            for k in ("label", "question", "impact", "mitigation"):
+                yield f"lenses[{i}].{k}", ln.get(k), False
 
 
 def tldr_fields(doc):
@@ -1346,6 +1657,37 @@ def check_jargon(doc, ctx, f):
         a = obj(n.get("about"))
         for k in ("does", "takes", "gives", "why"):
             jargon_in(f"{loc}.about.{k}", a.get(k), "part card", plain, f)
+        jargon_in(f"{loc}.callout", n.get("callout"), "part callout", plain, f)
+    for s in seq(doc.get("scenarios")):
+        if not isinstance(s, dict):
+            continue
+        for j, st in enumerate(seq(s.get("steps"))):
+            if not isinstance(st, dict):
+                continue
+            for ci, co in enumerate(seq(st.get("callouts"))):
+                if isinstance(co, dict):
+                    jargon_in(f"scenario {s.get('id')} step {j}.callouts[{ci}].text",
+                              co.get("text"), "step callout", plain, f)
+    for i, aid in enumerate(seq(doc.get("visual_aids"))):
+        if not isinstance(aid, dict):
+            continue
+        loc = f"visual_aids[{i}]"
+        jargon_in(loc + ".title", aid.get("title"), "visual aid title", plain, f)
+        if aid.get("kind") == "contrast":
+            for side_key in ("before", "after"):
+                jargon_in(f"{loc}.{side_key}.label", obj(aid.get(side_key)).get("label"), "contrast label", plain, f)
+        elif aid.get("kind") == "cards":
+            for j, card in enumerate(seq(aid.get("cards"))):
+                if isinstance(card, dict):
+                    jargon_in(f"{loc}.cards[{j}].label", card.get("label"), "visual card label", plain, f)
+    evo = obj(doc.get("evolution"))
+    jargon_in("evolution.title", evo.get("title"), "evolution title", plain, f)
+    for i, st in enumerate(seq(evo.get("stages"))):
+        if isinstance(st, dict):
+            jargon_in(f"evolution.stages[{i}].label", st.get("label"), "evolution stage label", plain, f)
+    for i, ln in enumerate(seq(doc.get("lenses"))):
+        if isinstance(ln, dict):
+            jargon_in(f"lenses[{i}].label", ln.get("label"), "lens label", plain, f)
     for i, o in enumerate(seq(doc.get("outline"))):
         for j, ln in enumerate(seq(obj(o).get("lines"))):
             jargon_in(f"outline[{i}].lines[{j}].says", obj(ln).get("says"), "outline sentence", plain, f)
@@ -1594,7 +1936,11 @@ def check_budget(ctx, states, tier, f):
         if len(sts) > b["steps"]:
             f.add(f"scenario {sid}", f"over budget ({tier}): {len(sts)} steps incl. inherited, "
                                      f"max {b['steps']}")
-    for c in seq(ctx["doc"].get("checks")):
+    checks = seq(ctx["doc"].get("checks"))
+    if tier == "light" and len(checks) > LIGHT_CHECKS_MAX:
+        f.add("checks", f"over budget (light): {len(checks)} checks, max {LIGHT_CHECKS_MAX}; "
+                        "keep 1-2 micro-predictions or use --tier heavy")
+    for c in checks:
         if isinstance(c, dict) and known(c.get("scenario"), states) and is_int(c.get("step")) \
                 and c["step"] >= len(states[c["scenario"]]):
             f.add("checks", f"step {c['step']} is past the end of scenario {c['scenario']}")
@@ -1614,10 +1960,43 @@ def check_budget(ctx, states, tier, f):
     diagrams = seq(ctx["doc"].get("diagrams"))
     if len(diagrams) > DIAGRAM_BUDGET[tier]:
         f.add("diagrams", f"over budget ({tier}): {len(diagrams)} diagrams, max {DIAGRAM_BUDGET[tier]}")
+    aids = seq(ctx["doc"].get("visual_aids"))
+    if len(aids) > VISUAL_AID_BUDGET[tier]:
+        f.add("visual_aids", f"over budget ({tier}): {len(aids)} visual aids, max {VISUAL_AID_BUDGET[tier]}"
+              + ("; keep the clearest ones or use --tier heavy" if tier == "light" else ""))
+    evo_stages = seq(obj(ctx["doc"].get("evolution")).get("stages"))
+    if len(evo_stages) > EVOLUTION_BUDGET[tier]:
+        f.add("evolution.stages", f"over budget ({tier}): {len(evo_stages)} stages, max {EVOLUTION_BUDGET[tier]}"
+              + ("; keep 2-3 stages or use --tier heavy" if tier == "light" else ""))
+    lenses = seq(ctx["doc"].get("lenses"))
+    if len(lenses) > LENS_BUDGET[tier]:
+        f.add("lenses", f"over budget ({tier}): {len(lenses)} lenses, max {LENS_BUDGET[tier]}"
+              + ("; keep the highest-impact ones or use --tier heavy" if tier == "light" else ""))
     if tier == "light":
-        for k in ("compare", "checks"):
-            if ctx["doc"].get(k):
-                f.note(f"{k} is a heavy-tier field; the light renderer ignores it")
+        if ctx["doc"].get("compare"):
+            f.note("compare is a heavy-tier field; the light renderer ignores it")
+
+
+def check_working_memory(doc, states, f):
+    """Non-blocking working-memory hints when a visual chunk or step activates > WORKING_MEMORY_MAX items."""
+    system = doc.get("system")
+    if isinstance(system, dict):
+        top_items = system.get("items")
+        if isinstance(top_items, list) and len(top_items) > WORKING_MEMORY_MAX:
+            f.note(f"working memory: system map has {len(top_items)} top-level items "
+                   f"(recommended <= {WORKING_MEMORY_MAX} per visual chunk)")
+        for _, n in system_nodes(top_items):
+            if "items" in n and isinstance(n["items"], list) and len(n["items"]) > WORKING_MEMORY_MAX:
+                f.note(f"working memory: system group '{n.get('id')}' has {len(n['items'])} items "
+                       f"(recommended <= {WORKING_MEMORY_MAX} per visual chunk)")
+    for sid, sts in states.items():
+        for st in sts:
+            if st.get("inherited"):
+                continue
+            active = st.get("active") or []
+            if len(active) > WORKING_MEMORY_MAX:
+                f.note(f"working memory: scenario {sid} step {st['origin_step']} activates {len(active)} nodes "
+                       f"(recommended <= {WORKING_MEMORY_MAX} active elements per step)")
 
 
 # ---------------------------------------------------------------- evidence
@@ -1722,6 +2101,7 @@ def run_checks(doc, ctx, f, tier, repo, rev):
     if not structural:
         states = reduce_all(ctx, f)
         check_expectations(ctx, states, f)
+        check_working_memory(doc, states, f)
     check_prose(doc, ctx["numbers"], f)
     check_jargon(doc, ctx, f)
     check_budget(ctx, states, tier, f)
@@ -1883,7 +2263,15 @@ def md_text(value, numbers):
     s = text_en(value) if value is not None else ""
     s = PLACEHOLDER_RX.sub(lambda m: fmt_number(numbers[m.group(1)]) if m.group(1) in numbers
                            else m.group(0), s)
-    return s.replace("|", "\\|").replace("\n", " ").strip()
+    return s.replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
+
+
+def md_code(text):
+    """Wrap inline code in a backtick fence longer than any embedded run."""
+    s = str(text)
+    ticks = "`" * (max((len(m) for m in re.findall(r"`+", s)), default=0) + 1)
+    pad = " " if s.startswith("`") or s.endswith("`") else ""
+    return f"{ticks}{pad}{s}{pad}{ticks}"
 
 
 def md_value(v):
@@ -2020,9 +2408,12 @@ MD_SECTION_ANSWERS = {
     "Terms": "the words a reader outside the module needs",
     "System map": "how the parts group and connect, and the journey through them in order",
     "The parts": "what each part does, what goes in and out, why it exists and where to read more",
+    "Visual mental models": "analogies, before/after contrasts and stepped concept cards that anchor the flow",
     "Diagrams": "the flow at a glance, as diagrams",
     "Workflow outline": "the code path as pseudocode, each line linked to its step",
     "Map": "which boxes the scenarios use, their role and where they live in the code",
+    "Solution evolution": "how the design evolves stage by stage, where each version breaks and what the next fixes",
+    "Stress-test lenses": "real-world security, concurrency, UX, scale, failure and ops stress tests",
     "Decision": "which option was chosen, against what, and when to revisit it",
     "Numbers": "every number on the page and what backs it",
     "Code reference": "every function and class in the files behind the page: lines, purpose, who uses it",
@@ -2119,6 +2510,10 @@ def render_system_md(doc, numbers):
         ev = ", ".join(describe_evidence_md(e, doc) for e in ln.get("ev") or []) or "*inferred*"
         out.append(f"| {labels.get(ln['from'])} | {labels.get(ln['to'])} | "
                    f"{md_text(ln.get('label'), numbers) if ln.get('label') else ''} | {ln.get('style') or 'call'} | {ev} |")
+    part_callouts = [(labels.get(n["id"]), md_text(n["callout"], numbers))
+                     for _, n in system_nodes(system.get("items")) if n.get("callout")]
+    if part_callouts:
+        out += [""] + [f"- **{lbl}** — {co}" for lbl, co in part_callouts]
     return out
 
 
@@ -2138,7 +2533,10 @@ def render_parts_md(doc, numbers):
         out += [f"### {md_text(n.get('label'), numbers)}", ""]
         if n.get("sub"):
             out += [f"*{md_text(n['sub'], numbers)}*", ""]
-        out += [f"- **What it does:** {md_text(a.get('does'), numbers)}"]
+        does_line = f"- **What it does:** {md_text(a.get('does'), numbers)}"
+        if n.get("callout"):
+            does_line += f" — {md_text(n['callout'], numbers)}"
+        out += [does_line]
         for key, head in (("takes", "Takes in"), ("gives", "Hands on"), ("why", "Why it exists")):
             if a.get(key):
                 out.append(f"- **{head}:** {md_text(a[key], numbers)}")
@@ -2150,6 +2548,81 @@ def render_parts_md(doc, numbers):
             out.append(f"- **Go deeper:** [{title}](../{o['page']}/explain.md)")
         out.append("")
     return out[:-1] if out[-1] == "" else out
+
+
+def render_visual_aids_md(doc, numbers):
+    aids = doc.get("visual_aids")
+    if not aids:
+        return []
+    out = ["", "## Visual mental models"]
+    for aid in aids:
+        out += ["", f"### {md_text(aid.get('title'), numbers)}"]
+        if aid.get("caption"):
+            out += ["", md_text(aid["caption"], numbers)]
+        kind = aid.get("kind")
+        if kind == "analogy":
+            out += ["", f"**Mental model:** {md_text(aid.get('anchor'), numbers)}", "",
+                    "| familiar | concept |", "|---|---|"]
+            for mp in aid.get("maps") or []:
+                out.append(f"| {md_text(mp.get('familiar'), numbers)} | {md_text(mp.get('concept'), numbers)} |")
+            if aid.get("breaks_when"):
+                out += ["", f"*Where this analogy breaks:* {md_text(aid['breaks_when'], numbers)}"]
+        elif kind == "contrast":
+            out += ["", "| | state | outcome | visual |", "|---|---|---|---|"]
+            for side_key in ("before", "after"):
+                side = aid.get(side_key) or {}
+                vis = " · ".join(md_code(md_text(v, numbers)) for v in side.get("visual") or [])
+                out.append(f"| **{md_text(side.get('label'), numbers)}** | {md_text(side.get('state'), numbers)} | "
+                           f"{md_text(side.get('outcome'), numbers)} | {vis} |")
+        elif kind == "cards":
+            out += ["", "| # | card | summary | visual | takeaway |", "|---|---|---|---|---|"]
+            for idx, card in enumerate(aid.get("cards") or [], 1):
+                vis = md_code(md_text(card["visual"], numbers)) if card.get("visual") else ""
+                hl = md_text(card["highlight"], numbers) if card.get("highlight") else ""
+                out.append(f"| {idx} | **{md_text(card.get('label'), numbers)}** | "
+                           f"{md_text(card.get('summary'), numbers)} | {vis} | {hl} |")
+        ev = ", ".join(describe_evidence_md(e, doc) for e in aid.get("ev") or []) or "*inferred*"
+        out += ["", f"Evidence: {ev}"]
+    return out
+
+
+def render_evolution_md(doc, numbers):
+    evo = doc.get("evolution")
+    if not evo:
+        return []
+    out = ["", "## Solution evolution"]
+    if evo.get("title"):
+        out += ["", f"**{md_text(evo['title'], numbers)}**"]
+    if evo.get("caption"):
+        out += ["", md_text(evo["caption"], numbers)]
+    out += ["", "| version | stage | changes from previous | idea | where it breaks | scenario | evidence |",
+            "|---|---|---|---|---|---|---|"]
+    for st in evo.get("stages") or []:
+        fixes = md_text(st["fixes_from_prev"], numbers) if st.get("fixes_from_prev") else "—"
+        breaks = md_text(st["breaks"], numbers) if st.get("breaks") else "*holds up*"
+        sc = f"`{st['scenario']}`" if st.get("scenario") else ""
+        ev = ", ".join(describe_evidence_md(e, doc) for e in st.get("ev") or []) or "*inferred*"
+        out.append(f"| {md_code(md_text(st.get('version'), {}))} | **{md_text(st.get('label'), numbers)}** | "
+                   f"{fixes} | {md_text(st.get('idea'), numbers)} | {breaks} | {sc} | {ev} |")
+    return out
+
+
+def render_lenses_md(doc, numbers):
+    lenses = doc.get("lenses")
+    if not lenses:
+        return []
+    out = ["", "## Stress-test lenses", "",
+           "| lens | kind | severity | question | impact | mitigation | scenario | evidence |",
+           "|---|---|---|---|---|---|---|---|"]
+    for ln in lenses:
+        sev = ln.get("severity") or "—"
+        mit = md_text(ln["mitigation"], numbers) if ln.get("mitigation") else "—"
+        sc = f"`{ln['scenario']}`" if ln.get("scenario") else ""
+        ev = ", ".join(describe_evidence_md(e, doc) for e in ln.get("ev") or []) or "*inferred*"
+        out.append(f"| **{md_text(ln.get('label'), numbers)}** | `{ln.get('kind', '')}` | {sev} | "
+                   f"{md_text(ln.get('question'), numbers)} | {md_text(ln.get('impact'), numbers)} | "
+                   f"{mit} | {sc} | {ev} |")
+    return out
 
 
 def render_outline_md(doc, ctx, numbers):
@@ -2194,7 +2667,8 @@ def render_markdown(doc, ctx, states, tier, reference=None):
              "| generated | `100x flow build` from `scenario.json`; regenerate it, do not edit |"]
     top, lines = lines, []
     lines += render_context_md(doc, ctx, numbers) + render_terms_md(doc, numbers) \
-        + render_system_md(doc, numbers) + render_parts_md(doc, numbers) + render_diagrams_md(doc, numbers) + render_outline_md(doc, ctx, numbers)
+        + render_system_md(doc, numbers) + render_parts_md(doc, numbers) \
+        + render_visual_aids_md(doc, numbers) + render_diagrams_md(doc, numbers) + render_outline_md(doc, ctx, numbers)
     lines += ["", "## Map", "", "| node | role | code |", "|---|---|---|"]
     for nid, n in ctx["nodes"].items():
         ref = f"`{n['ref']}`" if n.get("ref") else ""
@@ -2226,6 +2700,13 @@ def render_markdown(doc, ctx, states, tier, reference=None):
                 what += f" {md_text(step.get('d'), numbers)}"
             if step.get("time"):
                 what += f" ({md_text(step.get('time'), numbers)})"
+            if step.get("callouts"):
+                co_parts = []
+                for co in step["callouts"]:
+                    n_obj = ctx["nodes"].get(co["node"])
+                    n_label = md_text(n_obj.get("label"), numbers) if isinstance(n_obj, dict) else co["node"]
+                    co_parts.append(f"{n_label}: {md_text(co.get('text'), numbers)}")
+                what += f" Callouts: {'; '.join(co_parts)}"
             ev = ", ".join(describe_evidence_md(e, doc) for e in step.get("ev") or []) or "*inferred*"
             if step.get("ev") and step.get("tag") == "inferred":
                 ev += " · *inferred*"
@@ -2234,6 +2715,12 @@ def render_markdown(doc, ctx, states, tier, reference=None):
             code = s["steps"][st["origin_step"]].get("code")
             if code:
                 lines += ["", f"Step {st['step'] + 1}:", "", "```"] + code + ["```"]
+        if ctx.get("layout") == "readable":
+            for c in seq(doc.get("checks")):
+                if isinstance(c, dict) and c.get("scenario") == sid and is_int(c.get("step")):
+                    lines += ["", f"> **Predict (step {c['step'] + 1}):** {md_text(c.get('q'), numbers)} — "
+                                  f"*Answer:* {md_text(c.get('answer'), numbers)}"]
+    lines += render_evolution_md(doc, numbers) + render_lenses_md(doc, numbers)
     dec = doc.get("decision")
     if dec:
         lines += ["", "## Decision", "", "| option | solves it | pros | cons |", "|---|---|---|---|"]
@@ -2280,11 +2767,14 @@ def contents_answers(doc, ctx, reference=None):
     """What each `##` section of explain.md answers, in the order render_markdown writes them."""
     answers = [MD_SECTION_ANSWERS[k] for k, present in (
         ("Before you watch", doc.get("context")), ("Terms", doc.get("terms")),
-        ("System map", doc.get("system")), ("The parts", has_about(doc)), ("Diagrams", doc.get("diagrams")), ("Workflow outline", doc.get("outline")), ("Map", True))
+        ("System map", doc.get("system")), ("The parts", has_about(doc)),
+        ("Visual mental models", doc.get("visual_aids")), ("Diagrams", doc.get("diagrams")),
+        ("Workflow outline", doc.get("outline")), ("Map", True))
         if present]
     answers += [f"{s.get('kind')} scenario `{sid}`: each step, what it changes and its evidence"
                 for sid, s in ctx["scenarios"].items()]
     return answers + [MD_SECTION_ANSWERS[k] for k, present in (
+        ("Solution evolution", doc.get("evolution")), ("Stress-test lenses", doc.get("lenses")),
         ("Decision", doc.get("decision")), ("Numbers", ctx["numbers"]),
         ("Code reference", reference)) if present]
 
@@ -2314,8 +2804,8 @@ def run_build(path, tier, out_dir, assets_dir, repo=None):
     return 0
 
 
-def starter(slug):
-    return {
+def starter(slug, with_evolution=False):
+    doc = {
         "schema": SCHEMA, "tier": "light",
         "title": {"en": f"{slug}: what happens, what can go wrong, what fixes it"},
         "subject": {"kind": "concept", "lede": {"en": "One sentence: what this explains and for whom."}},
@@ -2337,9 +2827,25 @@ def starter(slug):
              "do": [["db.read", "db", "row"], ["reply", "api", "client", "200 OK"]],
              "tag": "inferred"}]}],
     }
+    if with_evolution:
+        doc["evolution"] = {
+            "title": {"en": "How the design evolves"},
+            "caption": {"en": "Replace: why the first version breaks and what the next version fixes."},
+            "stages": [
+                {"version": "v1", "label": {"en": "First attempt"},
+                 "idea": {"en": "Replace: the simplest version that handles the happy path."},
+                 "breaks": {"en": "Replace: what breaks under edge cases or load."},
+                 "scenario": "happy", "tag": "inferred"},
+                {"version": "v2", "label": {"en": "Fixed design"},
+                 "fixes_from_prev": {"en": "Replace: what changes from the first attempt."},
+                 "idea": {"en": "Replace: the change that prevents the failure above."},
+                 "scenario": "happy", "tag": "inferred"},
+            ],
+        }
+    return doc
 
 
-def run_new(slug, out, force):
+def run_new(slug, out, force, with_evolution=False):
     if safe_record_name(slug, "flow new") is None:
         return 2
     if not SLUG_RX.match(slug):
@@ -2350,7 +2856,8 @@ def run_new(slug, out, force):
         print(f"flow new: {target} exists (pass --force to overwrite)", file=sys.stderr)
         return 2
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(starter(slug), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(starter(slug, with_evolution=with_evolution), indent=2, ensure_ascii=False) + "\n",
+                      encoding="utf-8")
     print(f"flow new: wrote {target}")
     return 0
 
@@ -2403,6 +2910,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("new", help="write a starter scenario.json")
     p.add_argument("slug"); p.add_argument("--out"); p.add_argument("--force", action="store_true")
+    p.add_argument("--evolution", action="store_true", help="include an opt-in starter evolution ladder")
     p = sub.add_parser("check", help="check a scenario against the code and the reducer")
     p.add_argument("file"); p.add_argument("--tier", choices=TIERS)
     p.add_argument("--repo", default=".", help="git clone the evidence cites (default: .)")
@@ -2419,7 +2927,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.cmd == "new":
-            return run_new(a.slug, a.out, a.force)
+            return run_new(a.slug, a.out, a.force, a.evolution)
         if a.cmd == "check":
             return run_check(a.file, a.tier, a.repo, a.rev, a.json)
         if a.cmd == "links":

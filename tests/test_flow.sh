@@ -92,6 +92,12 @@ expect_bad diagram-bad-mermaid  "diagram 'read': participant 'A' used before a \
 expect_bad tldr-too-long        "tldr.how: keep it to one sentence: 219 characters, max 200"
 expect_bad tldr-jargon          "tldr.how: jargon in tldr: 'getNote': add it to terms or say it in plain words"
 expect_bad mindmap-two-roots    "diagram 'parts': mindmap has more than one root: 'Storage' is not indented deeper than the root 'root((Notes))'"
+# explain-cognitive-learning/AC-3 explain-cognitive-learning/AC-4 explain-cognitive-learning/AC-6 explain-cognitive-learning/AC-7 explain-cognitive-learning/AC-8
+expect_bad callout-unknown-node     "unknown node 'cachee'"
+expect_bad visual-aid-uncited       "visual aid has no evidence: cite ev ids or tag it inferred"
+expect_bad light-checks-over-budget "over budget (light): 3 checks, max 2; keep 1-2 micro-predictions or use --tier heavy"
+expect_bad evolution-too-few        "must be a list of at least 2 stages"
+expect_bad lens-bad-kind            "must be one of security, concurrency, ux, scale, failure, ops"
 
 echo "--- context, terms, outline, origin, step code: what passes and what does not"
 # mut <name> <python statement on d>: the example with one change, written to $TMP/<name>.json
@@ -728,6 +734,333 @@ grep -q '| \[The parts\](#the-parts) |' "$TREE/two-phase-commit/explain.md" && o
 grep -q '\[Inside the coordinator\](../inside-the-coordinator/explain.md)' "$TREE/two-phase-commit/explain.md" && ok "  a card links to its page in explain.md" || bad "  no link from the card to its page in explain.md"
 grep -q '^\[← ' "$TREE/inside-the-coordinator/explain.md" && ok "  the deeper page links back in explain.md" || bad "  no way back in the deeper page's explain.md"
 
+echo "--- cognitive & visual learning: callouts, visual_aids, working memory, light checks, evolution, lenses, XSS"
+# explain-cognitive-learning/AC-7: opt-in flow new --evolution
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if "evolution" not in d else 1)' "$TMP/new/demo-flow.json" \
+  && ok "default flow new omits evolution" || bad "default flow new unexpectedly includes evolution"
+run 0 "flow new --evolution writes an opt-in starter" new demo-evo --evolution --out "$TMP/new/demo-evo.json"
+run 0 "flow new --evolution starter passes check" check "$TMP/new/demo-evo.json"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); st=d.get("evolution",{}).get("stages",[]); sys.exit(0 if len(st)==2 and st[0]["version"]=="v1" and st[1]["version"]=="v2" else 1)' "$TMP/new/demo-evo.json" \
+  && ok "  --evolution starter has a 2-stage v1/v2 evolution block" || bad "  --evolution starter shape"
+python3 - "$TMP/starter-site/index.html" "$TMP/starter-site/explain.md" <<'E' && ok "  page without evolution emits zero evolution payload or markdown" || bad "  evolution leaked onto starter page"
+import json, re, sys
+page, md = open(sys.argv[1]).read(), open(sys.argv[2]).read()
+data = json.loads(re.search(r'<script type="application/json" id="flow-data">(.*?)</script>', page, re.S).group(1))
+assert "evolution" not in data["scenario"], "evolution key in flow-data"
+assert "id=\"sec-evolution\"" not in page and "Solution evolution" not in md, "evolution leaked"
+E
+
+# explain-cognitive-learning/AC-3: step.callouts & sys-part.callout
+mut co-ok 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":"cache","text":{"en":"Empty cache sends the read to storage.","ja":"空なので保管先へ進む"}},{"node":"api","text":"TTL is {{cache_ttl}}."}]'
+run 0 "valid step.callouts (1-3, bilingual, placeholder) passes" check "$TMP/co-ok.json" --repo "$REPO"
+has "0 finding(s)"
+mut co-empty 'd["scenarios"][0]["steps"][0]["callouts"]=[]'
+run 1 "empty step.callouts [] is rejected" check "$TMP/co-empty.json" --repo "$REPO"
+has "must be a list of 1-3 callouts"; count "FINDING" 1
+mut co-four 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":n,"text":"Note."} for n in ("reader","editor","api","cache")]'
+run 1 "4 step.callouts exceeds max 3" check "$TMP/co-four.json" --repo "$REPO"
+has "must be a list of 1-3 callouts"; count "FINDING" 1
+mut co-dup 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":"cache","text":"First."},{"node":"cache","text":"Second."}]'
+run 1 "duplicate node in step.callouts is rejected" check "$TMP/co-dup.json" --repo "$REPO"
+has "duplicate callout for node 'cache'"; count "FINDING" 1
+mut co-long 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":"cache","text":"x"*101}]'
+run 1 "step.callout over 100 chars is rejected" check "$TMP/co-long.json" --repo "$REPO"
+has "101 characters, max 100"; count "FINDING" 1
+mut co-num 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":"cache","text":"Waits 5 seconds."}]'
+run 1 "bare number in step.callout is rejected" check "$TMP/co-num.json" --repo "$REPO"
+has "bare number '5' in prose"; count "FINDING" 1
+mut co-jargon 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":"cache","text":"Calls getNote here."}]'
+run 1 "jargon in step.callout is rejected" check "$TMP/co-jargon.json" --repo "$REPO"
+has "jargon in step callout: 'getNote'"; count "FINDING" 1
+mut co-key 'd["scenarios"][0]["steps"][0]["callouts"]=[{"node":"cache","text":"Ok.","txt":"typo"}]'
+run 1 "unknown key in step.callout suggests did-you-mean" check "$TMP/co-key.json" --repo "$REPO"
+has "unknown key 'txt' (did you mean 'text'?)"; count "FINDING" 1
+expect_sys part-callout-long   's["items"][0]["items"][0]["callout"] = "x" * 81'                  "81 characters, max 80"
+expect_sys part-callout-num    's["items"][0]["items"][0]["callout"] = "Holds 7 items."'          "bare number '7' in prose"
+expect_sys part-callout-jargon 's["items"][0]["items"][0]["callout"] = "Runs getNote first."'     "jargon in part callout: 'getNote'"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["system"]["items"][0]["items"][0]["callout"]="Routes every read and edit."; json.dump(d, open(sys.argv[2], "w"))' "$SYS/module-notes.json" "$TMP/sys-part-callout-ok.json"
+run 0 "valid sys-part.callout passes" check "$TMP/sys-part-callout-ok.json" --repo "$REPO"
+has "0 finding(s)"
+
+# explain-cognitive-learning/AC-4: visual_aids (analogy, contrast, cards)
+python3 - "$EX" "$TMP/va-base.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["visual_aids"] = [
+    {"id": "desk-copy", "kind": "analogy", "title": "Cache as a sticky note",
+     "anchor": "A sticky note saves walking to the filing cabinet until someone edits the file.",
+     "maps": [{"familiar": "Sticky note", "concept": "Cache entry"},
+              {"familiar": "Filing cabinet", "concept": "Database row"}],
+     "breaks_when": "When every read checks a fresh version token first.",
+     "caption": "Matches the stale write-back window of {{cache_ttl}}.", "ev": ["e-cache-get"]},
+    {"id": "before-after", "kind": "contrast", "title": "Plain write versus guarded write",
+     "before": {"label": "Plain fill", "state": "Slow read writes an old copy over the cache.",
+                "outcome": "Readers see stale text until expiry.", "visual": ["read old", "edit new", "cache old"]},
+     "after": {"label": "Guarded fill", "state": "Slow read checks the database version before writing.",
+               "outcome": "Stale copy is dropped instead of cached.", "visual": ["read old", "edit new", "skip stale"]},
+     "ev": ["e-fill-if-fresh"]},
+    {"id": "three-steps", "kind": "cards", "title": "How the stale window forms",
+     "cards": [
+         {"label": "Miss", "summary": "Slow read misses cache and reads the old row.", "visual": "GET -> miss -> DB", "highlight": "Holds old value"},
+         {"label": "Edit", "summary": "Concurrent edit saves the new row and clears cache.", "visual": "PATCH -> DB -> del"},
+         {"label": "Overwrite", "summary": "Slow read finishes and writes the old row back.", "visual": "cache.set(old)", "highlight": "Stale until expiry"},
+     ], "tag": "inferred"},
+]
+json.dump(d, open(sys.argv[2], "w"))
+E
+run 0 "visual_aids with analogy, contrast and cards passes" check "$TMP/va-base.json" --repo "$REPO"
+has "0 finding(s)"
+mut_va() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(d, open(sys.argv[3], "w"))' "$TMP/va-base.json" "$2" "$TMP/va-$1.json"; }
+mut_va empty     'd["visual_aids"] = []'
+run 1 "visual_aids: empty [] rejected" check "$TMP/va-empty.json" --repo "$REPO"
+has "must be a non-empty list of visual aids"; count "FINDING" 1
+mut_va bad-kind  'd["visual_aids"][0]["kind"] = "chart"'
+run 1 "visual_aids: unknown kind rejected" check "$TMP/va-bad-kind.json" --repo "$REPO"
+has "must be one of analogy, contrast, cards"; count "FINDING" 1
+mut_va no-kind   'del d["visual_aids"][0]["kind"]'
+run 1 "visual_aids: missing kind rejected" check "$TMP/va-no-kind.json" --repo "$REPO"
+has "missing required key 'kind'"; count "FINDING" 1
+mut_va dup-id    'd["visual_aids"][1]["id"] = "desk-copy"'
+run 1 "visual_aids: duplicate id rejected" check "$TMP/va-dup-id.json" --repo "$REPO"
+has "duplicate visual aid id 'desk-copy'"; count "FINDING" 1
+mut_va unk-key   'd["visual_aids"][0]["anchr"] = "x"'
+run 1 "visual_aids: unknown key suggests did-you-mean" check "$TMP/va-unk-key.json" --repo "$REPO"
+has "unknown key 'anchr' (did you mean 'anchor'?)"; count "FINDING" 1
+mut_va bare-num  'd["visual_aids"][0]["anchor"] = "Waits 9 minutes."'
+run 1 "visual_aids: bare number rejected" check "$TMP/va-bare-num.json" --repo "$REPO"
+has "bare number '9' in prose"; count "FINDING" 1
+mut_va jargon    'd["visual_aids"][0]["title"] = "How getNote caches"; d["visual_aids"][1]["before"]["label"] = "Old cacheKey"; d["visual_aids"][2]["cards"][0]["label"] = "Run patchNote"'
+run 1 "visual_aids: jargon in title, contrast label and card label rejected" check "$TMP/va-jargon.json" --repo "$REPO"
+has "jargon in visual aid title: 'getNote'"; has "jargon in contrast label: 'cacheKey'"; has "jargon in visual card label: 'patchNote'"; count "FINDING" 3
+mut_va one-card  'd["visual_aids"][2]["cards"] = d["visual_aids"][2]["cards"][:1]'
+run 1 "visual_aids: cards with 1 item rejected" check "$TMP/va-one-card.json" --repo "$REPO"
+has "must be a list of 2-5 cards"; count "FINDING" 1
+mut_va over-heavy 'd["visual_aids"] = [dict(d["visual_aids"][0], id=f"a{i}") for i in range(7)]'
+run 1 "visual_aids: 7 aids over heavy budget (max 6)" check "$TMP/va-over-heavy.json" --tier heavy --repo "$REPO"
+has "over budget (heavy): 7 visual aids, max 6"; count "FINDING" 1
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["visual_aids"]=[{"id":f"a{i}","kind":"analogy","title":"T","anchor":"A","maps":[{"familiar":"F","concept":"C"}],"tag":"inferred"} for i in range(4)]; json.dump(d, open(sys.argv[2], "w"))' "$LIGHT" "$TMP/va-over-light.json"
+run 1 "visual_aids: 4 aids over light budget (max 3)" check "$TMP/va-over-light.json" --tier light --repo "$REPO"
+has "over budget (light): 4 visual aids, max 3"; count "FINDING" 1
+for idx_val in '0:"not-a-list"' '1:[123]' '2:[{"kind":99}]' '3:[{"id":"a","kind":"analogy","title":"T","anchor":"A","maps":"bad","tag":"inferred"}]'; do
+  i="${idx_val%%:*}"; v="${idx_val#*:}"
+  mut_va "fuzz-$i" "d['visual_aids'] = $v"
+  run 1 "visual_aids wrong-type fuzz #$i exits 1 without traceback" check "$TMP/va-fuzz-$i.json" --repo "$REPO"
+  hasnt "Traceback"
+done
+
+# explain-cognitive-learning/AC-5: working-memory guardrails (non-blocking NOTE, exit 0)
+run 0 "working memory: clean fixture (<=5 items/group, <=5 active/step) emits no NOTE" check "$SYS/module-notes.json" --repo "$REPO"
+hasnt "working memory:"
+python3 - "$SYS/module-notes.json" "$TMP/wm-group.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["system"]["items"] = [{"id": "big", "label": "Big group", "items": [{"id": f"p{i}", "label": f"Part {chr(65+i)}"} for i in range(6)]}, {"id": "sink", "label": "Sink"}]
+d["system"]["links"] = [{"from": "p0", "to": "sink", "tag": "inferred"}]
+json.dump(d, open(sys.argv[2], "w"))
+E
+run 0 "working memory: group with >5 items exits 0 with NOTE" check "$TMP/wm-group.json" --repo "$REPO"
+has "NOTE working memory: system group 'big' has 6 items (recommended <= 5 per visual chunk)"
+python3 - "$SYS/module-notes.json" "$TMP/wm-top.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["system"]["items"] = [{"id": f"t{i}", "label": f"Top {chr(65+i)}"} for i in range(6)]
+d["system"]["links"] = [{"from": "t0", "to": "t1", "tag": "inferred"}]
+json.dump(d, open(sys.argv[2], "w"))
+E
+run 0 "working memory: >5 top-level system.items exits 0 with NOTE" check "$TMP/wm-top.json" --repo "$REPO"
+has "NOTE working memory: system map has 6 top-level items (recommended <= 5 per visual chunk)"
+python3 - "$TMP/wm-step.json" <<'E'
+import json, sys
+nodes = [{"id": f"n{i}", "role": "service", "label": f"Node {chr(65+i)}"} for i in range(6)]
+d = {"schema": 1, "tier": "light", "title": "Working memory step",
+     "subject": {"kind": "concept", "lede": "Activates six nodes in one step."},
+     "nodes": nodes,
+     "scenarios": [{"id": "busy", "kind": "happy", "title": "All at once",
+                    "steps": [{"t": "Fan out to every node", "tag": "inferred",
+                               "do": [["send", "n0", "n1", "a"], ["send", "n1", "n2", "b"],
+                                      ["send", "n2", "n3", "c"], ["send", "n3", "n4", "d"],
+                                      ["send", "n4", "n5", "e"]]}]}]}
+json.dump(d, open(sys.argv[1], "w"))
+E
+run 0 "working memory: step activating >5 nodes exits 0 with NOTE" check "$TMP/wm-step.json"
+has "NOTE working memory: scenario busy step 0 activates 6 nodes (recommended <= 5 active elements per step)"
+
+# explain-cognitive-learning/AC-6: checks in light tier (<=2 passes with no heavy-tier note; compare still notes)
+run 0 "light tier: 2 checks pass with no heavy-tier field note" check "$LIGHT" --tier light --repo "$REPO"
+has "0 finding(s)"; hasnt "checks is a heavy-tier field"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["compare"]=["race","fix-set-if-fresh"]; json.dump(d, open(sys.argv[2], "w"))' "$LIGHT" "$TMP/light-compare.json"
+run 0 "light tier: compare still emits its heavy-tier note while checks does not" check "$TMP/light-compare.json" --tier light --repo "$REPO"
+has "NOTE compare is a heavy-tier field"; hasnt "checks is a heavy-tier field"
+! grep -q '> \*\*Predict (step' "$TMP/real-light/explain.md" \
+  && ok "  classic explain.md does not emit Predict notes" || bad "  classic explain.md leaked Predict notes"
+grep -q '> \*\*Predict (step' "$TMP/site-readable/explain.md" \
+  && ok "  readable explain.md emits Predict notes for checks" || bad "  readable explain.md missing Predict notes"
+
+# explain-cognitive-learning/AC-7: evolution validation (light/heavy budgets, duplicate version, evidence, keys)
+python3 - "$EX" "$TMP/evo-base.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["evolution"] = {
+    "title": "From plain cache fill to guarded fill",
+    "caption": "Each version addresses the failure found in the one before it.",
+    "stages": [
+        {"version": "v1", "label": "Direct cache fill", "idea": "Write every database read back to the cache.",
+         "breaks": "A concurrent edit leaves an old note cached.", "scenario": "race", "ev": ["e-cache-set"]},
+        {"version": "v2", "label": "Version-guarded fill", "fixes_from_prev": "Check the stored version before filling.",
+         "idea": "Skip the cache write when the database moved ahead.", "scenario": "fix-set-if-fresh", "ev": ["e-fill-if-fresh"]},
+    ],
+}
+json.dump(d, open(sys.argv[2], "w"))
+E
+run 0 "valid 2-stage evolution passes" check "$TMP/evo-base.json" --repo "$REPO"
+has "0 finding(s)"
+mut_evo() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(d, open(sys.argv[3], "w"))' "$TMP/evo-base.json" "$2" "$TMP/evo-$1.json"; }
+mut_evo dup-ver  'd["evolution"]["stages"][1]["version"] = "V1"'
+run 1 "evolution: duplicate version (case-insensitive) rejected" check "$TMP/evo-dup-ver.json" --repo "$REPO"
+has "duplicate evolution stage version 'V1'"; count "FINDING" 1
+mut_evo no-ev    'del d["evolution"]["stages"][0]["ev"]'
+run 1 "evolution: missing evidence rejected" check "$TMP/evo-no-ev.json" --repo "$REPO"
+has "evolution stage has no evidence: cite ev ids or tag it inferred"; count "FINDING" 1
+mut_evo bad-sc   'd["evolution"]["stages"][0]["scenario"] = "nope"'
+run 1 "evolution: unknown scenario rejected" check "$TMP/evo-bad-sc.json" --repo "$REPO"
+has 'unknown scenario "nope"'; count "FINDING" 1
+mut_evo unk-key  'd["evolution"]["stagess"] = []'
+run 1 "evolution: unknown key suggests did-you-mean" check "$TMP/evo-unk-key.json" --repo "$REPO"
+has "unknown key 'stagess' (did you mean 'stages'?)"; count "FINDING" 1
+mut_evo over-heavy 'd["evolution"]["stages"] = [dict(d["evolution"]["stages"][0], version=f"v{i+1}") for i in range(5)]'
+run 1 "evolution: 5 stages over heavy budget (max 4)" check "$TMP/evo-over-heavy.json" --tier heavy --repo "$REPO"
+has "over budget (heavy): 5 stages, max 4"; count "FINDING" 1
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["evolution"]={"stages":[{"version":f"v{i+1}","label":"Stage","idea":"Idea","tag":"inferred"} for i in range(4)]}; json.dump(d, open(sys.argv[2], "w"))' "$LIGHT" "$TMP/evo-over-light.json"
+run 1 "evolution: 4 stages over light budget (max 3)" check "$TMP/evo-over-light.json" --tier light --repo "$REPO"
+has "over budget (light): 4 stages, max 3"; count "FINDING" 1
+
+# explain-cognitive-learning/AC-8: lenses validation (kinds, ids, evidence, keys, budgets)
+python3 - "$EX" "$TMP/lens-base.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["lenses"] = [
+    {"id": "stale-read", "kind": "concurrency", "label": "Concurrent edit race",
+     "question": "What happens when an edit lands mid-read?",
+     "impact": "Readers see stale text until expiry.",
+     "mitigation": "Guard the fill with a version check.", "severity": "high",
+     "scenario": "race", "ev": ["e-cache-set"]},
+    {"id": "auth-scope", "kind": "security", "label": "Shared cache key",
+     "question": "Could a private note be served from a shared key?",
+     "impact": "Unauthorized reader sees cached private content.",
+     "mitigation": "Include tenant scope in the cache key.", "severity": "medium", "tag": "inferred"},
+    {"id": "redis-down", "kind": "failure", "label": "Cache outage",
+     "question": "What happens when the cache stops answering?",
+     "impact": "Reads fall back to the database directly.", "tag": "inferred"},
+]
+json.dump(d, open(sys.argv[2], "w"))
+E
+run 0 "valid lenses pass" check "$TMP/lens-base.json" --repo "$REPO"
+has "0 finding(s)"
+mut_ln() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(d, open(sys.argv[3], "w"))' "$TMP/lens-base.json" "$2" "$TMP/ln-$1.json"; }
+mut_ln empty     'd["lenses"] = []'
+run 1 "lenses: empty [] rejected" check "$TMP/ln-empty.json" --repo "$REPO"
+has "must be a non-empty list of lenses"; count "FINDING" 1
+mut_ln dup-id    'd["lenses"][1]["id"] = "stale-read"'
+run 1 "lenses: duplicate id rejected" check "$TMP/ln-dup-id.json" --repo "$REPO"
+has "duplicate lens id 'stale-read'"; count "FINDING" 1
+mut_ln no-ev     'del d["lenses"][0]["ev"]'
+run 1 "lenses: missing evidence rejected" check "$TMP/ln-no-ev.json" --repo "$REPO"
+has "lens has no evidence: cite ev ids or tag it inferred"; count "FINDING" 1
+mut_ln bad-sc    'd["lenses"][0]["scenario"] = "nope"'
+run 1 "lenses: unknown scenario rejected" check "$TMP/ln-bad-sc.json" --repo "$REPO"
+has 'unknown scenario "nope"'; count "FINDING" 1
+mut_ln unk-key   'd["lenses"][0]["mitigaton"] = "x"'
+run 1 "lenses: unknown key suggests did-you-mean" check "$TMP/ln-unk-key.json" --repo "$REPO"
+has "unknown key 'mitigaton' (did you mean 'mitigation'?)"; count "FINDING" 1
+mut_ln over-heavy 'd["lenses"] = [dict(d["lenses"][0], id=f"l{i}") for i in range(7)]'
+run 1 "lenses: 7 lenses over heavy budget (max 6)" check "$TMP/ln-over-heavy.json" --tier heavy --repo "$REPO"
+has "over budget (heavy): 7 lenses, max 6"; count "FINDING" 1
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["lenses"]=[{"id":f"l{i}","kind":"ops","label":"Ops check","question":"What breaks?","impact":"Slow recovery.","tag":"inferred"} for i in range(5)]; json.dump(d, open(sys.argv[2], "w"))' "$LIGHT" "$TMP/ln-over-light.json"
+run 1 "lenses: 5 lenses over light budget (max 4)" check "$TMP/ln-over-light.json" --tier light --repo "$REPO"
+has "over budget (light): 5 lenses, max 4"; count "FINDING" 1
+
+# explain-cognitive-learning/AC-1 AC-2 AC-3 AC-4 AC-6 AC-7 AC-8: full readable cognitive build + explain.md verification
+python3 - "$TMP/pr-stale-readable.json" "$TMP/va-base.json" "$TMP/evo-base.json" "$TMP/lens-base.json" "$TMP/cog-full.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["visual_aids"] = json.load(open(sys.argv[2]))["visual_aids"]
+d["evolution"] = json.load(open(sys.argv[3]))["evolution"]
+d["lenses"] = json.load(open(sys.argv[4]))["lenses"]
+# Add step.callouts on step 0 of scenario 0 (happy) so Watch mode and article mode both render them
+d["scenarios"][0]["steps"][0]["callouts"] = [
+    {"node": "cache", "text": "Cache starts empty so this lookup misses."},
+    {"node": "api", "text": "Service routes the request to cache first."},
+]
+# Add sys-part.callout and a part card (about) on a journey step-1 endpoint (routes/notes/cache)
+def walk(items):
+    for n in items:
+        if n["id"] in ("routes", "notes", "cache"):
+            n["callout"] = f"Key role for {n['id']} on the read path."
+        if n["id"] == "cache":
+            n["about"] = {"does": "Stores recent note copies for fast reads.", "tag": "inferred"}
+        if "items" in n:
+            walk(n["items"])
+walk(d["system"]["items"])
+json.dump(d, open(sys.argv[5], "w"))
+E
+run 0 "full cognitive readable scenario passes check" check "$TMP/cog-full.json" --tier heavy --repo "$REPO"
+has "0 finding(s)"
+run 0 "full cognitive readable scenario builds cleanly" build "$TMP/cog-full.json" --tier heavy --repo "$REPO" --out "$TMP/site-cog-full"
+python3 - "$TMP/site-cog-full/explain.md" "$TMP/site-readable/explain.md" >"$OUT/r.out" 2>&1 <<'E'
+import re, sys
+md = open(sys.argv[1]).read()
+base_md = open(sys.argv[2]).read()
+contents = md[md.index("## Contents"):md.index("## Before you watch")]
+links = re.findall(r"^\| \[(.+?)\]\(#([^)]+)\) \| (.+) \|$", contents, re.M)
+after = re.findall(r"^## (.+)$", md[md.index("## Before you watch"):], re.M)
+assert [t for t, _, _ in links] == after, (links, after)
+for heading in ("Visual mental models", "Solution evolution", "Stress-test lenses"):
+    assert f"## {heading}" in md, heading
+    assert f"## {heading}" not in base_md, f"{heading} leaked when omitted"
+assert md.index("## The parts") < md.index("## Visual mental models") < md.index("## Diagrams")
+assert md.index("## Map") < md.index("## Solution evolution") < md.index("## Stress-test lenses") < md.index("## Decision")
+assert "Callouts: Cache: Cache starts empty so this lookup misses.;" in md, "step.callouts missing from explain.md"
+assert "Key role for cache on the read path." in md, "sys-part.callout missing from explain.md"
+assert "> **Predict (step" in md, "readable checks Predict missing from explain.md"
+print("cog explain.md ok")
+E
+[ $? -eq 0 ] && ok "  full cognitive explain.md aligns Contents, section order, callouts, visual_aids, checks, evolution, lenses" || bad "  full cognitive explain.md contract"
+
+# explain-cognitive-learning/AC-9: XSS / script-tag escaping across all new fields
+python3 - "$TMP/cog-full.json" "$TMP/cog-xss.json" <<'E'
+import json, sys
+d = json.load(open(sys.argv[1]))
+evil = "</script><!--<b>xss</b>"
+d["scenarios"][0]["steps"][0]["callouts"][0]["text"] = "Safe " + evil
+d["visual_aids"][0]["anchor"] = "Anchor " + evil
+d["visual_aids"][0]["maps"][0]["familiar"] = "Map " + evil
+d["evolution"]["stages"][0]["idea"] = "Idea " + evil
+d["lenses"][0]["question"] = "Question " + evil
+def walk(items):
+    for n in items:
+        if n["id"] == "cache":
+            n["callout"] = "Part " + evil
+        if "items" in n:
+            walk(n["items"])
+walk(d["system"]["items"])
+json.dump(d, open(sys.argv[2], "w"))
+E
+run 0 "XSS payload scenario passes check" check "$TMP/cog-xss.json" --tier heavy --repo "$REPO"
+run 0 "XSS payload scenario builds cleanly" build "$TMP/cog-xss.json" --tier heavy --repo "$REPO" --out "$TMP/site-cog-xss"
+python3 - "$TMP/site-cog-xss/index.html" >"$OUT/r.out" 2>&1 <<'E'
+import json, re, sys
+page = open(sys.argv[1]).read()
+raw = re.search(r'<script type="application/json" id="flow-data">(.*?)</script>', page, re.S).group(1)
+assert "</" not in raw and "<!--" not in raw and "<b>xss</b>" not in raw, "unescaped HTML/script in flow-data"
+data = json.loads(raw)["scenario"]
+assert "</script><!--<b>xss</b>" in data["visual_aids"][0]["anchor"]
+assert "</script><!--<b>xss</b>" in data["evolution"]["stages"][0]["idea"]
+assert "</script><!--<b>xss</b>" in data["lenses"][0]["question"]
+assert "</script><!--<b>xss</b>" in data["scenarios"][0]["steps"][0]["callouts"][0]["text"]
+print("xss payload escaped ok")
+E
+[ $? -eq 0 ] && ok "  XSS strings in callouts/visual_aids/evolution/lenses stay escaped in flow-data" || bad "  XSS escaping in flow-data"
+
 echo "--- system map: layout, routing and markup (node)"
 if command -v node >/dev/null 2>&1; then
   node --test "$FIX/system.test.mjs" >"$OUT/r.out" 2>&1
@@ -803,6 +1136,82 @@ if [ -x "$CHROME" ]; then
   done
   "$CHROME" "$NO_NET" --headless=new --disable-gpu --no-first-run --virtual-time-budget=6000 --dump-dom "file://$TREE/two-phase-commit/index.html#card-coord" 2>/dev/null >"$OUT/r.out"
   grep -q '<details class="sys-card" id="card-coord" open' "$OUT/r.out" && ok "  a link to #card-<part> opens that card (the way back from a deeper page)" || bad "  a link to a card does not open it"
+
+  # explain-cognitive-learning/AC-1 AC-2 AC-3 AC-4 AC-6 AC-7 AC-8: full cognitive readable page in Chrome (1280px and 400px)
+  python3 -c 'import sys; p=open(sys.argv[1]).read(); open(sys.argv[2], "w").write(p.replace("</body>", "<script>" + open(sys.argv[3]).read() + "</script></body>"))' "$TMP/site-cog-full/index.html" "$TMP/site-cog-full/index.rd.html" "$FIX/readable-probe.js"
+  for w in 1280 400; do
+    "$CHROME" "$NO_NET" --headless=new --disable-gpu --no-first-run --window-size="$w",900 --virtual-time-budget=6000 --dump-dom "file://$TMP/site-cog-full/index.rd.html" 2>/dev/null \
+      | python3 -c 'import html, re, sys; m = re.search(r"data-readable=\"([^\"]*)\"", sys.stdin.read()); print(html.unescape(m.group(1)) if m else "{}")' >"$OUT/cog-rd.json"
+    cp "$OUT/cog-rd.json" "$OUT/r.out"
+    python3 - "$OUT/cog-rd.json" >>"$OUT/r.out" 2>&1 <<'E' && ok "  cognitive readable page at ${w}px: dual-entry, stepped focus, callouts, visual_aids, checks, evolution, lenses, no overflow" || bad "  cognitive readable page at ${w}px: interactive contract failed"
+import json, sys
+d = json.load(open(sys.argv[1]))
+f = d.get("facts") or {}
+assert d.get("problems") == [], d.get("problems")
+for k in ("entryToggle", "sysFocus", "readableCheckReveal", "evoRail", "lensFilter", "mapFocus"):
+    assert f.get(k) is True, (k, f)
+assert f.get("visualAids") == 3 and f.get("evoStages") == 2 and f.get("lenses") == 3, f
+assert f.get("mapCallouts") == 2 and f.get("rdCallouts", 0) >= 2 and f.get("partCardCallouts", 0) >= 1, f
+E
+  done
+
+  # explain-cognitive-learning/AC-1 AC-2 AC-6 AC-7 AC-8: classic light page has no #entrybar, no evolution/lenses, working .light-reveal and svg.map focus
+  cat >"$TMP/classic-light-probe.js" <<'JS'
+setTimeout(function () {
+  var probs = [], facts = {};
+  var shown = function (el) { return !!el && !el.hidden && !el.closest("[hidden]") && el.getClientRects().length > 0; };
+  if (document.documentElement.getAttribute("data-flow-ok") !== "true") probs.push("no data-flow-ok");
+  if (document.getElementById("entrybar")) probs.push("#entrybar rendered on classic page");
+  if (document.getElementById("delta-strip")) probs.push("#delta-strip rendered on classic page");
+  if (document.getElementById("sec-evolution")) probs.push("#sec-evolution rendered without evolution");
+  if (document.getElementById("sec-lenses")) probs.push("#sec-lenses rendered without lenses");
+  var focusedMaps = document.querySelectorAll(".card-map svg.map.has-focus").length;
+  var edgeOn = document.querySelectorAll(".card-map svg.map path.edge.edge-on").length;
+  facts.focusedMaps = focusedMaps; facts.edgeOn = edgeOn;
+  if (!focusedMaps) probs.push("light card svg.map missing .has-focus");
+  if (!edgeOn) probs.push("light card svg.map missing .edge-on");
+  var rev = document.querySelector(".check.light-check .light-reveal");
+  if (!rev) probs.push("missing .light-reveal on light card with checks");
+  else {
+    var ans = document.getElementById(rev.getAttribute("aria-controls"));
+    if (!ans || rev.getAttribute("aria-expanded") !== "false" || shown(ans)) probs.push("light card check answer not hidden initially");
+    rev.click();
+    if (rev.getAttribute("aria-expanded") !== "true" || !shown(ans)) probs.push("clicking .light-reveal did not reveal answer on light card");
+    rev.click();
+    if (rev.getAttribute("aria-expanded") !== "false" || shown(ans)) probs.push("clicking .light-reveal again did not hide answer on light card");
+    facts.lightReveal = true;
+  }
+  document.documentElement.setAttribute("data-classic-probe", JSON.stringify({ problems: probs, facts: facts }));
+}, 2000);
+JS
+  python3 -c 'import sys; p=open(sys.argv[1]).read(); open(sys.argv[2], "w").write(p.replace("</body>", "<script>" + open(sys.argv[3]).read() + "</script></body>"))' "$TMP/smoke-stale-writeback-light-light/index.html" "$TMP/smoke-stale-writeback-light-light/index.cl.html" "$TMP/classic-light-probe.js"
+  "$CHROME" "$NO_NET" --headless=new --disable-gpu --no-first-run --window-size=1280,900 --virtual-time-budget=5000 --dump-dom "file://$TMP/smoke-stale-writeback-light-light/index.cl.html" 2>/dev/null \
+    | python3 -c 'import html, re, sys; m = re.search(r"data-classic-probe=\"([^\"]*)\"", sys.stdin.read()); print(html.unescape(m.group(1)) if m else "{}")' >"$OUT/cl.json"
+  cp "$OUT/cl.json" "$OUT/r.out"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d); sys.exit(0 if d.get("problems") == [] and (d.get("facts") or {}).get("lightReveal") else 1)' "$OUT/cl.json" >>"$OUT/r.out" 2>&1 \
+    && ok "  classic light page: no #entrybar/#sec-evolution/#sec-lenses, .light-reveal toggles, svg.map focuses" || bad "  classic light page cognitive contract"
+
+  # explain-cognitive-learning/AC-9: XSS payload renders safely in Chrome with zero injected elements
+  cat >"$TMP/xss-probe.js" <<'JS'
+setTimeout(function () {
+  var probs = [];
+  var literal = "</scr" + "ipt><!--<b>xss</b>";
+  if (document.documentElement.getAttribute("data-flow-ok") !== "true") probs.push("XSS page failed to render");
+  var injectedB = Array.prototype.filter.call(document.querySelectorAll("b"), function (el) { return el.textContent === "xss"; });
+  if (injectedB.length) probs.push("HTML tag <b>xss</b> was injected into DOM");
+  var app = document.getElementById("flow-app");
+  if (!app || app.textContent.indexOf(literal) < 0) probs.push("escaped XSS literal not preserved as text");
+  var svgText = Array.prototype.map.call(document.querySelectorAll("svg.sysmap title"), function (t) { return t.textContent; }).join(" ");
+  if (svgText.indexOf(literal) < 0) probs.push("escaped sys-part.callout literal not preserved in svg.sysmap title");
+  document.documentElement.setAttribute("data-xss-probe", JSON.stringify({ problems: probs }));
+}, 2000);
+JS
+  python3 -c 'import sys; p=open(sys.argv[1]).read(); open(sys.argv[2], "w").write(p.replace("</body>", "<script>" + open(sys.argv[3]).read() + "</script></body>"))' "$TMP/site-cog-xss/index.html" "$TMP/site-cog-xss/index.xss.html" "$TMP/xss-probe.js"
+  "$CHROME" "$NO_NET" --headless=new --disable-gpu --no-first-run --window-size=1280,900 --virtual-time-budget=5000 --dump-dom "file://$TMP/site-cog-xss/index.xss.html" 2>/dev/null \
+    | python3 -c 'import html, re, sys; m = re.search(r"data-xss-probe=\"([^\"]*)\"", sys.stdin.read()); print(html.unescape(m.group(1)) if m else "{}")' >"$OUT/xss.json"
+  cp "$OUT/xss.json" "$OUT/r.out"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d); sys.exit(0 if d.get("problems") == [] else 1)' "$OUT/xss.json" >>"$OUT/r.out" 2>&1 \
+    && ok "  XSS probe in Chrome: callouts/visual_aids/evolution/lenses stay escaped text with zero injected tags" || bad "  XSS probe in Chrome failed"
   # the benchmark gate: the same subject drawn the old way and with a system map. The new picture must
   # sit higher on the page, label its links, tie them to the journey, and be no smaller or worse than the old one.
   if command -v node >/dev/null 2>&1; then
