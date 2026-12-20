@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "agent": "frontend-engineer",
+  "task_id": "T2",
+  "status": "done",
+  "understanding": "Implement dual-entry Delta/Full toggling on readable pages, stepped visual focus on svg.map and svg.sysmap, inline spatial-contiguity callouts, visual mental-model aids, light/readable predict-before-reveal checks, opt-in evolution ladder, and collapsible stress-test lenses per contract.md §§1 & 4. The context card (ADR-0007..0009, system.test.mjs, readable-probe.js, picture-probe.js) shaped placement so .entrybar sits inside header.hero, .sys-stepper sits below .sys-holder, .sys-n avoids class .btn, step-callout uses .sys-step-why instead of .sys-why, and system-map.js stays subject-agnostic.",
+  "inputs_read": [
+    "analog: skills/explain/assets/flow-player.js (fold, partCards, readPanel, lightCard, systemPanel)",
+    "instructions: AGENTS.md",
+    "spec: specs/explain-cognitive-learning/contract.md#1-backward-compatibility-invariants, specs/explain-cognitive-learning/contract.md#4-renderer--ui-contract-flow-playerjs-flow-playercss-system-mapjs, specs/explain-cognitive-learning/spec.md#2b-acceptance-criteria",
+    "naming: skills/explain/assets/flow-player.css (token/class conventions), skills/explain/assets/flow-player.js (UI.en/UI.ja, SECTION_TITLE)",
+    "lessons: none",
+    "decisions: ADR-0007, ADR-0008, ADR-0009",
+    "docs/OPERATING-MODEL.md",
+    "skills/explain/assets/system-map.js",
+    "tests/flow/readable-probe.js",
+    "tests/flow/smoke-probe.js",
+    "tests/flow/picture-probe.js",
+    "tests/flow/system.test.mjs",
+    "tests/flow/reduce.test.mjs",
+    "tests/test_flow.sh"
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "All new UI controls follow WCAG 2.2 AA contrast, keyboard focusability, aria-pressed/aria-expanded semantics, and <640px responsive reflow using existing CSS design tokens.",
+      "class": "A",
+      "basis": "baseline:web-ui.contrast-and-targets, web-ui.keyboard-focus-names, web-ui.reflow-320"
+    },
+    {
+      "id": "A2",
+      "text": "Untrusted text fields in scenario.json are rendered strictly via DOM text nodes (h/txNode) and XML escaping (esc) with zero raw HTML interpolation.",
+      "class": "A",
+      "basis": "spec:specs/explain-cognitive-learning/spec.md#10-security"
+    }
+  ],
+  "questions": [],
+  "plan_issues": [],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Placed .entrybar inside .hero-top .tools on readable pages so header.hero vertical height and svg.sysmap topPx remain unchanged on desktop initial load.",
+      "door": "two-way",
+      "basis": "precedent:skills/explain/assets/flow-player.js (headTools) and ADR-0007/0008 bench-picture topPx constraint"
+    },
+    {
+      "id": "D2",
+      "decision": "Used .sys-step-why inside .sys-step-callout (instead of .sys-why) and rendered journey step numbers as <button class=\"sys-n\"> without .btn to preserve picture-probe.js whyOfSteps and readable-probe.js .sys-journey .btn invariants.",
+      "door": "two-way",
+      "basis": "precedent:tests/flow/readable-probe.js and tests/flow/picture-probe.js"
+    },
+    {
+      "id": "D3",
+      "decision": "Called showFinal(PL.i) inside readable setMode('watch') when no check is pending so switching from Read to Watch immediately renders stepped focus, active edges, and callout pills even after an earlier animation was cancelled.",
+      "door": "two-way",
+      "basis": "precedent:skills/explain/assets/flow-player.js (renderHeavy/setMode)"
+    }
+  ],
+  "changes": [
+    {
+      "path": "skills/explain/assets/system-map.js",
+      "summary": "Emit data-parent on nested g.sys-group elements, data-n on a.sys-jump links, and escaped sys-part.callout text in part SVG <title> elements."
+    },
+    {
+      "path": "skills/explain/assets/flow-player.js",
+      "summary": "Implement readable-only dual-entry .entrybar/.delta-strip with rerender persistence, stepped focus for svg.map and svg.sysmap (below .sys-holder with delegated .sys-jump and ancestor group highlighting), step.callouts SVG pills and inline lists, sys-part.callout rendering, #sec-visuals, inline .check.light-check cards in light and readable views, opt-in #sec-evolution rail, closed-by-default #sec-lenses with category filters, and EN/JA strings."
+    },
+    {
+      "path": "skills/explain/assets/flow-player.css",
+      "summary": "Add token-based styles for dual-entry bar/strip, svg.map and svg.sysmap stepped focus, spatial contiguity callouts, visual mental-model cards, inline light checks, evolution ladder, and stress-test lenses with dark mode, forced-colors, reduced-motion, and <640px responsive rules."
+    }
+  ],
+  "evidence": [
+    {
+      "cmd": "node --test tests/flow/reduce.test.mjs tests/flow/system.test.mjs",
+      "exit_code": 0,
+      "kind": "test",
+      "output_tail": "tests 44, pass 44, fail 0"
+    },
+    {
+      "cmd": "bash tests/test_flow.sh",
+      "exit_code": 0,
+      "kind": "behaviour",
+      "artifact": "/Users/gauravporwal/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/e3561ebc-9cac-41fb-b65a-b1b94f65eca9/scratch/cognitive-light-1280.png",
+      "output_tail": "flow: 516 passed, 0 failed"
+    }
+  ],
+  "follow_ups": []
+}

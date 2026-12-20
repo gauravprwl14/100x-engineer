@@ -2263,7 +2263,15 @@ def md_text(value, numbers):
     s = text_en(value) if value is not None else ""
     s = PLACEHOLDER_RX.sub(lambda m: fmt_number(numbers[m.group(1)]) if m.group(1) in numbers
                            else m.group(0), s)
-    return s.replace("|", "\\|").replace("\n", " ").strip()
+    return s.replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
+
+
+def md_code(text):
+    """Wrap inline code in a backtick fence longer than any embedded run."""
+    s = str(text)
+    ticks = "`" * (max((len(m) for m in re.findall(r"`+", s)), default=0) + 1)
+    pad = " " if s.startswith("`") or s.endswith("`") else ""
+    return f"{ticks}{pad}{s}{pad}{ticks}"
 
 
 def md_value(v):
@@ -2563,13 +2571,13 @@ def render_visual_aids_md(doc, numbers):
             out += ["", "| | state | outcome | visual |", "|---|---|---|---|"]
             for side_key in ("before", "after"):
                 side = aid.get(side_key) or {}
-                vis = " · ".join(f"`{md_text(v, numbers)}`" for v in side.get("visual") or [])
+                vis = " · ".join(md_code(md_text(v, numbers)) for v in side.get("visual") or [])
                 out.append(f"| **{md_text(side.get('label'), numbers)}** | {md_text(side.get('state'), numbers)} | "
                            f"{md_text(side.get('outcome'), numbers)} | {vis} |")
         elif kind == "cards":
             out += ["", "| # | card | summary | visual | takeaway |", "|---|---|---|---|---|"]
             for idx, card in enumerate(aid.get("cards") or [], 1):
-                vis = f"`{md_text(card['visual'], numbers)}`" if card.get("visual") else ""
+                vis = md_code(md_text(card["visual"], numbers)) if card.get("visual") else ""
                 hl = md_text(card["highlight"], numbers) if card.get("highlight") else ""
                 out.append(f"| {idx} | **{md_text(card.get('label'), numbers)}** | "
                            f"{md_text(card.get('summary'), numbers)} | {vis} | {hl} |")
@@ -2594,7 +2602,7 @@ def render_evolution_md(doc, numbers):
         breaks = md_text(st["breaks"], numbers) if st.get("breaks") else "*holds up*"
         sc = f"`{st['scenario']}`" if st.get("scenario") else ""
         ev = ", ".join(describe_evidence_md(e, doc) for e in st.get("ev") or []) or "*inferred*"
-        out.append(f"| `{md_text(st.get('version'), {})}` | **{md_text(st.get('label'), numbers)}** | "
+        out.append(f"| {md_code(md_text(st.get('version'), {}))} | **{md_text(st.get('label'), numbers)}** | "
                    f"{fixes} | {md_text(st.get('idea'), numbers)} | {breaks} | {sc} | {ev} |")
     return out
 

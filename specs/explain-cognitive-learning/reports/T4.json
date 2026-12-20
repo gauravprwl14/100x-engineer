@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "agent": "qa-engineer",
+  "task_id": "T4",
+  "status": "done",
+  "understanding": "Added comprehensive regression tests, 5 seeded bad cases, Node unit tests, and headless Chrome interactive probes verifying AC-1 through AC-9 for explain-cognitive-learning across classic, light, heavy, and readable pages. Reviewing the existing readable-probe and fixture conventions guided scoping the map-in-column check to >=640px while checking page-level horizontal reflow at 400px, and keeping about.open assertions gated on authored open links.",
+  "inputs_read": [
+    "analog: tests/test_flow.sh, tests/flow/readable-probe.js, tests/flow/system.test.mjs, tests/flow/reduce.test.mjs, tests/flow/bad/tldr-jargon.json, tests/flow/bad/diagram-uncited.json, tests/flow/bad/over-budget-light.json",
+    "instructions: AGENTS.md, docs/OPERATING-MODEL.md",
+    "spec: specs/explain-cognitive-learning/spec.md#2b, specs/explain-cognitive-learning/contract.md",
+    "naming: tests/flow/bad/<defect>.json, explain-cognitive-learning/AC-<n> test tags",
+    "lessons: none",
+    "decisions: none",
+    "scripts/flow.py",
+    "skills/explain/assets/flow-player.js",
+    "skills/explain/assets/flow-player.css",
+    "skills/explain/assets/system-map.js"
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "On mobile viewports (<640px), svg.sysmap may scroll internally inside .sys-holder per SYS_MIN_SCALE=0.7 while the overall document must never overflow horizontally (scrollWidth <= innerWidth + 1).",
+      "class": "A",
+      "basis": "precedent:skills/explain/assets/flow-player.js"
+    }
+  ],
+  "questions": [],
+  "plan_issues": [],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Shipped 5 committed single-defect JSON fixtures in tests/flow/bad/ (one per major new schema surface: callouts, visual_aids, light checks, evolution, lenses) and exercised all remaining positive/negative permutations dynamically in tests/test_flow.sh.",
+      "door": "two-way",
+      "basis": "precedent:tests/test_flow.sh (diagrams, system, readable, and about suites)"
+    },
+    {
+      "id": "D2",
+      "decision": "Extended tests/flow/readable-probe.js to test AC-1, AC-2, AC-3, AC-4, AC-6, AC-7, and AC-8 interactively when present while asserting absence of #sec-evolution and #sec-lenses when omitted, preserving full compatibility with existing readable fixtures.",
+      "door": "two-way",
+      "basis": "precedent:tests/flow/readable-probe.js"
+    }
+  ],
+  "changes": [
+    {
+      "path": "tests/test_flow.sh",
+      "summary": "Added 5 seeded bad-case assertions, positive/negative schema & budget tests for step.callouts, sys-part.callout, visual_aids, working-memory NOTEs, light checks, opt-in flow new --evolution, evolution, lenses, explain.md section/Contents alignment, XSS escaping checks, and Chrome probes at 1280px/400px plus classic-light and XSS DOM probes (AC-1..AC-9)."
+    },
+    {
+      "path": "tests/flow/readable-probe.js",
+      "summary": "Added interactive Chrome probe assertions for dual-entry full/delta toggle and fold restoration (AC-1), svg.sysmap journey stepper and ancestor group focus + svg.map focus/edge-on (AC-2), step/part callouts (AC-3), visual_aids and 400px reflow (AC-4), readable check .light-reveal toggle (AC-6), .evo-rail stage filtering (AC-7), and closed-by-default #sec-lenses + kind filtering (AC-8)."
+    },
+    {
+      "path": "tests/flow/system.test.mjs",
+      "summary": "Added unit tests verifying data-parent on nested g.sys-group and data-n on a.sys-jump (AC-2), and HTML/script escaping plus invariant box geometry for sys-part.callout (AC-3, AC-9)."
+    },
+    {
+      "path": "tests/flow/reduce.test.mjs",
+      "summary": "Added unit test verifying additive cognitive fields do not alter reducer states and effectiveSteps preserves step.callouts across branched scenarios (AC-9)."
+    },
+    {
+      "path": "tests/flow/bad/callout-unknown-node.json",
+      "summary": "Seeded single-finding bad case for step.callouts referencing an unknown node (AC-3)."
+    },
+    {
+      "path": "tests/flow/bad/visual-aid-uncited.json",
+      "summary": "Seeded single-finding bad case for visual_aids entry lacking ev or tag: inferred (AC-4)."
+    },
+    {
+      "path": "tests/flow/bad/light-checks-over-budget.json",
+      "summary": "Seeded single-finding bad case for 3 checks exceeding the light-tier max of 2 (AC-6)."
+    },
+    {
+      "path": "tests/flow/bad/evolution-too-few.json",
+      "summary": "Seeded single-finding bad case for evolution with fewer than 2 stages (AC-7)."
+    },
+    {
+      "path": "tests/flow/bad/lens-bad-kind.json",
+      "summary": "Seeded single-finding bad case for lenses entry with an invalid kind (AC-8)."
+    }
+  ],
+  "evidence": [
+    {
+      "cmd": "node --test tests/flow/reduce.test.mjs tests/flow/system.test.mjs",
+      "kind": "test",
+      "exit_code": 0,
+      "output_tail": "tests 47, suites 0, pass 47, fail 0"
+    },
+    {
+      "cmd": "bash tests/test_flow.sh",
+      "kind": "behaviour",
+      "exit_code": 0,
+      "output_tail": "flow: 682 passed, 0 failed"
+    },
+    {
+      "cmd": "node tests/flow/bench-picture.mjs --cases tests/flow/system/bench-cases.json",
+      "kind": "behaviour",
+      "exit_code": 0,
+      "output_tail": "readable module-notes (readable) sysmap 5 5 2 4 4 0 0 0 0 0 10.5 0 7 0 0 - 546 273"
+    }
+  ],
+  "follow_ups": [
+    "Note: scripts/testplan.py currently scans *.test.mjs files but skips tests/test_flow.sh when tracing <feature>/AC-<n> tags; AC-1..AC-9 tags are present in tests/test_flow.sh and AC-2/AC-3/AC-9 in tests/flow/*.test.mjs."
+  ]
+}

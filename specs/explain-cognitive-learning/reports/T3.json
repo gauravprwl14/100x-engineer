@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "agent": "backend-engineer",
+  "task_id": "T3",
+  "status": "done",
+  "understanding": "Updated skills/explain/SKILL.md and its four reference docs (schema.md, readable.md, research-recipe.md, system-map.md) to document the cognitive fast-learning and visual learning features per specs/explain-cognitive-learning/contract.md. The context card (AGENTS.md budgets, lint_skills.py caps, and ADR-0007/0008/0009) shaped the approach: compacting SKILL.md to 240 lines while preserving exactly 3 convention rules, enforcing new rules mechanically via flow check, keeping all prose project-agnostic, and matching every schema key, budget, NOTE text, and export order in contract.md.",
+  "inputs_read": [
+    "analog: skills/explain/SKILL.md, skills/explain/references/schema.md, skills/explain/references/readable.md, skills/explain/references/research-recipe.md, skills/explain/references/system-map.md",
+    "instructions: AGENTS.md, docs/OPERATING-MODEL.md, docs/WRITING.md",
+    "spec: specs/explain-cognitive-learning/contract.md, specs/explain-cognitive-learning/spec.md#2b-acceptance-criteria",
+    "naming: skills/explain/references/INDEX.md, scripts/lint_skills.py, scripts/check_index.py",
+    "lessons: none",
+    "decisions: decisions/ADR-0007-explain-leads-with-a-system-map-the-agent-writes-as-data-and-the-engine-lays-out-an-offline-old-vs-new-picture-bench-gates-it.md, decisions/ADR-0008-explain-pages-say-what-happens-in-plain-sentences-first-an-opt-in-readable-layout-one-name-per-thing-a-map-that-fits-its-column-and-a-one-key-way-back.md, decisions/ADR-0009-explain-part-cards-and-pages-behind-them-an-about-card-per-map-part-a-page-per-part-a-reader-asks-about-and-a-checked-way-back.md"
+  ],
+  "assumptions": [],
+  "questions": [],
+  "plan_issues": [],
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Compacted multi-line rule wording in skills/explain/SKILL.md to stay at 240 lines (<= 250) and added rules 23 and 24 with mechanical `100x flow check` enforcement tags so convention rules stay at 3.",
+      "door": "two-way",
+      "basis": "precedent:scripts/lint_skills.py (MAX_LINES=250, MAX_CONVENTION=3)"
+    },
+    {
+      "id": "D2",
+      "decision": "Grouped visual_aids, evolution, and lenses under a single new `## Visual aids, evolution, lenses` section in skills/explain/references/schema.md and updated its `## Contents` table.",
+      "door": "two-way",
+      "basis": "precedent:skills/explain/references/schema.md section grouping"
+    }
+  ],
+  "changes": [
+    {
+      "path": "skills/explain/SKILL.md",
+      "summary": "Documented dual-entry readable layout, light-tier micro-prediction checks (<= 2), visual_aids, stepped visual focus + inline callouts, working-memory soft NOTEs (~5 chunks), optional collapsible lenses, and hard opt-in rule for evolution (v1 -> v2 -> v3), staying at 240 lines with 3 convention rules and SOURCE: original citation."
+    },
+    {
+      "path": "skills/explain/references/schema.md",
+      "summary": "Documented visual_aids, strictly opt-in evolution, collapsible lenses, step.callouts, sys-part.callout, light-tier checks (<= 2), working-memory NOTEs, flow new --evolution, exact 14-section explain.md export order, updated budgets/findings, and updated the Contents table."
+    },
+    {
+      "path": "skills/explain/references/readable.md",
+      "summary": "Documented Dual-Entry mode (New here (Full map) default vs Have context (Delta)), stepped map/journey focus, inline callouts, and light/readable Predict/Reveal micro-prediction checks."
+    },
+    {
+      "path": "skills/explain/references/research-recipe.md",
+      "summary": "Added hard intake rule for opt-in evolution plus section 14 covering visual learning aids (analogy, contrast, cards), working-memory chunking (~4-5 items), stress-test lenses, and opt-in evolution stages."
+    },
+    {
+      "path": "skills/explain/references/system-map.md",
+      "summary": "Documented interactive journey stepping below the map, sys-part.callout inline notes, and working-memory chunking hints (<= 5 items per group / top-level)."
+    }
+  ],
+  "evidence": [
+    {
+      "cmd": "python3 scripts/lint_skills.py",
+      "exit_code": 0,
+      "kind": "test",
+      "output_tail": "lint_skills: 52 skills, 0 errors, 0 warnings"
+    },
+    {
+      "cmd": "python3 scripts/check_index.py",
+      "exit_code": 0,
+      "kind": "test",
+      "output_tail": "check_index: 27 document(s) need an index (>= 150 lines, >= 4 sections, in research/docs/reviewers/specs/...)\n  complete index   : 26\n  partial index    : 1\n  no index at all  : 0\n    PARTIAL  prds/work-continuity/prd.md  — not listed: 2. Users, 3. Goals, 4. Success metrics, 5. Constraints\n\n  every traversable document is navigable"
+    }
+  ],
+  "follow_ups": [
+    "Regenerate TERMS.md and skills/INDEX.md via check_index.py --gen-terms --gen-collections during main-session integration after merging all waves."
+  ]
+}

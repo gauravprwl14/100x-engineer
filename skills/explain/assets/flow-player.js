@@ -26,7 +26,7 @@ const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.strin
 // Keys come from the scenario; defineProperty keeps a key such as "__proto__" an ordinary key.
 function put(o, k, v) { Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true }); }
 
-function scenarioIndex(doc) { const m = {}; for (const s of doc.scenarios) put(m, s.id, s); return m; }
+function scenarioIndex(doc) { const m = Object.create(null); for (const s of doc.scenarios) put(m, s.id, s); return m; }
 
 function effectiveSteps(sid, scenarios, seen) {
   seen = seen || [];
@@ -1189,22 +1189,34 @@ function drawArrows(M, arrows) {
     sv("title", null, b, `${k + 1}. ${a.label || ""} (${label(a.from)} → ${label(a.to)})`);
   });
 }
+function clipWidth(s, maxW, px) {
+  s = String(s);
+  if (textW(s, px) <= maxW) return s;
+  let out = "";
+  for (const ch of s) { if (textW(out + ch + "…", px) > maxW) break; out += ch; }
+  return out + "…";
+}
 function drawCallouts(M, step) {
   const list = step && Array.isArray(step.callouts) ? step.callouts : [];
   if (!list.length) return;
   const L = M.L, ph = 20, padX = 8, margin = 4, placed = [];
   const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const maxPw = Math.max(40, L.W - 2 * margin);
   for (const c of list) {
-    const p = L.pos[c.node];
+    const p = get(L.pos, c.node);
     if (!p) continue;
-    const full = tx(c.text), pill = truncate(full, 36);
-    const pw = Math.min(Math.max(40, L.W - 2 * margin), Math.ceil(textW(pill, 11) + padX * 2));
+    const full = tx(c.text), pill = clipWidth(truncate(full, 36), Math.max(16, maxPw - padX * 2), 11);
+    const pw = Math.min(maxPw, Math.max(40, Math.ceil(textW(pill, 11) + padX * 2)));
     const x = clamp(p.x + p.w / 2 - pw / 2, margin, Math.max(margin, L.W - pw - margin));
-    let y = p.y + p.h + 6 <= L.H - ph - margin ? p.y + p.h + 6 : p.y - ph - 6;
-    y = clamp(y, margin, Math.max(margin, L.H - ph - margin));
+    const maxY = Math.max(margin, L.H - ph - margin);
+    let y = p.y + p.h + 6 <= maxY ? p.y + p.h + 6 : p.y - ph - 6;
+    y = clamp(y, margin, maxY);
     let box = { x, y, w: pw, h: ph };
-    for (let tries = 0; tries < 4 && placed.some(o => overlaps(box, o)); tries++) {
-      y = clamp(y + ph + 4, margin, Math.max(margin, L.H - ph - margin));
+    let dir = 1;
+    for (let tries = 0; tries < 6 && placed.some(o => overlaps(box, o)); tries++) {
+      let nextY = y + dir * (ph + 4);
+      if (nextY > maxY || nextY < margin) { dir = -dir; nextY = clamp(y + dir * (ph + 4), margin, maxY); }
+      y = nextY;
       box = { x, y, w: pw, h: ph };
     }
     placed.push(box);
@@ -1447,6 +1459,7 @@ function fold(key, title, kids, cls) {
   d.addEventListener("toggle", () => {
     P.folds[key] = d.open;
     if (key === "walk" && !d.open) { cancel(); stopCompare(); }
+    if (key === "system" && d.open && P.sysRefit) P.sysRefit();
   });
   return d;
 }
@@ -1709,7 +1722,7 @@ function systemPanel(onShow) {
   const sys = P.doc.system;
   P.sysRefit = null;
   if (!sys || typeof SystemMap === "undefined") return null;
-  const names = {}, nodesById = {}, kinds = new Set();
+  const names = Object.create(null), nodesById = Object.create(null), kinds = new Set();
   let nParts = 0, nGroups = 0;
   (function walk(items) {
     for (const n of items) {
@@ -2396,8 +2409,8 @@ let chkSeq = 0;
 function inlineCheck(sid, i) {
   const chk = checkFor(sid, i);
   if (!chk) return null;
-  const key = checkKey(sid, i), ansId = "chk-ans-" + (++chkSeq), revealed = PL.revealed.has(key);
-  const box = h("div", { class: "check light-check" + (revealed ? " done" : ""), role: "group" });
+  const key = checkKey(sid, i), seq = ++chkSeq, qId = "chk-q-" + seq, ansId = "chk-ans-" + seq, revealed = PL.revealed.has(key);
+  const box = h("div", { class: "check light-check" + (revealed ? " done" : ""), role: "group", "aria-labelledby": qId });
   const ans = h("div", { class: "check-ans", id: ansId, hidden: !revealed },
     h("b", null, ui("answer")), h("p", null, txNode(chk.answer, { terms: true })));
   const btn = h("button", { type: "button", class: "btn primary light-reveal", "aria-expanded": String(revealed), "aria-controls": ansId },
@@ -2410,7 +2423,7 @@ function inlineCheck(sid, i) {
     box.classList.toggle("done", open);
     if (open) PL.revealed.add(key); else PL.revealed.delete(key);
   });
-  box.append(h("b", null, ui("predict")), h("p", null, txNode(chk.q, { terms: true })), btn, ans);
+  box.append(h("b", null, ui("predict")), h("p", { id: qId }, txNode(chk.q, { terms: true })), btn, ans);
   return box;
 }
 

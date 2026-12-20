@@ -58,13 +58,13 @@ function layout(sys, opts) { return layoutOnce(sys, opts, Infinity, Infinity); }
 // The same subject drawn with fewer columns: capTop limits the columns of the top level, capInner those of every group.
 function layoutOnce(sys, opts, capTop, capInner) {
   const tx = (opts && opts.tx) || String, narrow = !!(opts && opts.narrow);
-  const boxes = {}, order = [];
+  const boxes = Object.create(null), order = [];
   // A link between two cells of a group draws its label in the gap between them, so that gap is as
   // wide as the widest label crossing it: the layout follows the subject's own words.
-  const par = {};
+  const par = Object.create(null);
   (function walk(items, up) { for (const n of items) { par[n.id] = up; if (isGroup(n)) walk(n.items, n.id); } })(sys.items, null);
   const chain = id => { const c = []; for (let p = par[id]; p !== null && p !== undefined; p = par[p]) c.push(p); c.push(null); return c; };
-  const corridor = {};
+  const corridor = Object.create(null);
   for (const l of sys.links || []) {
     if (!(l.from in par) || !(l.to in par)) continue;
     const cb = chain(l.to), at = chain(l.from).find(x => cb.includes(x));
@@ -336,8 +336,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
 const num = n => Math.round(n * 10) / 10;
 
 function svg(sys, L, R, opts) {
-  const tx = (opts && opts.tx) || String, id = (opts && opts.id) || "sm", title = (opts && opts.title) || "";
-  const kinds = {};
+  const tx = (opts && opts.tx) || String, id = esc((opts && opts.id) || "sm"), title = (opts && opts.title) || "";
+  const kinds = Object.create(null);
   (function walk(items) { for (const n of items) { kinds[n.id] = n; if (isGroup(n)) walk(n.items); } })(sys.items);
   const out = [];
   const B = R.bounds || { x: 0, y: 0, w: L.W, h: L.H };
@@ -357,8 +357,9 @@ function svg(sys, L, R, opts) {
   out.push('<g class="sys-links">');
   for (const r of R.routes) {
     const l = r.link, style = STYLES.includes(l.style) ? l.style : "call";
+    const stepN = Number.isInteger(l.n) && l.n >= 1 ? l.n : 0;
     out.push(`<path class="sys-link st-${style}${l.tag === "inferred" || !(l.ev || []).length ? " inferred" : ""}" data-link="${esc(r.from)}|${esc(r.to)}"` +
-      `${l.n ? ` data-n="${l.n}"` : ""} d="${r.d}" marker-end="url(#${id}-ah-${style})"/>`);
+      `${stepN ? ` data-n="${stepN}"` : ""} d="${r.d}" marker-end="url(#${id}-ah-${style})"/>`);
   }
   out.push("</g>");
   for (const pid of L.order) {
@@ -373,12 +374,13 @@ function svg(sys, L, R, opts) {
   out.push('<g class="sys-tags">');
   for (const t of R.tags) {
     const b = t.box, l = t.link, from = tx(kinds[t.from].label), to = tx(kinds[t.to].label);
-    const tip = `${l.n ? l.n + ". " : ""}${t.text ? t.text + " " : ""}(${from} → ${to})`;
-    const body = `<g class="sys-lbl" transform="translate(${num(b.x)},${num(b.y)})"${l.n ? ` data-n="${l.n}"` : ""}><title>${esc(tip)}</title>` +
+    const stepN = Number.isInteger(l.n) && l.n >= 1 ? l.n : 0;
+    const tip = `${stepN ? stepN + ". " : ""}${t.text ? t.text + " " : ""}(${from} → ${to})`;
+    const body = `<g class="sys-lbl" transform="translate(${num(b.x)},${num(b.y)})"${stepN ? ` data-n="${stepN}"` : ""}><title>${esc(tip)}</title>` +
       `<rect width="${b.w}" height="${b.h}" rx="${b.h / 2}"/>` +
-      (l.n ? `<circle cx="${K.badgeR + 1}" cy="${b.h / 2}" r="${K.badgeR - 1}"/><text class="sys-n" x="${K.badgeR + 1}" y="${b.h / 2 + 3.6}" text-anchor="middle">${l.n}</text>` : "") +
-      (t.text ? `<text class="sys-lbl-t" x="${l.n ? 2 * K.badgeR + 3 + K.tagPad : K.tagPad}" y="${b.h / 2 + 3.6}">${esc(t.text)}</text>` : "") + "</g>";
-    out.push(l.n ? `<a class="sys-jump" href="#sys-j${l.n}" data-n="${l.n}" aria-label="${esc(tip)}">${body}</a>` : body);
+      (stepN ? `<circle cx="${K.badgeR + 1}" cy="${b.h / 2}" r="${K.badgeR - 1}"/><text class="sys-n" x="${K.badgeR + 1}" y="${b.h / 2 + 3.6}" text-anchor="middle">${stepN}</text>` : "") +
+      (t.text ? `<text class="sys-lbl-t" x="${stepN ? 2 * K.badgeR + 3 + K.tagPad : K.tagPad}" y="${b.h / 2 + 3.6}">${esc(t.text)}</text>` : "") + "</g>";
+    out.push(stepN ? `<a class="sys-jump" href="#sys-j${stepN}" data-n="${stepN}" aria-label="${esc(tip)}">${body}</a>` : body);
   }
   out.push("</g></svg>");
   return out.join("");

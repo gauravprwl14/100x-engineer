@@ -5,7 +5,7 @@
 | phase | skill | fires when | lines |
 |---|---|---|--:|
 | 0 start here | [100x](100x/SKILL.md) | START HERE for any engineering task — build, fix, debug, incident, review, onboard, plan, PRD, test plan, release: classifies intent, asks at most fiv | 177 |
-| 0 start here | [autopilot](autopilot/SKILL.md) | Autopilot, run this autonomously: the session becomes an executive manager that sizes the goal, delegates to the right agents, reviews and QA-checks t | 169 |
+| 0 start here | [autopilot](autopilot/SKILL.md) | Autopilot, run this autonomously: the session becomes an executive manager that sizes the goal, delegates to the right agents, reviews and QA-checks t | 171 |
 | 0 start here | [orchestrate](orchestrate/SKILL.md) | Split work across engineers or agents: turn an approved plan into a parallel task graph, run backend, frontend, mobile and QA agents in worktrees, lin | 242 |
 | 0 start here | [requirements-intake](requirements-intake/SKILL.md) | Vague request, ticket or one-line ask → requirements: restate the goal, apply industry defaults, ask at most five plan-changing questions with recomme | 180 |
 | 1 before code | [api-contract](api-contract/SKILL.md) | REST, GraphQL or gRPC API contract: versioning, error shape, pagination, idempotency, PATCH, renaming or removing a field without breaking clients, de | 237 |
@@ -46,7 +46,7 @@
 | 4 when broken | [bug-fix](bug-fix/SKILL.md) | Fix a bug, crash, regression, wrong output or failing test: reproduce first, commit the failing test, fix the narrowest thing, grep for sibling bugs.  | 173 |
 | 4 when broken | [root-cause-analysis](root-cause-analysis/SKILL.md) | Incident, outage, postmortem, production broken after a deploy, flaky or CI-only failure — find the cause: timeline, hypotheses, five whys, root cause | 196 |
 | 5 understanding | [codebase-comprehension](codebase-comprehension/SKILL.md) | How does this code work: explain, map or onboard to an unfamiliar repo, module or flow — entry points, data flow, boundaries, the hot file, an archite | 210 |
-| 5 understanding | [explain](explain/SKILL.md) | Visual walkthrough of a PR, system or concept: one map of how the parts group and connect, then step by step what can go wrong, each fix replayed befo | 250 |
+| 5 understanding | [explain](explain/SKILL.md) | Visual walkthrough of a PR, system or concept: one map of how the parts group and connect, then step by step what can go wrong, each fix replayed befo | 240 |
 | 5 understanding | [explain-sync](explain-sync/SKILL.md) | Sync the docs after merges to main: explain pages, counts, term and skill indexes. Starts from the last synced merge (explain/.sync.json), updates onl | 107 |
 | 6 meta | [agent-instructions](agent-instructions/SKILL.md) | AGENTS.md, CLAUDE.md, .cursorrules, copilot-instructions: write your own repository's agent instruction file — which rules change behaviour, CLAUDE.md | 160 |
 | 6 meta | [project-learning](project-learning/SKILL.md) | Gotcha, surprise, discovered convention, recurring failure mode: remember it as a git-tracked team lesson, recall lessons before editing a file, promo | 179 |
