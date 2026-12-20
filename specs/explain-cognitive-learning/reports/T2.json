@@ -81,7 +81,6 @@
       "cmd": "bash tests/test_flow.sh",
       "exit_code": 0,
       "kind": "behaviour",
-      "artifact": "/Users/gauravporwal/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/e3561ebc-9cac-41fb-b65a-b1b94f65eca9/scratch/cognitive-light-1280.png",
       "output_tail": "flow: 516 passed, 0 failed"
     }
   ],

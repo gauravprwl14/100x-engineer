@@ -7,9 +7,19 @@ A blank cell is not automatically wrong — a small change needs no PRD. It is a
 | feature | PRD | spec | decisions | RCA | reviews |
 |---|---|---|---|---|---|
 | **SAFETY.md** | — | — | [ADR-0005](../decisions/ADR-0005-plugin-may-fetch-and-push-refs-100x-only-gh-stays-read-only-supersedes-adr-0002-scope.md) | — | — |
+| **agent_report.py** | — | — | [ADR-0015](../decisions/ADR-0015-a-done-screen-change-needs-a-screenshot-recording-or-live-url-as-a-warning-the-orchestrator-acts-on.md) | — | — |
+| **autopilot** | — | — | [ADR-0021](../decisions/ADR-0021-autonomy-is-an-autopilot-skill-the-user-calls-making-the-main-session-a-manager-that-logs-every-decision-against-a-rule-id.md) | — | — |
+| **closing_report.py** | — | — | [ADR-0012](../decisions/ADR-0012-turns-that-delegate-work-end-with-a-four-part-closing-report-enforced-at-stop.md) | — | — |
+| **done.py** | — | — | [ADR-0013](../decisions/ADR-0013-a-project-s-done-checklist-lives-in-a-file-found-by-walking-up-from-the-working-directory.md), [ADR-0016](../decisions/ADR-0016-a-done-checklist-merges-every-layer-from-the-built-ins-up-to-file-never-replaces.md) | — | — |
 | **explain** | — | — | [ADR-0007](../decisions/ADR-0007-explain-leads-with-a-system-map-the-agent-writes-as-data-and-the-engine-lays-out-an-offline-old-vs-new-picture-bench-gates-it.md), [ADR-0008](../decisions/ADR-0008-explain-pages-say-what-happens-in-plain-sentences-first-an-opt-in-readable-layout-one-name-per-thing-a-map-that-fits-its-column-and-a-one-key-way-back.md), [ADR-0009](../decisions/ADR-0009-explain-part-cards-and-pages-behind-them-an-about-card-per-map-part-a-page-per-part-a-reader-asks-about-and-a-checked-way-back.md) | — | — |
+| **explain-cognitive-learning** | — | [explain-cognitive-learning](../specs/explain-cognitive-learning/spec.md) | — | — | — |
+| **facts.py** | — | — | [ADR-0020](../decisions/ADR-0020-project-facts-are-learned-from-user-corrections-into-a-private-per-project-store-and-injected-only-when-a-prompt-matches.md) | — | — |
 | **login** | — | [login](../specs/login/spec.md) | [ADR-0001](../decisions/ADR-0001-session-strategy-for-login.md) | — | — |
+| **plan_feature.py** | — | — | [ADR-0014](../decisions/ADR-0014-specs-name-the-closest-existing-precedent-per-need-audited-as-warnings.md) | — | — |
 | **pr-review** | — | — | [ADR-0002](../decisions/ADR-0002-gh-cli-for-pr-review-confined-to-skill-steps.md), [ADR-0010](../decisions/ADR-0010-pr-review-runs-a-structure-pass-inside-the-pr-reviewer-switchable-per-repo.md) | — | — |
+| **pushback.py** | — | — | [ADR-0017](../decisions/ADR-0017-recommendation-quality-is-tracked-by-a-keyword-pushback-rate-read-from-session-transcripts.md) | — | — |
+| **run.sh** | — | — | [ADR-0018](../decisions/ADR-0018-choose-well-bench-cases-16-18-run-only-when-a-run-names-them.md) | — | — |
 | **screen-patterns** | — | [screen-patterns](../specs/screen-patterns/spec.md) | [ADR-0003](../decisions/ADR-0003-screen-pattern-checklists-are-keyed-by-behaviour-family-and-role-checks-are-section-7-rows.md) | — | — |
+| **session_start.py** | — | — | [ADR-0019](../decisions/ADR-0019-choosing-the-fitting-approach-and-saying-why-is-an-always-on-session-start-line-not-only-a-skill.md) | — | — |
 | **work-continuity** | [work-continuity](../prds/work-continuity/prd.md) | — | [ADR-0004](../decisions/ADR-0004-shared-work-record-lives-in-an-opt-in-private-git-ref-refs-100x-work.md), [ADR-0006](../decisions/ADR-0006-work-record-is-private-plain-files-in-config-100x-work-backed-up-by-the-owner-s-own-setup-the-plugin-never-pushes.md) | — | — |
 | **workspace** | — | — | [ADR-0011](../decisions/ADR-0011-workspace-uses-git-backed-docs-root-with-gitignored-repos-and-git-common-dir-worktree-bridge.md) | — | — |

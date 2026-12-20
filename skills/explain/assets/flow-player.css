@@ -770,7 +770,7 @@ svg.map.has-focus .edge.edge-on { stroke: var(--accent); stroke-width: 2.5; opac
 .lens-foot { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; justify-content: space-between; margin-top: auto; }
 
 @media (max-width: 640px) {
-  .va-sides, .delta-items, .lens-grid { grid-template-columns: minmax(0, 1fr); }
+  .va-sides, .delta-items, .lens-grid, .va-step-cards { grid-template-columns: minmax(0, 1fr); }
   .entrybar { width: 100%; }
   .entrybar button { flex: 1 1 auto; }
 }

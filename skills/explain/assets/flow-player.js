@@ -2945,7 +2945,18 @@ function renderHeavy(app) {
       readEl.hidden = watch; watchWrap.hidden = !watch;
       modeBar.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.mode === "watch") === watch)));
       if (!watch) cancel();
-      else if (PL.sid && Array.isArray(P.states[PL.sid]) && P.states[PL.sid][PL.i] && !pendingCheck()) showFinal(PL.i);
+      else if (PL.sid && Array.isArray(P.states[PL.sid]) && P.states[PL.sid][PL.i]) {
+        showCaption(PL.i);
+        if (pendingCheck()) {
+          const prev = PL.i ? P.states[PL.sid][PL.i - 1] : P.init;
+          renderMap(PL.M, prev, { prev });
+          PL.M.layers.overlay.replaceChildren();
+          PL.M.layers.labels.replaceChildren();
+          renderStats(prev);
+        } else {
+          showFinal(PL.i);
+        }
+      }
     };
     walkKids = [modeBar, readEl, watchWrap];
   }
