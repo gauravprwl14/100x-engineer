@@ -17,10 +17,11 @@ did-you-mean); "Text" is a string or `{"en": "…", "ja"?: "…"}`.
 | [Diagrams](#diagrams) | how a mermaid diagram, mind map included, is written, cited and checked | ~25 lines |
 | [Code reference](#code-reference) | how a page lists every function in the files behind it, read from the code | ~20 lines |
 | [Nodes, numbers, evidence](#nodes-numbers-evidence) | how boxes, tagged numbers and checkable evidence are written | ~45 lines |
-| [Scenarios and steps](#scenarios-and-steps) | how a timeline, an issue and its origin, a fix branch, a step's `expect` and `code` are written | ~50 lines |
-| [Decision, checks, compare](#decision-checks-compare) | how the trade-off card and the heavy extras are written | ~20 lines |
-| [Rules check enforces](#rules-check-enforces) | every finding `flow check` can raise, and the light/heavy budgets | ~50 lines |
-| [Build contract](#build-contract) | what `flow build` reads and writes, the shell tokens, how data is escaped, where real-code snippets come from, the page's ready signal, the `explain.md` sections | ~35 lines |
+| [Scenarios and steps](#scenarios-and-steps) | how a timeline, an issue and its origin, a fix branch, a step's `expect`, `code` and `callouts` are written | ~55 lines |
+| [Visual aids, evolution, lenses](#visual-aids-evolution-lenses) | how `visual_aids`, strictly opt-in `evolution` (`v1 -> v2 -> v3`) and collapsible `lenses` are written | ~55 lines |
+| [Decision, checks, compare](#decision-checks-compare) | how the trade-off card, light/heavy `checks` and heavy `compare` are written | ~20 lines |
+| [Rules check enforces](#rules-check-enforces) | every finding `flow check` can raise, working-memory `NOTE`s, and the light/heavy budgets | ~70 lines |
+| [Build contract](#build-contract) | `flow new --evolution`, what `flow build` reads and writes, shell tokens, escaping, snippets, ready signal, and the exact `explain.md` section order | ~50 lines |
 
 ## Top level
 
@@ -36,8 +37,11 @@ did-you-mean); "Text" is a string or `{"en": "…", "ja"?: "…"}`.
 | `evidence` | no | object | id → evidence |
 | `initial` | no | object | `stores` / `caches`: node id → {key: value}; the state before step 0 of every root scenario |
 | `decision` | no | object | the trade-off card |
-| `checks` | heavy | list | predict-before-reveal prompts |
+| `checks` | no | list | predict-before-reveal prompts (light ≤ 2, heavy unrestricted) |
 | `compare` | heavy | list | scenario ids drawn on one clock |
+| `visual_aids` | no | list (light ≤ 3, heavy ≤ 6) | cognitive visual mental-model cards (`analogy`, `contrast`, `cards`); see [Visual aids, evolution, lenses](#visual-aids-evolution-lenses) |
+| `evolution` | no | object (light 2–3, heavy 2–4 stages) | strictly opt-in `v1 -> v2 -> v3` solution ladder ONLY when the user explicitly asks; omitted by default (`flow new --evolution`) |
+| `lenses` | no | list (light ≤ 4, heavy ≤ 6) | optional collapsible real-world stress-test lenses (closed by default in HTML) |
 | `context` | pr | object | what the PR does for a user and what it covers; required when `subject.kind` is `pr` |
 | `tldr` | no | object | the three-line answer at the top of the page: what, how, watch out |
 | `terms` | no | list ≤ 12 | the words a reader outside the module needs |
@@ -48,10 +52,10 @@ did-you-mean); "Text" is a string or `{"en": "…", "ja"?: "…"}`.
 | `parent` | no | object | on a page opened from another page's part card: `{page, part, title}`, the folder name of that page, the id of the part, and the words for the link back; see `readable.md` |
 | `layout` | no | `classic`\|`readable` | default `classic`: a page without the key builds as it always did. `readable` asks for `outline[].lines[].says` and `system.journey[].why`, one name per thing, and draws the page article-first; see `readable.md` |
 
-Light is the subset without `checks`, `compare` and `ja` text; a light check notes and ignores
-them, so the same file upgrades with `--tier heavy`. A value in state (`initial`, `cache.set`,
-`db.write`, `expect`) is a string, integer, boolean or null: no floats, so the Python and JS
-reducers compare values identically.
+Light is the subset without `compare` and `ja` text; a light check notes and ignores them (while
+`checks` is supported in light up to 2 micro-predictions), so the same file upgrades with
+`--tier heavy`. A value in state (`initial`, `cache.set`, `db.write`, `expect`) is a string,
+integer, boolean or null: no floats, so the Python and JS reducers compare values identically.
 
 ## Context, vocabulary, outline
 
@@ -112,10 +116,13 @@ PR, a module, a concept or a process: `system-map.md`.
 | `journey` | no | list of `{title, why?, scenario?}`; step `n` is its 1-based position. `why` (Text, ≤ 200 characters): what happens and why, in plain words; required when `layout` is `readable` |
 
 **Group** `{id, label, items, sub?, cols?}`: `items` non-empty, nested at most 3 deep, at most 12
-groups. **Part** `{id, label, sub?, kind?, ev?}`: `kind` is `actor` (a person or client), `data`
-(held at rest) or `external` (outside the boundary, drawn dashed). `id` is `[a-z][a-z0-9_-]*` and
-unique across groups and parts together. `label` ≤ 28 characters and `sub` ≤ 60, in every
-language: the box is sized from the text and the check refuses what cannot fit.
+groups. **Part** `{id, label, sub?, kind?, ev?, callout?}`: `kind` is `actor` (a person or client),
+`data` (held at rest) or `external` (outside the boundary, drawn dashed). `callout` is an optional
+inline note (`Text`, ≤ 80 characters per language, checked for bare numbers and jargon as `part callout`);
+it appears in the part's SVG `<title>`, its `about` card, the focused journey step's callout strip,
+and `explain.md`, leaving map box sizes untouched. `id` is `[a-z][a-z0-9_-]*` and unique across
+groups and parts together. `label` ≤ 28 characters and `sub` ≤ 60, in every language: the box is
+sized from the text and the check refuses what cannot fit.
 
 **Link** `{from, to, label?, style?, n?, ev?, tag?}`: `from` and `to` name a part or a group, not
 the same one and not a group and something inside it. `label` ≤ 28 characters. `style` is `call`
@@ -125,8 +132,10 @@ needs at least one link. Like a step, a link has `ev` (evidence ids) or `tag: in
 inferred link is drawn faded. The same pair may repeat with different labels, never with the same.
 
 Budgets: light 20 parts, 24 links, 8 journey steps; heavy 36, 48, 12 (`over budget` finding).
-Every `label`, `sub`, journey title, `title` and `caption` is prose for the bare-number check, and
-a journey title for the jargon check (a word of a part or group `label` or `id` passes).
+Working-memory guidance: if a `system` group or top-level `system.items` has more than 5 direct
+items, `flow check` emits a non-blocking `NOTE` (recommended ≤ 5 per visual chunk). Every `label`,
+`sub`, `callout`, journey title, `title` and `caption` is prose for the bare-number check, and
+a journey title or `callout` for the jargon check (a word of a part or group `label` or `id` passes).
 
 ## Diagrams
 
@@ -250,11 +259,59 @@ count inherited steps too.
 | `hazard` | no | `"stale-writeback"` or a list; must equal what the reducer produces at this step |
 | `expect` | no | asserted against the state after this step |
 | `code` | no | 1-8 pseudocode strings for this step; exempt from the bare-number check |
+| `callouts` | no | non-empty list of 1–3 `{node, text}` inline callouts (`[]` is a finding); `node` exists in `nodes` and is unique within the step; `text` is `Text` ≤ 100 chars per language (checked for bare numbers and jargon as `step callout`) |
 
 **`expect`** keys, all optional: `hit` (`"hit"`\|`"miss"`\|null, the step's last `cache.get`),
 `vars` {name: value}, `cache` {cache id: {key: value, null = absent}}, `stale` {cache id: {key:
 bool}}, `store` {store id: {key: value, null = absent}}, `queues` {queue id: length}, `counters`
 {name: int}. An inherited step's `expect` and `hazard` are checked once, in the scenario that owns it.
+When a non-inherited step activates more than 5 nodes, `flow check` emits a non-blocking working-memory `NOTE`.
+
+## Visual aids, evolution, lenses
+
+All three keys are strictly optional; omitting them leaves classic and existing readable pages unchanged.
+Every visual aid, evolution stage and lens must cite `ev` (list of known evidence ids) or `tag: "inferred"`.
+
+**`visual_aids`** — non-empty list (light ≤ 3, heavy ≤ 6; `[]` is a finding). Every item has a
+unique `id` (`[a-z][a-z0-9_-]*`), `kind` (`analogy` | `contrast` | `cards`), `title` (`Text` ≤ 100,
+jargon-checked as `visual aid title`), optional `caption` (`Text` ≤ 200), and `ev` or `tag: "inferred"`.
+
+| `kind` | required keys | optional keys | notes |
+|---|---|---|---|
+| `analogy` | `anchor` (`Text` ≤ 200), `maps` (1–5 `{familiar, concept}`, each `Text` ≤ 100) | `breaks_when` (`Text` ≤ 200) | maps a concrete familiar mental model to the system and states where the analogy stops holding |
+| `contrast` | `before`, `after` | — | each side is `{label (Text ≤ 60, jargon-checked as "contrast label"), state (Text ≤ 180), outcome (Text ≤ 160), visual? (1–4 Text ≤ 60)}` |
+| `cards` | `cards` (2–5 items) | — | each card is `{label (Text ≤ 60, jargon-checked as "visual card label"), summary (Text ≤ 180), visual? (Text ≤ 80), highlight? (Text ≤ 100)}` |
+
+**`evolution`** — strictly opt-in `v1 -> v2 -> v3` solution ladder; never added by default and
+omitted from HTML, Contents and `explain.md` unless authored. `100x flow new <slug> --evolution`
+scaffolds a valid 2-stage `inferred` starter only when requested. Top object: `{stages, title?, caption?}`
+(`title` `Text` ≤ 100, jargon-checked as `evolution title`; `caption` `Text` ≤ 200). `stages` holds
+2–3 items (light) or 2–4 (heavy); fewer than 2 is a finding, more than the tier cap is `over budget`.
+
+| stage key | req | notes |
+|---|---|---|
+| `version` | yes | non-empty string ≤ 16 chars (e.g. `"v1"`, `"v2"`, `"v3"`), unique case-insensitively within `stages`; badge label, not prose |
+| `label` | yes | `Text` ≤ 80 chars, jargon-checked as `evolution stage label` |
+| `idea` | yes | `Text` ≤ 220 chars |
+| `breaks` | no | `Text` ≤ 220 chars: where/why this stage breaks; omit on the final stage when solved |
+| `fixes_from_prev` | no | `Text` ≤ 200 chars |
+| `scenario` | no | known scenario id (renders a jump button) |
+| `ev` / `tag` | one of | list of known evidence ids, or `tag: "inferred"` |
+
+**`lenses`** — optional collapsible real-world stress-test lenses (`#sec-lenses`, closed by default
+in HTML so the initial walkthrough stays uncluttered). Non-empty list (light ≤ 4, heavy ≤ 6; `[]` is a finding).
+
+| lens key | req | notes |
+|---|---|---|
+| `id` | yes | `[a-z][a-z0-9_-]*`, unique within `lenses` |
+| `kind` | yes | `security` \| `concurrency` \| `ux` \| `scale` \| `failure` \| `ops` |
+| `label` | yes | `Text` ≤ 40 chars, jargon-checked as `lens label` |
+| `question` | yes | `Text` ≤ 160 chars |
+| `impact` | yes | `Text` ≤ 240 chars |
+| `mitigation` | no | `Text` ≤ 240 chars |
+| `severity` | no | `low` \| `medium` \| `high` \| `critical` |
+| `scenario` | no | known scenario id (renders a jump button) |
+| `ev` / `tag` | one of | list of known evidence ids, or `tag: "inferred"` |
 
 ## Decision, checks, compare
 
@@ -264,8 +321,10 @@ bool}}, `store` {store id: {key: value, null = absent}}, `queues` {queue id: len
 problem at all; the same filter `100x decide lint` applies), `pros` / `cons` (lists of Text),
 `scenario` (optional: the scenario that shows it).
 
-**`checks`** (heavy): `[{"scenario", "step", "q", "answer"}]`; the player pauses before `step`
-and asks `q`. **`compare`** (heavy): ≥ 2 distinct scenario ids, drawn on one clock.
+**`checks`**: `[{"scenario", "step", "q", "answer"}]`; supported in both `light` (≤ 2; recommend 1
+micro-prediction; > 2 is an `over budget (light)` finding) and `heavy` (unrestricted). In `light`
+cards and `readable` article steps it renders an inline Predict/Reveal card; in the `heavy` player
+it pauses before `step` and asks `q`. **`compare`** (heavy): ≥ 2 distinct scenario ids, drawn on one clock.
 
 ## Rules check enforces
 
@@ -312,7 +371,11 @@ and asks `q`. **`compare`** (heavy): ≥ 2 distinct scenario ids, drawn on one c
 | `over budget …: N part cards` | the tier's card limit |
 | `parent.page: must be the folder name …` | `parent` and `open.page` are folder names (lowercase letters, digits, hyphens); `flow links` checks the pair |
 | `step N is past the end of scenario` | outline `steps` and `checks[].step` index the scenario's visible steps |
-| `over budget` | the tier's limits below |
+| `duplicate callout for node '<id>'` / `unknown node '<id>'` | `step.callouts` names 1–3 existing, distinct nodes (`[]` rejected), each `text` ≤ 100 chars; `sys-part.callout` ≤ 80 chars |
+| `visual aid has no evidence` / `evolution stage has no evidence` / `lens has no evidence` | every visual aid, evolution stage and lens cites `ev` or `tag: inferred` |
+| `jargon in step callout` / `part callout` / `visual aid title` / `contrast label` / `visual card label` / `evolution title` / `evolution stage label` / `lens label` | undefined identifier or over-length text in callout, visual aid, evolution or lens labels/titles |
+| `duplicate` (id or version) / `must be …` | unique `id` in `visual_aids` and `lenses`; unique case-insensitive `version` in `evolution.stages`; ≥ 2 stages; valid `kind`/`severity`/`scenario`; non-empty lists |
+| `over budget` | the tier's limits below (including `over budget (light): N checks, max 2; keep 1-2 micro-predictions or use --tier heavy`) |
 
 | budget | light | heavy |
 |---|---|---|
@@ -321,12 +384,25 @@ and asks `q`. **`compare`** (heavy): ≥ 2 distinct scenario ids, drawn on one c
 | steps per scenario, inherited included | ≤ 8 | ≤ 12 |
 | outlines | ≤ 1 | ≤ 3 |
 | diagrams | ≤ 2 | ≤ 4 |
+| checks (predict-before-reveal) | ≤ 2 | unrestricted |
+| visual_aids | ≤ 3 | ≤ 6 |
+| evolution stages (opt-in only) | 2–3 | 2–4 |
+| lenses | ≤ 4 | ≤ 6 |
+
+**Working-memory `NOTE`s** (non-blocking; exit code remains 0, threshold 5):
+- `working memory: system group '<id>' has <N> items (recommended <= 5 per visual chunk)`
+- `working memory: system map has <N> top-level items (recommended <= 5 per visual chunk)`
+- `working memory: scenario <sid> step <origin_step> activates <N> nodes (recommended <= 5 active elements per step)`
 
 Exit 0 clean, 1 findings, 2 unreadable file, invalid JSON, `schema` ≠ 1, or evidence with no git
 repo. Hazards and notes never change the exit code. `--json` prints
 `{file, tier, findings: [{loc, message}], hazards: [str], notes: [str]}`.
 
 ## Build contract
+
+`flow new <slug>` writes a starter `scenario.json` with **no** `evolution` key. Pass
+`flow new <slug> --evolution` only when the user explicitly requests an iterative progression; it
+adds a valid 2-stage `inferred` starter `evolution` block that passes `flow check`.
 
 `flow build <scenario.json> [--tier] --out <dir> [--assets <dir>]` refuses (exit 1) a file with
 structural or reducer findings (run `check` for evidence first), and exits 2 when
@@ -339,6 +415,9 @@ every `<` written `\u003c`, for a `<script type="application/json">` block; `</s
 it to this one. `tier` picks the renderer: `light` draws one static card per step (a small map of
 the state after it), `heavy` the animated player. When the engine has rendered it sets
 `data-flow-ok` and `data-flow-steps` (`<scenario>:<steps>,…`) on `<html>`, or `data-flow-error`.
+HTML section order (matching Contents): `system`, `before`, `visuals`, `outline`+`diagrams`,
+`walk`/`steps`, `issues`, `evolution`, `lenses` (closed by default), `decision`, `numbers`,
+`evidence`, `reference` — optional sections are omitted when absent.
 `snippets` is real code, read by build and never written in the scenario: with `--repo`, for every
 anchor evidence entry, `git show <rev>:<path>` at the revision `check` resolves, lines `line-3` to
 `line+5` clamped to the file, as `{<evidence id>: {"path", "sha", "start", "lines", "hl"}}` (`start`
@@ -348,12 +427,22 @@ entry is left out (`{}` with no repo), build still succeeds and prints one stder
 player shows pseudocode only.
 
 `explain.md` is the PR-comment export: the H1; when `tldr` is present, one blockquote right under it
-(`> **What:** …`, `> **How:** …`, `> **Watch out:** …`, one per line); the lede and its table; `## Contents` (one row per `##` section
-present below it, in page order: a link to its GitHub anchor and what the section answers);
-`## Before you watch` (purpose, why now,
-in / not in this PR, entry points with the scenario that animates each), `## Terms`, `## Diagrams`
-(per diagram a `###` title, a ```` ```mermaid ```` fence, the caption, the scenario it animates and
-its evidence or *inferred*), `## Workflow outline` (each outline fenced, indented, linked lines ending `# step N`, 1-based); the map; a
-section per scenario with its kind, `origin:` and severity, a what-if banner, a table (step, what
-happens, what the step changed, evidence) and a fenced `Step N:` block per step with `code`; the
-decision and the numbers, with `{{name}}` filled in.
+(`> **What:** …`, `> **How:** …`, `> **Watch out:** …`, one per line); the lede and its table;
+`## Contents` (one row per `##` section present below it, in page order: a link to its GitHub
+anchor and what the section answers); then only the sections whose data is present, in this exact
+`##` order:
+
+1. `Before you watch` (if `context`: purpose, why now, in/out of scope, entry points)
+2. `Terms` (if `terms`)
+3. `System map` (if `system`: mermaid flowchart with subgraphs and connection notes, appending ` — <callout>` when `sys-part.callout` is set)
+4. `The parts` (if any `about` card exists, appending ` — <callout>` when `sys-part.callout` is set)
+5. `Visual mental models` (if `visual_aids`: analogy mappings, before/after contrasts, stepped cards)
+6. `Diagrams` (if `diagrams`: `###` title, ```` ```mermaid ```` fence, caption, scenario, evidence)
+7. `Workflow outline` (if `outline`: fenced, indented, linked lines ending `# step N`, 1-based)
+8. `Map` (always)
+9. `<scenario titles>` (one `##` per scenario: kind, `origin:`, severity, what-if banner, table with inline `Callouts: Node: text; …` when `step.callouts` is set, fenced `Step N:` code blocks, and—only when `layout == "readable"`—`> **Predict (step N):** <q> — *Answer:* <a>` for `checks`, leaving classic `explain.md` untouched)
+10. `Solution evolution` (if `evolution`: fixed `## Solution evolution` heading, optional bold `evolution.title` and `evolution.caption`, then stages)
+11. `Stress-test lenses` (if `lenses`)
+12. `Decision` (if `decision`)
+13. `Numbers` (if `numbers`, with `{{name}}` filled in)
+14. `Code reference` (if `reference`)
