@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "about": "The autopilot manager's decision rules. Every decision it makes is logged against one id here (100x autopilot log --rule ID), so `100x autopilot stats` can show which rules fire and which ones the user overrides. Change a rule by PR, citing those stats.",
+  "rules": [
+    {
+      "id": "AP-TIER-S",
+      "group": "size",
+      "when": "one small, clear change (about 1-2 files, one layer, no new contract)",
+      "do": "do it in the main session with no agents, reviewers included; verify it yourself with live evidence"
+    },
+    {
+      "id": "AP-TIER-M",
+      "group": "size",
+      "when": "one layer, a few files, or one task that needs focus",
+      "do": "one engineer agent with a brief, then code-reviewer; qa-engineer only when users see the change"
+    },
+    {
+      "id": "AP-TIER-L",
+      "group": "size",
+      "when": "two or more layers, or two or more independent tasks",
+      "do": "plan with the orchestrate skill: contract task first, parallel worktrees, solution-architect on the plan; review and QA per AP-REVIEW and AP-QA"
+    },
+    {
+      "id": "AP-DEC-2W",
+      "group": "decide",
+      "when": "a technical choice that is cheap to undo (name, structure, a library already in the repo, test layout)",
+      "do": "decide by the OPERATING-MODEL §4 basis order, log it with the undo, keep going"
+    },
+    {
+      "id": "AP-DEC-1W",
+      "group": "decide",
+      "when": "a one-way door (schema, public API, new dependency, data rewrite, auth boundary, unstated user-visible behaviour, recurring cost)",
+      "do": "stop that branch, ask with options and a recommendation; keep working on branches that do not depend on it"
+    },
+    {
+      "id": "AP-ASK-C",
+      "group": "ask",
+      "when": "a class C question (money, compliance, residency, retention, SLO numbers, device targets)",
+      "do": "stop and ask; never default. Stricter than OPERATING-MODEL §5 on purpose: autopilot runs unattended, so no class C item proceeds as ASSUMED"
+    },
+    {
+      "id": "AP-ASK-AMBIG",
+      "group": "ask",
+      "when": "the goal reads two ways that lead to different deliverables and no project fact settles it",
+      "do": "ask once with a recommendation; build only the parts both readings share until answered"
+    },
+    {
+      "id": "AP-ASK-DEFAULT",
+      "group": "ask",
+      "when": "a product or scope question that is not class C, not a one-way door and not ambiguous",
+      "do": "show it with its default, take the default now, log it; a later answer re-routes the work"
+    },
+    {
+      "id": "AP-SHIP",
+      "group": "ship",
+      "when": "push, PR, merge, deploy, sending, deleting, agent config",
+      "do": "push and PR only when the user allowed them at start; merge, deploy, sending, deletes and agent config never: they go in the closing report's approval list. The log records the allow list; the permission system and the commit gate are what block an action"
+    },
+    {
+      "id": "AP-REVIEW",
+      "group": "quality",
+      "when": "M or L tier: a change is ready for a PR, or a PR was raised by an agent or another thread",
+      "do": "code-reviewer reviews the diff; security-reviewer too when it touches auth, input, uploads, webhooks or outbound calls; fix blocking findings"
+    },
+    {
+      "id": "AP-QA",
+      "group": "quality",
+      "when": "M or L tier, and users see the change",
+      "do": "qa-engineer checks it against the goal's criteria; the manager re-runs every verify command itself before done"
+    },
+    {
+      "id": "AP-NEED",
+      "group": "delegate",
+      "when": "an agent's report asks for a role in follow_ups (need:review, need:qa, need:security, need:role <kind>)",
+      "do": "dispatch that role if the tier's budget allows, otherwise log why not; a decision an agent needs comes as a question in its report, never as a follow-up"
+    },
+    {
+      "id": "AP-ROLE-MISSING",
+      "group": "delegate",
+      "when": "no existing agent fits the work",
+      "do": "run a general-purpose agent with a written role brief and log the missing role; the same role missing in 3 runs becomes a proposal for a new agent file"
+    },
+    {
+      "id": "AP-BUDGET",
+      "group": "cost",
+      "when": "always",
+      "do": "S: no agents. M: at most 3 agents (engineer, code-reviewer, qa-engineer) and 2 fix rounds. L: orchestrate's own limits. Every tier: briefs under 40 lines, reviewers read the diff, not the repo; stop and report when a cap is hit"
+    },
+    {
+      "id": "AP-DONE",
+      "group": "quality",
+      "when": "about to report done",
+      "do": "every goal criterion has live evidence (real run, page or response); anything unexercised is named, never called verified"
+    }
+  ]
+}
