@@ -42,7 +42,7 @@ flowchart TD
     Z -- M/L --> I["intake: restate the goal;<br/>requirements-analyst at L if vague"]
     I --> Q{"questions"}
     Q -- "AP-ASK-C, AP-DEC-1W, AP-ASK-AMBIG" --> ASK["one batch to the user;<br/>keep building what does not depend on it"]
-    Q -- "AP-ASK-DEFAULT, AP-DEC-2W" --> LOG["take the default, log it"]
+    Q -- "AP-ASK-DEFAULT, AP-ASK-ASSUME, AP-DEC-2W" --> LOG["take the default, log it"]
     LOG --> D["delegate: one brief per agent"]
     ASK --> D
     D --> R["reports: lint, re-run checks,<br/>questions and follow_ups"]
@@ -74,7 +74,9 @@ flowchart TD
    At S and M, restate the goal yourself in one line with its done criteria. A vague goal at L
    goes to requirements-analyst first: restated goal, done criteria, at most five questions.
 4. **Questions.** Classify each by the rules, log it, then act:
-   AP-ASK-C and AP-DEC-1W stop that branch; AP-ASK-AMBIG builds only the shared part;
+   AP-ASK-C (money, compliance, residency, retention) and AP-DEC-1W stop that branch;
+   AP-ASK-ASSUME (SLO numbers, device targets) takes the recommendation marked ASSUMED and
+   lists it under Needs you; AP-ASK-AMBIG builds only the shared part;
    AP-ASK-DEFAULT takes the default and keeps going. Blocking questions go to the user in one
    batch of at most five, each with options and a recommendation. Never stall the whole run on
    one question when other work does not depend on it, and never guess a C item.
@@ -151,8 +153,8 @@ bash tests/test_autopilot.sh
 - **Stalling on a default-able question.** Asking about a name or a test layout halts the run;
   AP-ASK-DEFAULT takes the default and logs the undo.
 - **Defaulting a C item or a one-way door.** Money, compliance, schema or a public API chosen
-  silently is the costly mistake; those stop and ask. AP-ASK-C is stricter than OPERATING-MODEL
-  §5 on purpose: unattended, no class C item proceeds as ASSUMED.
+  silently is the costly mistake; those stop and ask. Only SLO numbers and device targets
+  proceed as ASSUMED (AP-ASK-ASSUME), and the closing report puts each one in front of you.
 - **Trusting a "done".** A report is a claim until replay and live evidence agree.
 - **Unlogged decisions.** A choice not in the log cannot be undone from the closing report or
   counted by `stats`, so the rules never improve.

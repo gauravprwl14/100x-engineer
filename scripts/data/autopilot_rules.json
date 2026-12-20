@@ -35,8 +35,14 @@
     {
       "id": "AP-ASK-C",
       "group": "ask",
-      "when": "a class C question (money, compliance, residency, retention, SLO numbers, device targets)",
-      "do": "stop and ask; never default. Stricter than OPERATING-MODEL §5 on purpose: autopilot runs unattended, so no class C item proceeds as ASSUMED"
+      "when": "a class C question about money, compliance, data residency or retention",
+      "do": "stop and ask; never default (OPERATING-MODEL §5 blocks on these four too)"
+    },
+    {
+      "id": "AP-ASK-ASSUME",
+      "group": "ask",
+      "when": "a class C question about SLO numbers or device targets",
+      "do": "take the recommendation marked ASSUMED, keep going, and list it under Needs you in the closing report so the user can change it"
     },
     {
       "id": "AP-ASK-AMBIG",
