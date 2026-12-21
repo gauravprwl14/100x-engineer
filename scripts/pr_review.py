@@ -23,11 +23,12 @@ references/rubric.md. Posts nothing: GitHub calls stay in the skill's own steps.
 
 Review root CR (out-dir), first match wins:
   --out  >  $PR_REVIEW_OUT  >  `git config pr-review.out` in the target repo  >
-  ~/.config/pr-review/config.json {"out": ...}  >  <parent of the main repo>/code-review/<repo>/.
+  ~/.config/100x/pr-review/config.json {"out": ...}  >  <parent of the main repo>/code-review/<repo>/.
 <repo> is the name in the remote URL (else the folder name); a worktree maps to its main
 repo through `git rev-parse --git-common-dir`. With no local clone, or when that parent is
 itself inside a git work tree that does not gitignore `<repo>` (never write into another repo),
-CR is ~/.config/pr-review/reviews/<host>/<owner>/<repo>/. $PR_REVIEW_HOME replaces ~/.config/pr-review.
+CR is ~/.config/100x/pr-review/reviews/<host>/<owner>/<repo>/. $PR_REVIEW_HOME replaces
+~/.config/100x/pr-review; with neither set, an existing ~/.config/pr-review is still used.
 
 User decisions (set by `/pr-review adjust`, kept across re-reviews):
   item.user   = {decision: post|skip, edited: [fields], original: {field: old value}, note, by, at}
@@ -41,6 +42,9 @@ No host, owner or repo is known here: every link is built from review.json pr.ur
 Exit codes: 0 ok, 1 not found / refused, 2 usage, 3 nothing new to post. Python stdlib only.
 """
 import argparse, json, os, pathlib, re, subprocess, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from _paths import user_path  # noqa: E402
 
 ACTIONABLE = ("open", "needs_decision", "question")
 BLOCKS_RANK = {"merge": 0, "rollout": 1, "none": 2}
@@ -732,6 +736,7 @@ def render_index(cr, quiet=False):
 
 # ---------------------------------------------------------------- review root (out-dir) · paths
 HOME_ENV = "PR_REVIEW_HOME"
+LEGACY_HOME = ".config/pr-review"
 OUT_ENV = "PR_REVIEW_OUT"
 GIT_CONFIG_KEY = "pr-review.out"
 DEFAULT_DIR = "code-review"
@@ -740,8 +745,7 @@ META_FILES = ("focus.md", "decisions.md", "settings.json")
 REMOTE_RE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/](.+?)(?:\.git)?/?$", re.I)
 
 def config_home():
-    h = os.environ.get(HOME_ENV)
-    return pathlib.Path(h).expanduser() if h else pathlib.Path.home() / ".config" / "pr-review"
+    return user_path("pr-review", env=HOME_ENV, legacy=LEGACY_HOME)
 
 def git(repo, *args):
     """stdout of a read-only git call, or None when git fails or is missing."""

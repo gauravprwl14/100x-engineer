@@ -33,9 +33,9 @@ draft or submitted review only when they say yes and name the mode. Three comman
 | `--lang` | language of author-facing comments | `auto` = the PR body's language |
 
 **Where output goes.** `CR` comes from `100x pr_review paths --url <pr-url> --json`, first match:
-`--out` → env `PR_REVIEW_OUT` → `git config pr-review.out` → `~/.config/pr-review/config.json`
+`--out` → env `PR_REVIEW_OUT` → `git config pr-review.out` → `~/.config/100x/pr-review/config.json`
 `out` → `<parent of the main clone>/code-review/<repo>/`; with no clone, or a parent that is
-itself inside a git repo, `~/.config/pr-review/reviews/<host>/<owner>/<repo>/`. Never inside the
+itself inside a git repo, `~/.config/100x/pr-review/reviews/<host>/<owner>/<repo>/`. Never inside the
 reviewed repo, never inside the plugin. `100x pr_review init` scaffolds it idempotently:
 `CONTEXT.md`, `INDEX.md`, `_meta/{focus.md,decisions.md,settings.json}`; feature folders sit
 directly under `CR` (`<CR>/<feature>/PR-<n>__…/`).
@@ -48,7 +48,7 @@ directly under `CR` (`<CR>/<feature>/PR-<n>__…/`).
    sibling repos and how they interact;
 2. the reviewed repo's `CLAUDE.md` / `AGENTS.md`, read from the head snapshot;
 3. `<CR>/_meta/focus.md` and `<CR>/_meta/decisions.md`, if present (per repo, user-owned);
-4. `~/.config/pr-review/profile.md`, if present (per user: how comments should read).
+4. `~/.config/100x/pr-review/profile.md`, if present (per user: how comments should read).
 
 Step 2 includes every file `CONTEXT.md` lists under Conventions sources (memory, `.claude/rules`,
 `.github/instructions`) and `@path` imports; `paths --json` `parent_rules` adds instruction files
