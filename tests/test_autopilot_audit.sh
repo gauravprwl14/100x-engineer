@@ -41,14 +41,20 @@ use full
 ap flag --run "$FULL" users-see; rc_is 0 $? "flag users-see exits 0"
 ap flag --run "$FULL" deploy; rc_is 0 $? "flag deploy exits 0"
 ap audit --run "$FULL" --transcript "$FX/full-m.jsonl"; rc_is 0 $? "audit of a complete run exits 0"
-for s in decide-trace learn-relevant release-rollout size code-reviewer qa-engineer agent-report-lint verified decide-new; do
+for s in decide-trace learn-relevant release-rollout size code-reviewer security-reviewer qa-engineer agent-report-lint verified decide-new; do
   status "$s" ok
 done
 no "^(skipped|unknown|excused) "
-has "audit: 9 ok, 0 skipped, 0 excused, 0 unknown"
+has "audit: 10 ok, 0 skipped, 0 excused, 0 unknown"
 has "^ok +code-reviewer +\(step 3\) via Agent code-reviewer$"
 has "^ok +size +\(step 3\) via log AP-TIER-M$"
 no "solution-architect|plan-dag-lint|replay"
+use security
+ap audit --run "$PART" --transcript "$FX/partial-m.jsonl"
+has "^unknown +security-reviewer +\(step 3\) flag security-surface not set$"
+ap flag --run "$PART" security-surface
+ap audit --run "$PART" --transcript "$FX/partial-m.jsonl"
+status security-reviewer skipped
 
 echo "== autopilot-audit/AC-1, autopilot-audit/AC-3: skipped steps, one line each, exit 1"
 use part
@@ -56,7 +62,7 @@ ap flag --run "$PART" users-see; ap flag --run "$PART" deploy
 ap audit --run "$PART" --transcript "$FX/partial-m.jsonl"; rc_is 1 $? "audit with skipped steps exits 1"
 for s in decide-trace learn-relevant agent-report-lint decide-new; do status "$s" skipped; done
 for s in release-rollout size code-reviewer qa-engineer verified; do status "$s" ok; done
-[ "$(grep -cE '^(ok|skipped|excused|unknown) ' "$OUT/c.out")" = 9 ] && ok "one line per required step (9)" \
+[ "$(grep -cE '^(ok|skipped|excused|unknown) ' "$OUT/c.out")" = 10 ] && ok "one line per required step (10)" \
   || bad "line count $(grep -cE '^(ok|skipped|excused|unknown) ' "$OUT/c.out")"
 # The fixture's decoys: commands in user text, tool results and assistant prose, a non-assistant
 # record, an echo of the words, malformed lines, and a longer agent name; none counts.
@@ -74,7 +80,7 @@ done
 ap audit --run "$PART" --transcript "$FX/partial-m.jsonl"; rc_is 0 $? "every skipped step excused: exit 0"
 status decide-trace excused
 has "^excused +decide-new +\(step 6\) why: covered by the earlier run$"
-has "audit: 5 ok, 0 skipped, 4 excused, 0 unknown"
+has "audit: 5 ok, 0 skipped, 4 excused, 1 unknown"
 python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; sys.exit(0 if sum(1 for x in r if x["type"]=="skip")==4 and sum(1 for x in r if x["type"]=="flag")==2 else 1)' "$LOG" \
   && ok "skip and flag records are in the run log" || bad "skip/flag records missing"
 
@@ -100,7 +106,7 @@ echo "== autopilot-audit/AC-6: evidence split across two transcripts"
 use split
 ap flag --run "$SPLIT" users-see; ap flag --run "$SPLIT" deploy
 ap audit --run "$SPLIT" --transcript "$FX/split-a.jsonl" --transcript "$FX/split-b.jsonl"; rc_is 0 $? "both files: exit 0"
-has "audit: 9 ok, 0 skipped, 0 excused, 0 unknown"
+has "audit: 10 ok, 0 skipped, 0 excused, 0 unknown"
 ap audit --run "$SPLIT" --transcript "$FX/split-a.jsonl"; rc_is 1 $? "first file alone: exit 1"
 status decide-trace ok; status code-reviewer skipped
 ap audit --run "$SPLIT" --transcript "$FX/split-b.jsonl"; rc_is 1 $? "second file alone: exit 1"

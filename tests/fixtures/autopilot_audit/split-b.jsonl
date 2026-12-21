@@ -5,3 +5,4 @@
 {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x agent_report lint report.json --graph plan.json", "description": "d"}}]}}
 {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x verified --name unit -- bash tests/run.sh", "description": "d"}}]}}
 {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x decide new \"Keep widgets in one table\" --affects \"src/**\"", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:security-reviewer", "description": "d", "prompt": "brief"}}]}}

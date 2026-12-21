@@ -28,7 +28,7 @@
      "evidence": [{"agent": "solution-architect"}]},
     {"id": "code-reviewer", "skill_step": "3", "tiers": ["M", "L"], "when": "always",
      "evidence": [{"agent": "code-reviewer"}]},
-    {"id": "security-reviewer", "skill_step": "3", "tiers": ["L"], "when": "security-surface",
+    {"id": "security-reviewer", "skill_step": "3", "tiers": ["M", "L"], "when": "security-surface",
      "evidence": [{"agent": "security-reviewer"}]},
     {"id": "qa-engineer", "skill_step": "3", "tiers": ["M", "L"], "when": "users-see",
      "evidence": [{"agent": "qa-engineer"}, {"log_rule": "AP-QA"}]},
