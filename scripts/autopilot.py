@@ -26,8 +26,8 @@ the working directory, else its folder name), or the newest run overall when thi
 has none. The run's size is its newest AP-TIER-* decision, not a field set at start.
 
 `audit` checks the run against the steps scripts/data/autopilot_steps.json requires at its
-size: a step is ok when its evidence is in the log or in a Bash, Agent or Skill call of a
-session transcript that names the run id (under ~/.claude and ~/.cc-1, or each
+size: a step is ok when its evidence is in the log, or in a Bash, Agent or Skill call or a
+typed slash command of a session transcript that names the run id (under ~/.claude and ~/.cc-1, or each
 --transcript given), excused when `skip` recorded why, unknown when it depends on a flag
 `flag` never set, and skipped otherwise. It prints step ids, statuses and the matched tool
 only, never transcript text.
@@ -80,6 +80,9 @@ EVIDENCE_KINDS = ("bash", "agent", "skill", "log_rule")
 CALL_FIELDS = {"Bash": ("bash", "command"), "Agent": ("agent", "subagent_type"),
                "Task": ("agent", "subagent_type"), "Skill": ("skill", "skill")}
 AUDIT_STATUSES = ("ok", "skipped", "excused", "unknown")
+# A skill the user ran by typing its slash command is recorded as a user message holding
+# this tag, not as a Skill call.
+SLASH_COMMAND_RX = re.compile(r"<command-name>/([^<\s/][^<\s]*)</command-name>")
 # A rule is flagged for review once it has fired often enough for its override rate to
 # mean something, and the user changed at least this share of its decisions.
 REVIEW_MIN_FIRES = 5
@@ -261,7 +264,7 @@ def collect_file_calls(path, calls):
     """Streamed line by line: a long session transcript is never held in memory whole."""
     with open(path, "r", encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            if '"tool_use"' in line:
+            if '"tool_use"' in line or "<command-name>" in line:
                 collect_calls(line, calls)
 
 
@@ -270,10 +273,13 @@ def collect_calls(line, calls):
         record = json.loads(line)
     except ValueError:
         return
-    if not isinstance(record, dict) or record.get("type") != "assistant":
+    if not isinstance(record, dict) or record.get("type") not in ("assistant", "user"):
         return
     message = record.get("message")
     content = message.get("content") if isinstance(message, dict) else None
+    if record["type"] == "user":
+        calls["skill"].extend(SLASH_COMMAND_RX.findall(user_text(content)))
+        return
     for block in content if isinstance(content, list) else []:
         if not isinstance(block, dict) or block.get("type") != "tool_use":
             continue
@@ -281,6 +287,16 @@ def collect_calls(line, calls):
         tool_input = block.get("input")
         if key and isinstance(tool_input, dict) and isinstance(tool_input.get(field), str):
             calls[key].append(tool_input[field])
+
+
+def user_text(content):
+    """What the user typed: a plain string, or the text blocks of a list. Tool results are
+    command output, not something the user ran."""
+    if isinstance(content, str):
+        return content
+    blocks = content if isinstance(content, list) else []
+    return "\n".join(b["text"] for b in blocks
+                     if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
 
 
 # ---------------------------------------------------------------- audit

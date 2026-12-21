@@ -161,6 +161,16 @@ ap audit --run "$FIND" --transcript "$FX/small.jsonl"; status decide-new skipped
 python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; sys.exit(0 if any(x.get("run")==sys.argv[2] and x.get("rule")=="AP-DEC-1W" for x in r) and any(x.get("run")==sys.argv[3] and x.get("kind")=="ask" and x.get("rule")!="AP-DEC-1W" for x in r) else 1)' "$LOG" "$NOSIZE" "$FIND" \
   && ok "  fixtures: one run owes it by AP-DEC-1W, one by an ask" || bad "  fixture rules"
 
+echo "== a typed slash command counts as running the skill; a mention does not"
+use slash
+ap flag --run "$SMALL" deploy
+ap audit --run "$SMALL" --transcript "$FX/slash-plugin.jsonl"
+has "^ok +release-rollout +\(step 2\) via Skill release-rollout$"
+ap audit --run "$SMALL" --transcript "$FX/slash-bare.jsonl"; status release-rollout ok
+ap audit --run "$SMALL" --transcript "$FX/slash-mentions.jsonl"
+status release-rollout skipped
+no "command-name|please run"
+
 echo "== size L: plan, architect, replay; Task and script forms count"
 use large
 ap audit --run "$LARGE" --transcript "$FX/large.jsonl"; rc_is 0 $? "complete L run: exit 0"
