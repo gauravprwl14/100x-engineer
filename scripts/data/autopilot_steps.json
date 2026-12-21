@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "about": "The steps the autopilot skill requires per run size, and the evidence that each one ran. `100x autopilot audit --run ID` checks a run against this file. Each row mirrors a step the skill names in procedure step 2, 3 (the size table) or 6; tests/test_autopilot_audit.sh fails when the two disagree. `when` is always, agents-dispatched (a dispatch decision or an Agent call), decisions-logged (an AP-DEC-1W decision or a decision of kind ask), or a flag name below. Any one evidence entry satisfies a step: bash (a regex over Bash commands), agent (a subagent type, plugin prefix optional), skill (a Skill call or a typed slash command, plugin prefix optional), log_rule (a decision against that rule id).",
+  "about": "The steps the autopilot skill requires per run size, and the evidence that each one ran. `100x autopilot audit --run ID` checks a run against this file. Each row mirrors a step the skill names in procedure step 2, 3 (the size table) or 6; tests/test_autopilot_audit.sh fails when the two disagree. `when` is always, agents-dispatched (a dispatch decision or an Agent call), decisions-logged (an AP-DEC-1W decision or a decision of kind ask), or a flag name below. Any one evidence entry satisfies a step: bash (a regex over `<tool> <args>` for each 100x tool a Bash command runs, by `100x <tool>` or `<tool>.py`, help requests excluded), agent (a subagent type, plugin prefix optional), skill (a Skill call or a typed slash command, plugin prefix optional), log_rule (a decision against that rule id).",
   "flags": {
     "deploy": "the change reaches users through a deploy",
     "vague-goal": "the goal has no clear done criteria",
@@ -9,9 +9,9 @@
   },
   "steps": [
     {"id": "decide-trace", "skill_step": "2", "tiers": ["S", "M", "L"], "when": "always",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)decide(?:\\.py)?[\"']?\\s+trace\\b"}]},
+     "evidence": [{"bash": "^decide trace\\b"}]},
     {"id": "learn-relevant", "skill_step": "2", "tiers": ["S", "M", "L"], "when": "always",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)learn(?:\\.py)?[\"']?\\s+relevant\\b"}]},
+     "evidence": [{"bash": "^learn relevant\\b"}]},
     {"id": "release-rollout", "skill_step": "2", "tiers": ["S", "M", "L"], "when": "deploy",
      "evidence": [{"skill": "release-rollout"}]},
     {"id": "size", "skill_step": "3", "tiers": ["S", "M", "L"], "when": "always",
@@ -21,9 +21,9 @@
     {"id": "orchestrate", "skill_step": "3", "tiers": ["L"], "when": "always",
      "evidence": [{"skill": "orchestrate"}]},
     {"id": "plan-feature", "skill_step": "3", "tiers": ["L"], "when": "always",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)plan_feature(?:\\.py)?[\"']?\\s+(?:new|audit)\\b"}]},
+     "evidence": [{"bash": "^plan_feature (?:new|audit)\\b"}]},
     {"id": "plan-dag-lint", "skill_step": "3", "tiers": ["L"], "when": "always",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)plan_dag(?:\\.py)?[\"']?\\s+lint\\b"}]},
+     "evidence": [{"bash": "^plan_dag lint\\b"}]},
     {"id": "solution-architect", "skill_step": "3", "tiers": ["L"], "when": "always",
      "evidence": [{"agent": "solution-architect"}]},
     {"id": "code-reviewer", "skill_step": "3", "tiers": ["M", "L"], "when": "always",
@@ -33,12 +33,12 @@
     {"id": "qa-engineer", "skill_step": "3", "tiers": ["M", "L"], "when": "users-see",
      "evidence": [{"agent": "qa-engineer"}, {"log_rule": "AP-QA"}]},
     {"id": "agent-report-lint", "skill_step": "6", "tiers": ["M", "L"], "when": "agents-dispatched",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)agent_report(?:\\.py)?[\"']?\\s+lint\\b"}]},
+     "evidence": [{"bash": "^agent_report lint\\b"}]},
     {"id": "replay", "skill_step": "6", "tiers": ["L"], "when": "agents-dispatched",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)agent_report(?:\\.py)?[\"']?\\s+replay\\b"}]},
+     "evidence": [{"bash": "^agent_report replay\\b"}]},
     {"id": "verified", "skill_step": "6", "tiers": ["M"], "when": "agents-dispatched",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)verified(?:\\.py)?[\"']?\\s"}]},
+     "evidence": [{"bash": "^verified\\b"}]},
     {"id": "decide-new", "skill_step": "6", "tiers": ["S", "M", "L"], "when": "decisions-logged",
-     "evidence": [{"bash": "(?:100x\\s+|scripts/)decide(?:\\.py)?[\"']?\\s+new\\b"}]}
+     "evidence": [{"bash": "^decide new\\b"}]}
   ]
 }

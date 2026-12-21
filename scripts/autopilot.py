@@ -51,6 +51,7 @@ import os
 import pathlib
 import re
 import secrets
+import shlex
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -89,6 +90,16 @@ SLASH_COMMAND_RX = re.compile(r"<command-name>/([^<\s/][^<\s]*)</command-name>")
 # JSON-escaped, so the id is followed by a literal \n or the closing quote. `show` and
 # `audit` print more on the same line, so they never match.
 RUN_NOT_YET, RUN_CURRENT, RUN_OVER = "not yet", "current", "over"
+# A Bash step counts only where a 100x tool runs: at the start of a simple command, after a
+# separator, a shell keyword, `command`, an interpreter or an environment assignment. A
+# grep, echo or commit message that mentions the tool runs something else.
+SHELL_SEPARATOR_CHARS = frozenset("();<>|&")
+COMMAND_PREFIXES = frozenset(("command", "exec", "time", "nohup", "env", "do", "then", "else",
+                              "!", "{", "python3", "python"))
+ENV_ASSIGNMENT_RX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+HEREDOC_RX = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+HELP_FLAGS = frozenset(("--help", "-h"))
+PLUGIN_COMMAND = "100x"
 RUN_START_RX = re.compile(r'run: (AP-\d{8}-\d{6}-[0-9a-f]+)(?:\\n|")')
 # A rule is flagged for review once it has fired often enough for its override rate to
 # mean something, and the user changed at least this share of its decisions.
@@ -306,8 +317,72 @@ def collect_calls(line, calls):
             continue
         key, field = CALL_FIELDS.get(block.get("name"), (None, None))
         tool_input = block.get("input")
-        if key and isinstance(tool_input, dict) and isinstance(tool_input.get(field), str):
+        if not (key and isinstance(tool_input, dict) and isinstance(tool_input.get(field), str)):
+            continue
+        if key == "bash":
+            calls["bash"].extend(tool_invocations(tool_input[field]))
+        else:
             calls[key].append(tool_input[field])
+
+
+def tool_invocations(command):
+    """`<tool> <args>` for each 100x tool the shell command runs, as `100x <tool>` or as
+    `<tool>.py` by path; a call asking only for help runs nothing."""
+    found = []
+    for line in command_lines(command):
+        found.extend(line_invocations(line))
+    return found
+
+
+def command_lines(command):
+    """The command's lines with continuations joined and heredoc bodies dropped: a
+    heredoc is input to a command, not a command."""
+    lines, heredoc_end = [], None
+    for line in command.replace("\\\n", " ").splitlines():
+        if heredoc_end is not None:
+            heredoc_end = None if line.strip() == heredoc_end else heredoc_end
+            continue
+        lines.append(line)
+        heredoc = HEREDOC_RX.search(line)
+        heredoc_end = heredoc.group(1) if heredoc else None
+    return lines
+
+
+def line_invocations(line):
+    try:
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        tokens = line.split()
+    found, words = [], []
+    for token in tokens + [";"]:
+        if token and set(token) <= SHELL_SEPARATOR_CHARS:
+            invocation = tool_invocation(words)
+            found += [invocation] if invocation else []
+            words = []
+        else:
+            words.append(token)
+    return found
+
+
+def tool_invocation(words):
+    start = 0
+    while start < len(words) and (words[start] in COMMAND_PREFIXES or words[start].startswith("-")
+                                  or ENV_ASSIGNMENT_RX.match(words[start])):
+        start += 1
+    if start == len(words):
+        return None
+    name = words[start].rsplit("/", 1)[-1]
+    if name == PLUGIN_COMMAND:
+        tool_words = words[start + 1:]
+    elif name.endswith(".py"):
+        tool_words = [name[:-len(".py")]] + words[start + 1:]
+    else:
+        return None
+    if not tool_words or HELP_FLAGS & set(tool_words):
+        return None
+    return " ".join(tool_words)
 
 
 def user_text(content):

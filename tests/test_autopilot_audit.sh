@@ -172,6 +172,30 @@ ap audit --run "$SMALL" --transcript "$FX/slash-mentions.jsonl"
 status release-rollout skipped
 no "command-name|please run"
 
+echo "== a Bash step counts only where the tool runs"
+use commands
+ap audit --run "$NOSIZE" --transcript "$FX/commands-mentioned.jsonl"; rc_is 1 $? "mentions, help and heredocs only: exit 1"
+for s in decide-trace learn-relevant decide-new; do status "$s" skipped; done
+ap audit --run "$NOSIZE" --transcript "$FX/commands-run.jsonl"
+for s in decide-trace learn-relevant decide-new; do status "$s" ok; done
+python3 - "$ROOT/scripts" <<'PY' && ok "invocations: command position, prefixes and loops" || bad "invocations"
+import sys
+sys.path.insert(0, sys.argv[1])
+from autopilot import tool_invocations as inv
+cases = {
+    "100x decide trace a": ["decide trace a"],
+    "for f in a; do 100x decide trace $f; done": ["decide trace $f"],
+    "if true; then python3 -I scripts/learn.py relevant x; fi": ["learn relevant x"],
+    'python3 "$(100x root)/scripts/decide.py" trace a': ["decide trace a"],
+    "env A=1 100x verified -- bash t.sh": ["verified -- bash t.sh"],
+    "ls | grep decide.py": [],
+    "100x": [],
+    "echo 'unbalanced": [],
+}
+bad = {c: inv(c) for c, want in cases.items() if inv(c) != want}
+sys.exit(f"{bad}" if bad else 0)
+PY
+
 echo "== only the run's part of a session counts"
 use window
 ap audit --run "$SMALL" --transcript "$FX/before-run.jsonl"
@@ -256,6 +280,8 @@ echo "== autopilot-audit/AC-11: the skill's steps 2, 3 and 6 and the steps file 
 drift() {
   python3 - "$ROOT" "$1" "$2" >"$OUT/c.out" 2>&1 <<'PY'
 import json, pathlib, re, sys
+sys.path.insert(0, sys.argv[1] + "/scripts")
+from autopilot import tool_invocations
 root, skill, steps_file = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
 GOVERNED = ("2", "3", "6")
 proc = skill.read_text().split("## Procedure", 1)[1].split("\n## ", 1)[0]
@@ -270,12 +296,12 @@ agents = sorted(p.stem for p in (root / "agents").glob("*.md"))
 skills = {p.parent.name for p in (root / "skills").glob("*/SKILL.md")}
 steps = json.loads(steps_file.read_text())["steps"]
 def spans(text):
-    return re.findall(r"`([^`]+)`", text)
+    return [" ".join(span.split()) for span in re.findall(r"`([^`]+)`", text)]
 def word(name, text):
     return re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", text)
 def names(entry, text):
     if "bash" in entry:
-        return any(re.search(entry["bash"], s) for s in spans(text))
+        return any(re.search(entry["bash"], i) for s in spans(text) for i in tool_invocations(s))
     if "agent" in entry:
         return bool(word(entry["agent"], text))
     if "skill" in entry:
@@ -287,7 +313,8 @@ for n in GOVERNED:
     rows = [s for s in steps if s["skill_step"] == n]
     for cmd in spans(text):
         if cmd.startswith("100x ") and not cmd.startswith("100x autopilot") and not any(
-                "bash" in e and re.search(e["bash"], cmd) for s in rows for e in s["evidence"]):
+                "bash" in e and re.search(e["bash"], i) for i in tool_invocations(cmd)
+                for s in rows for e in s["evidence"]):
             errs.append(f"step {n} names `{cmd}` with no row in the steps file")
     for name in agents:
         if word(name, text) and not any(e.get("agent") == name for s in rows for e in s["evidence"]):
