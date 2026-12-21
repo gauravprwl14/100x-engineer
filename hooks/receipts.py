@@ -10,9 +10,11 @@ the same user, so an agent that deliberately reads the key can still forge. Clos
 that needs an OS-level boundary (a permission deny rule on the key path, or a sandbox),
 not more code here.
 """
-import datetime, hashlib, hmac, json, os, pathlib, secrets, shlex, stat
+import datetime, hashlib, hmac, json, os, pathlib, secrets, shlex, stat, sys
 
 from verify_fingerprint import _git
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+from _paths import user_path  # noqa: E402
 
 # The receipt lives in the per-worktree git directory, never in the worktree: there it
 # would show up as an untracked change (failing `agent_report lint`) and `git add -A`
@@ -23,7 +25,6 @@ LEGACY_RECEIPT = ".claude/verification-receipt.json"
 POLICY = ".claude/verification-policy.json"
 RECEIPT_VERSION = 2
 MODES = ("block", "off")
-DEFAULT_KEY = pathlib.Path("~/.config/100x/receipt.key")
 
 
 class GateError(Exception):
@@ -33,7 +34,7 @@ class GateError(Exception):
 # ---------------------------------------------------------------- signing key
 
 def key_path():
-    return pathlib.Path(os.environ.get("HUNDREDX_KEY_FILE") or DEFAULT_KEY).expanduser()
+    return user_path("receipt.key", env="HUNDREDX_KEY_FILE")
 
 
 def _create_key(path):

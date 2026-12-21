@@ -41,10 +41,10 @@ import argparse, datetime, fcntl, hashlib, json, math, os, pathlib, re, sys
 from contextlib import contextmanager
 
 from _globs import path_matches
+from _paths import user_path
 from work import SECRET, WorkError, git_out, normalise_repo, utc_now
 
 STORE_VERSION = 1
-DEFAULT_DIR_REL = (".config", "100x", "facts")
 DIR_MODE, FILE_MODE = 0o700, 0o600
 KEY_HASH_CHARS = 8
 LOCAL_HASH_CHARS = 12
@@ -196,10 +196,7 @@ def project_key(cwd):
 
 
 def store_dir():
-    env = os.environ.get("HUNDREDX_FACTS_DIR")
-    if env:
-        return pathlib.Path(os.path.abspath(os.path.expanduser(env)))
-    return pathlib.Path.home().joinpath(*DEFAULT_DIR_REL)
+    return user_path("facts", env="HUNDREDX_FACTS_DIR")
 
 
 def store_path(key):

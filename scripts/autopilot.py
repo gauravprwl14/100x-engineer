@@ -41,10 +41,10 @@ import secrets
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from _paths import user_path  # noqa: E402
 from work import SECRET, WorkError, git_out, normalise_repo, utc_now  # noqa: E402
 
 DIR_ENV = "HUNDREDX_AUTOPILOT_DIR"
-DEFAULT_DIR_REL = (".config", "100x", "autopilot")
 LOG_NAME = "log.jsonl"
 DIR_MODE = 0o700
 FILE_MODE = 0o600
@@ -75,9 +75,7 @@ class AutopilotError(Exception):
 # ---------------------------------------------------------------- paths and records
 
 def log_path():
-    env = os.environ.get(DIR_ENV)
-    root = pathlib.Path(os.path.expanduser(env)) if env else pathlib.Path.home().joinpath(*DEFAULT_DIR_REL)
-    return root / LOG_NAME
+    return user_path("autopilot", env=DIR_ENV) / LOG_NAME
 
 
 def iso(moment):
