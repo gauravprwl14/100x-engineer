@@ -180,6 +180,14 @@ ap audit --run "$SMALL" --transcript "$FX/slash-mentions.jsonl"
 status release-rollout skipped
 no "command-name|please run"
 
+echo "== reading the release-rollout skill counts as running it"
+use read
+ap flag --run "$SMALL" deploy
+ap audit --run "$SMALL" --transcript "$FX/read-skill.jsonl"
+has "^ok +release-rollout +\(step 2\) via Read skills/release-rollout/SKILL.md$"
+ap audit --run "$SMALL" --transcript "$FX/read-other.jsonl"
+status release-rollout skipped
+
 echo "== a Bash step counts only where the tool runs"
 use commands
 ap audit --run "$NOSIZE" --transcript "$FX/commands-mentioned.jsonl"; rc_is 1 $? "mentions, help and heredocs only: exit 1"
@@ -327,7 +335,7 @@ def names(entry, text):
         return bool(word(entry["agent"], text))
     if "skill" in entry:
         return entry["skill"] in spans(text)
-    return entry["log_rule"] in text
+    return "log_rule" in entry and entry["log_rule"] in text
 errs = []
 for n in GOVERNED:
     text = sections.get(n, "")

@@ -79,13 +79,14 @@ DERIVED_CONDITIONS = ("always", "agents-dispatched", "decisions-logged")
 ONE_WAY_RULE = "AP-DEC-1W"
 ASK_RULE_PREFIX = "AP-ASK-"
 ASK_KIND = "ask"
-EVIDENCE_KINDS = ("bash", "agent", "skill", "log_rule")
+EVIDENCE_KINDS = ("bash", "agent", "skill", "read", "log_rule")
 # An evidence entry with "unless": <flag> does not count once that flag is set.
 UNLESS_KEY = "unless"
 # tool name -> (evidence kind, input field). Claude Code names the subagent tool Agent;
 # older transcripts call it Task.
 CALL_FIELDS = {"Bash": ("bash", "command"), "Agent": ("agent", "subagent_type"),
-               "Task": ("agent", "subagent_type"), "Skill": ("skill", "skill")}
+               "Task": ("agent", "subagent_type"), "Skill": ("skill", "skill"),
+               "Read": ("read", "file_path")}
 AUDIT_STATUSES = ("ok", "skipped", "excused", "unknown")
 # A skill the user ran by typing its slash command is recorded as a user message holding
 # this tag, not as a Skill call.
@@ -270,11 +271,12 @@ def run_transcripts(run):
 
 
 def read_tool_calls(paths, run_id, *, given):
-    """{"bash": commands, "agent": subagent types, "skill": skill names} from the assistant
+    """{"bash": tool invocations, "agent": subagent types, "skill": skill names, "read":
+    file paths} from the assistant
     tool calls in the run's part of each transcript. Lines that are not a well-formed
     record are skipped. A found session can vanish between the scan and the read, so it is
     skipped with a warning; a given one that cannot be read fails the audit."""
-    calls = {"bash": [], "agent": [], "skill": []}
+    calls = {"bash": [], "agent": [], "skill": [], "read": []}
     for path in paths:
         whole = given and not mentions(path, run_id.encode("utf-8"))
         try:
@@ -410,6 +412,11 @@ def names_match(name, wanted):
     return name == wanted or name.endswith(":" + wanted)
 
 
+def path_match(path, wanted):
+    """A file read matches by its trailing path, wherever the plugin is installed."""
+    return path == wanted or path.endswith("/" + wanted)
+
+
 def find_evidence(step, calls, logged_rules, flags):
     """A label for the first evidence entry that is present, or None. The label holds only
     the steps file's own words, never transcript text."""
@@ -422,6 +429,8 @@ def find_evidence(step, calls, logged_rules, flags):
             return f"Agent {entry['agent']}"
         if "skill" in entry and any(names_match(s, entry["skill"]) for s in calls["skill"]):
             return f"Skill {entry['skill']}"
+        if "read" in entry and any(path_match(f, entry["read"]) for f in calls["read"]):
+            return f"Read {entry['read']}"
         if "log_rule" in entry and entry["log_rule"] in logged_rules:
             return f"log {entry['log_rule']}"
     return None
