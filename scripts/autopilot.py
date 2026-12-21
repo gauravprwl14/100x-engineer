@@ -681,7 +681,7 @@ def cmd_show(args):
     records = read_records()
     run = pick_run(records, args.run, args.last or not args.run)
     summary = summarise_run(records, run)
-    summary["audit"] = audit_for(records, run, args.transcript)
+    summary["audit"] = audit_or_warn(records, run, args.transcript)
     if args.json:
         print(json.dumps(summary, indent=2))
         return 0
@@ -693,12 +693,22 @@ def cmd_show(args):
     counts = summary["counts"]
     print(f"decisions: {counts['decisions']}  asks: {counts['asks']}  stops: {counts['stops']}  "
           f"overrides: {counts['overrides']}")
-    open_steps = needs_you(summary["audit"])
+    open_steps = needs_you(summary["audit"]) if summary["audit"] else []
     if open_steps:
         print("Needs you (steps from `100x autopilot audit`):")
         for row in open_steps:
             print("  " + format_audit_row(row))
     return 0
+
+
+def audit_or_warn(records, run, given_transcripts):
+    """The audit for `show`, or None with a warning: the decisions are still worth showing
+    when the steps file or a transcript cannot be read."""
+    try:
+        return audit_for(records, run, given_transcripts)
+    except AutopilotError as err:
+        warn(f"steps not audited: {err}")
+        return None
 
 
 def cmd_audit(args):

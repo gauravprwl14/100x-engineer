@@ -280,6 +280,11 @@ ap flag --run "$FULL" users-see; ap flag --run "$FULL" deploy
 ap show --run "$FULL" --transcript "$FX/full-m.jsonl"; rc_is 0 $? "show of a complete run exits 0"
 no "Needs you"
 has "size: AP-TIER-M"
+ap show --run "$PART" --transcript "$TMP/no-such.jsonl"; rc_is 0 $? "show with an unreadable transcript still exits 0"
+has "decisions: 2"; no "Needs you"
+grep -q "steps not audited: cannot read transcript" "$OUT/c.err" && ok "  and warns that the steps were not audited" || bad "  no warning"
+ap show --run "$PART" --transcript "$TMP/no-such.jsonl" --json; rc_is 0 $? "show --json too"
+python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["audit"] is None else 1)' "$OUT/c.out" && ok "  audit is null" || bad "  audit key"
 ap show --run "$PART" --transcript "$FX/partial-m.jsonl" --json
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d["audit"]["counts"]["skipped"]==4 and d["counts"]["decisions"]==2 else 1)' "$OUT/c.out" \
   && ok "show --json carries the audit beside the existing keys" || bad "show --json audit key"
