@@ -373,6 +373,35 @@ def line_invocations(line):
             words = []
         else:
             words.append(token)
+    for inner in quoted_substitutions(line):
+        found.extend(line_invocations(inner))
+    # Quotes nested inside a substitution can expose its command to the word split too.
+    return list(dict.fromkeys(found))
+
+
+def quoted_substitutions(line):
+    """The commands inside a `$(...)` within double quotes: `"$(100x verified -- x)"` runs
+    its command, though the shell words hide it. An unquoted one is split into words
+    already; in single quotes or escaped it is only text."""
+    found, quote, i = [], None, 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote is None and ch in "'\"":
+            quote = ch
+        elif ch == quote:
+            quote = None
+        elif quote == '"' and line.startswith("$(", i):
+            depth, end = 1, i + 2
+            while end < len(line) and depth:
+                depth += {"(": 1, ")": -1}.get(line[end], 0)
+                end += 1
+            found.append(line[i + 2:end - 1 if depth == 0 else end])
+            i = end
+            continue
+        i += 1
     return found
 
 
