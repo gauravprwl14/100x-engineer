@@ -41,6 +41,13 @@ is "no old path: the new one" "$(resolve "$H2" 'user_path("store", legacy=".old-
 mkdir -p "$H2/.old-store"
 is "HUNDREDX_HOME set: the old path is not used" \
   "$(resolve "$H2" HUNDREDX_HOME="$TMP/chosen" 'user_path("store", legacy=".old-store")')" "$TMP/chosen/store"
+grep -q "move it to $TMP/chosen/store" "$OUT" && ok "  but says the old data is still there" || bad "  old data left without a word"
+resolve "$H2" 'user_path("store", legacy=".old-store"), user_path("store", legacy=".old-store")' >/dev/null
+[ "$(grep -c 'move it to' "$OUT")" = 1 ] && ok "hint printed once per process" || bad "hint repeated ($(grep -c 'move it to' "$OUT") times)"
+
+echo "== importing work.py leaves bytecode caching alone"
+got="$(cd "$ROOT/scripts" && python3 -c 'import sys; import work; print(sys.dont_write_bytecode)' 2>"$OUT")"
+is "import work keeps sys.dont_write_bytecode False" "$got" "False"
 
 echo "== pr-review resolves through the home"
 H3="$TMP/h3"; mkdir -p "$H3"
