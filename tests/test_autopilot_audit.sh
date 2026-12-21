@@ -342,6 +342,36 @@ for s in steps:
     text = sections.get(s["skill_step"], "") if s["skill_step"] in GOVERNED else ""
     if not any(names(e, text) for e in s["evidence"]):
         errs.append(f"row {s['id']} names a step that skill step {s['skill_step']} does not")
+
+# Agent rows: their sizes and condition must be what the skill's size table and prose in
+# step 3, and the rules that name the agent, say. A clause is (sizes, text).
+CONDITIONS = {"users-see": r"\busers see\b", "vague-goal": r"\bvague goal\b",
+              "security-surface": r"\bauth, input\b"}
+def split_clauses(text):
+    return [c for c in re.split(r";|\.\s", " ".join(text.split())) if c.strip()]
+contexts, prose = [], []
+for line in sections.get("3", "").splitlines():
+    row = re.match(r"^\s*\| AP-TIER-([SML]) \|(.*)$", line)
+    if row:
+        contexts += [({row.group(1)}, c) for cell in row.group(2).split("|") for c in split_clauses(cell)]
+    else:
+        prose.append(line)
+contexts += [(set(re.findall(r"\bat ([SML])\b", c)), c) for c in split_clauses("\n".join(prose))]
+for rule in json.loads((root / "scripts/data/autopilot_rules.json").read_text())["rules"]:
+    sizes = {rule["id"][-1]} if rule["id"].startswith("AP-TIER-") else set()
+    for pair in re.findall(r"\b([SML])(?: or ([SML]))? tier", rule.get("when", "")):
+        sizes |= {x for x in pair if x}
+    contexts += [(sizes, rule.get("when", "") + " " + c) for c in split_clauses(rule.get("do", ""))]
+for s in steps:
+    for agent in [e["agent"] for e in s["evidence"] if "agent" in e]:
+        mine = [(z, c) for z, c in contexts if word(agent, c)]
+        sizes = set().union(*[z for z, _ in mine]) if mine else set()
+        conds = {f for f, rx in CONDITIONS.items() for _, c in mine if re.search(rx, c)}
+        if sizes != set(s["tiers"]):
+            errs.append(f"row {s['id']} tiers {sorted(s['tiers'])} but the skill and rules say {sorted(sizes)}")
+        want = conds.pop() if len(conds) == 1 else "always" if not conds else sorted(conds)
+        if want != s["when"]:
+            errs.append(f"row {s['id']} when {s['when']!r} but the skill and rules say {want!r}")
 print("\n".join(errs) or "no drift")
 sys.exit(1 if errs else 0)
 PY
@@ -372,6 +402,18 @@ sed 's/read the `release-rollout` skill before planning/plan/' "$SK" > "$M/f.md"
 grep -q release-rollout "$M/f.md" && bad "  mutation f did not apply" || ok "  mutation f applied"
 drift "$M/f.md" "$ST"; rc_is 1 $? "a step dropped from the skill fails"
 has "row release-rollout names a step"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [s.update(tiers=["L"]) for s in d["steps"] if s["id"]=="code-reviewer"]; json.dump(d,open(sys.argv[2],"w"))' "$ST" "$M/g.json"
+drift "$SK" "$M/g.json"; rc_is 1 $? "an agent row with the wrong sizes fails"
+has "row code-reviewer tiers \['L'\] but the skill and rules say \['L', 'M'\]"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [s.update(when="always") for s in d["steps"] if s["id"]=="qa-engineer"]; json.dump(d,open(sys.argv[2],"w"))' "$ST" "$M/h.json"
+drift "$SK" "$M/h.json"; rc_is 1 $? "an agent row with the wrong condition fails"
+has "row qa-engineer when 'always' but the skill and rules say 'users-see'"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [s.update(tiers=["L"]) for s in d["steps"] if s["id"]=="security-reviewer"]; json.dump(d,open(sys.argv[2],"w"))' "$ST" "$M/i.json"
+drift "$SK" "$M/i.json"; rc_is 1 $? "security-reviewer limited to L fails (AP-REVIEW names M)"
+sed 's/A vague goal at L/A goal at L/' "$SK" > "$M/j.md"
+grep -q "A vague goal" "$M/j.md" && bad "  mutation j did not apply" || ok "  mutation j applied"
+drift "$M/j.md" "$ST"; rc_is 1 $? "a skill that drops the vague-goal condition fails"
+has "row requirements-analyst when 'vague-goal' but the skill and rules say 'always'"
 
 echo "== the steps file is checked on load"
 python3 - "$ROOT/scripts" "$ST" "$M" <<'PY' && ok "malformed rows are refused, never skipped" || bad "a malformed steps file was accepted"
