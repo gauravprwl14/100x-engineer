@@ -56,7 +56,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from _paths import user_path  # noqa: E402
-from session_find import iter_sessions, resolve_roots  # noqa: E402
+from session_find import extract_text, iter_sessions, resolve_roots  # noqa: E402
 from work import SECRET, WorkError, git_out, normalise_repo, utc_now  # noqa: E402
 
 DIR_ENV = "HUNDREDX_AUTOPILOT_DIR"
@@ -317,7 +317,8 @@ def collect_calls(line, calls):
     message = record.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     if record["type"] == "user":
-        calls["skill"].extend(SLASH_COMMAND_RX.findall(user_text(content)))
+        # Only what the user typed: tool results are command output, not something they ran.
+        calls["skill"].extend(SLASH_COMMAND_RX.findall(extract_text(message)))
         return
     for block in content if isinstance(content, list) else []:
         if not isinstance(block, dict) or block.get("type") != "tool_use":
@@ -390,16 +391,6 @@ def tool_invocation(words):
     if not tool_words or HELP_FLAGS & set(tool_words):
         return None
     return " ".join(tool_words)
-
-
-def user_text(content):
-    """What the user typed: a plain string, or the text blocks of a list. Tool results are
-    command output, not something the user ran."""
-    if isinstance(content, str):
-        return content
-    blocks = content if isinstance(content, list) else []
-    return "\n".join(b["text"] for b in blocks
-                     if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
 
 
 # ---------------------------------------------------------------- audit
