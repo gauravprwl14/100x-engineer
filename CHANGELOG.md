@@ -60,6 +60,7 @@ rounds, never a push.
 
 | what | before | now |
 |---|---|---|
+| per-user data | each tool chose its folder; pr-review used `~/.config/pr-review`, session aliases `~/.claude/session-aliases.json` | one home, `~/.config/100x` (`HUNDREDX_HOME` moves it), resolved by `_paths.user_path`; an old pr-review or alias folder is still used until moved; `tests/test_one_home.sh` fails a tool that builds its own path |
 | `craft_check` naming | generic-noun stoplist | adds `short-names`, `abbreviations`, `boolean-predicate`, `function-verb`, `method-names`, `magic-number`; a repo allowlist in `.100x.json` `craft_allow_names`; unsupported languages are named, not passed silently |
 | backend, frontend and mobile engineers | no `code-craft`/`test-design`; Verify ran task commands and `bloat_check` | preload both; a context card before the first edit; `craft_check`, `perf_check`, `appsec_check` in Verify; behaviour evidence for user-visible `done` |
 | router | single-agent changes skipped review | `code-reviewer` on any 2+ file change, `security-reviewer` when routes, auth, input, tenancy, uploads or infra change |
