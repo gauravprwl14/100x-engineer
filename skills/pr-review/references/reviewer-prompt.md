@@ -49,7 +49,7 @@ blast-radius order, cite the convention before blocking). Shape to copy (facts a
 | 2b | When `{{STRUCTURE}}` is `on`: run `{{PLUGIN}}/skills/pr-review/references/structure-pass.md` (how this repo would build it, closest analog, the shape table); when `off`, skip it | notes; `STR` items in step 4 |
 | 3 | One `coverage` row per rubric §5 dimension (what you checked → result or "Nothing found") | `coverage[]` |
 | 4 | One item per point (rubric §3). `why` for {{USER}} in plain words with the failure scenario; `comment` for the author in `{{LANG}}`, no IDs; `where.in_diff` from the diff hunks; `change` only from lines you opened at `{{HEAD_SHA}}`; already raised → `dup_of_existing_comment` | `items[]` |
-| 5 | Things that look wrong but are fine (author's decisions, accepted gaps) | `not_to_raise[]` |
+| 5 | Things that look wrong but are fine (author's decisions, accepted gaps): the choice only. A decision's stated premise ("so nothing changes on deploy", "no caller needs X") is checked against the base branch; a false one is an item with its evidence | `not_to_raise[]` |
 | 6 | `summary`: 3 plain lines, recommendation per rubric §4, one-line reason (no `#n`) | `summary` |
 | 7 | Hand-written files | see Variants |
 | 8 | `100x pr_review render {{OUT_DIR}}` then `100x pr_review_gate {{OUT_DIR}} --snap {{SNAP}}` until exit 0. For suggestion/diff set `checked: "not checked — pending orchestrator check"`; the orchestrator runs `100x pr_suggest` | gate result |

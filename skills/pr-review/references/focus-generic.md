@@ -17,6 +17,9 @@ repo-specific class) after the report — never to this file, which an update re
 - Migration: real timestamp/version (no round numbers), order vs sibling branches, foreign keys and
   cascade rules for every parent (including parents created in another PR), the tenant key in
   indexes, `down()` reverses `up()`.
+- Migration, backfill or changed default: what an existing tenant sees before and after the deploy,
+  citing the base-branch code that produces it, not a spec or a comment; "nothing changes" needs
+  that evidence.
 - Tenancy: every query (reads AND writes) scoped by the tenant key; access checked against the
   caller, not just the record id; cross-tenant → 404, not 403; ids taken from the verified token,
   never the body.

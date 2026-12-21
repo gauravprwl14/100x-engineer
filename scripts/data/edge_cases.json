@@ -70,7 +70,8 @@
     ["Rollback tested, not just written", "down migrations are never executed", "run up then down then up; assert the schema and data survive"],
     ["Expand/contract so old and new code can run simultaneously", "deploys are assumed atomic", "old code against the new schema passes its tests"],
     ["Long-running migration on production-sized data, and lock duration", "tested on an empty dev table", "measure lock time on a realistic row count"],
-    ["Backfill is idempotent and resumable", "backfill is assumed to run once cleanly", "interrupt the backfill and rerun; assert no double-application"]
+    ["Backfill is idempotent and resumable", "backfill is assumed to run once cleanly", "interrupt the backfill and rerun; assert no double-application"],
+    ["A backfill or changed default alters what existing users see the moment it deploys", "the before state is copied from a spec or a comment instead of read from the base branch's code", "on the base branch, record the user-visible output for a populated tenant (list order, page contents, defaults); apply the migration; assert the same output, or state the change in the PR and the release note"]
   ],
   "integration": [
     ["Third-party outage, and the degraded mode", "the vendor is assumed up", "stub a 503; assert the documented degraded behaviour"],

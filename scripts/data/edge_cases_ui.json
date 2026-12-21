@@ -64,6 +64,11 @@
    "Nobody can tell who changed a setting, or when",
    "auditing is treated as a backend concern",
    "change a setting; assert the change, the actor and the time appear in the settings history or audit log"
+  ],
+  [
+   "A value shown from a fallback, inherited or upstream source (a default order, an inherited setting) looks the same as one the user saved, so an upstream change silently moves what they think they fixed",
+   "the screen is built for the saved state and the fallback is treated as an implementation detail",
+   "open the screen before any save; change the upstream source; assert the screen says the value is inherited, or announces the change"
   ]
  ],
  "destructive-action": [

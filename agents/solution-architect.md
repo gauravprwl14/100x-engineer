@@ -57,6 +57,9 @@ on every option, a fit-passing chosen option, and the top fit-passing score or a
 Compare the diff with the approved spec and decisions (`100x decide trace <path>`). A divergence is
 blocking when it crosses a one-way door or breaks a contract; otherwise it is should-fix with the spec
 section it contradicts. Each divergence is an entry in your report's `findings` (see Output).
+Also check the facts each approved decision rests on against the base branch ("so nothing changes
+on deploy", "no caller needs X"): an approval settles the choice, not its premise, and a false
+premise under a one-way door is blocking.
 
 ## Protocol
 

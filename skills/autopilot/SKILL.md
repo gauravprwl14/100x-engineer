@@ -78,11 +78,16 @@ flowchart TD
    AP-ASK-ASSUME (SLO numbers, device targets) takes the recommendation marked ASSUMED and
    lists it under Needs you; AP-ASK-AMBIG builds only the shared part;
    AP-ASK-DEFAULT takes the default and keeps going. Blocking questions go to the user in one
-   batch of at most five, each with options and a recommendation. Never stall the whole run on
+   batch of at most five, each with options and a recommendation; per option, one line per
+   affected role: what they see, what they will believe it means, and any state where the two
+   differ (a value from a fallback that looks saved). Never stall the whole run on
    one question when other work does not depend on it, and never guess a C item.
 5. **Delegate with a brief** (under 40 lines): the goal and done criteria, owned files,
    decisions already made with their rule ids, the verify commands, the budget, and the report
-   contract (OPERATING-MODEL §3). Tell the agent: a decision it needs goes in `questions`
+   contract (OPERATING-MODEL §3). Pass each decision as its choice and the premise it rests on
+   ("so nothing changes on deploy", "no caller needs X"): the choice is settled, the premise is
+   re-checked against the base branch, and a false one goes in `questions` with its evidence; an
+   approval settles a choice, never a fact. Tell the agent: a decision it needs goes in `questions`
    (with `status: needs-decision` when it blocks), and a role it needs goes in `follow_ups` as
    `need:review`, `need:qa`, `need:security` or `need:role <what kind of expert>`.
    Independent tasks start together; dependent ones wait.
