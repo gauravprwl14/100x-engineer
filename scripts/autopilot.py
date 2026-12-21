@@ -26,8 +26,8 @@ the working directory, else its folder name), or the newest run overall when thi
 has none. The run's size is its newest AP-TIER-* decision, not a field set at start.
 
 `audit` checks the run against the steps scripts/data/autopilot_steps.json requires at its
-size: a step is ok when its evidence is in the log, or in a Bash, Agent or Skill call or a
-typed slash command of a session transcript that names the run id (under ~/.claude and
+size: a step is ok when its evidence is in the log, or in a Bash, Agent, Skill or Read call
+or a typed slash command of a session transcript that names the run id (under ~/.claude and
 ~/.cc-1, or each --transcript given), excused when `skip` recorded why, unknown when it
 depends on a flag `flag` never set, and skipped otherwise. Only the part of a session from
 the first line naming the run id counts, up to a `start` of another run; a --transcript
