@@ -26,6 +26,8 @@ import argparse
 import re
 import sys
 
+from prose_check import BULLET_RX, FENCE_RX, HEADING_RX
+
 MAX_BYTES = 1_000_000  # a brief is tens of lines; anything this large is not one
 NEGATION = r"(?:do\s+not|don['’]t|never|no\s+need\s+to|not\s+to)"
 # "do not raise an exception" is an instruction about code, not a closed question.
@@ -35,9 +37,6 @@ CLOSE_RX = re.compile(
     r"|\brelitigat\w*|\bre-ask\w*", re.I)
 PREMISE_RX = re.compile(r"\bpremises?\b|\bbecause\b|\bso\s+that\b|\brests?\s+on\b", re.I)
 STEER_RX = re.compile(r"\b(?:look|check|watch)(?:\s+out)?\s+for\b", re.I)
-FENCE_RX = re.compile(r"^\s*(```|~~~)")
-HEADING_RX = re.compile(r"^\s{0,3}#{1,6}\s+")
-BULLET_RX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 CLOSED_MESSAGE = ("closes a question without the premise it rests on; say why "
                   "(\"because ...\") so the agent can re-check it")
