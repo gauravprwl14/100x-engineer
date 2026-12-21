@@ -117,6 +117,28 @@ status decide-new skipped
 has "^unknown +release-rollout"
 ap audit --run "$FIND" --transcript "$FX/small.jsonl"
 status decide-trace ok; status learn-relevant ok
+# A found session deleted or unreadable between the scan and the read: one warning each,
+# the rest still audited, never exit 2.
+for cmd in audit show; do
+  ( cd "$TMP" && python3 - "$ROOT/scripts" "$cmd" "$FIND" "$HOME/.claude/projects/proj-one" <<'PY' ) >"$OUT/c.out" 2>"$OUT/c.err"
+import os, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import autopilot
+found = autopilot.run_transcripts
+folder = pathlib.Path(sys.argv[4])
+locked = folder / "locked.jsonl"
+locked.write_text("{}\n")
+os.chmod(locked, 0)
+autopilot.run_transcripts = lambda run: found(run) + [folder / "deleted.jsonl", locked]
+sys.exit(autopilot.main([sys.argv[2], "--run", sys.argv[3]]))
+PY
+  rc=$?
+  [ "$rc" -ne 2 ] && ok "$cmd: unreadable found sessions do not exit 2 (got $rc)" || bad "$cmd: exit 2 on an unreadable session"
+  [ "$(grep -c 'skipped transcript' "$OUT/c.err")" = 2 ] && ok "  one warning per unreadable session (2)" \
+    || bad "  warnings: $(grep -c 'skipped transcript' "$OUT/c.err")"
+  if [ "$cmd" = audit ]; then status decide-trace ok; status learn-relevant ok; fi
+  rm -f "$HOME/.claude/projects/proj-one/locked.jsonl"
+done
 rm -rf "$HOME/.claude" "$HOME/.cc-1"
 ap audit --run "$FIND"; rc_is 1 $? "no session folder: audited from the log alone"
 status decide-trace skipped; status size ok

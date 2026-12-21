@@ -241,15 +241,19 @@ def run_transcripts(run):
     return found
 
 
-def read_tool_calls(paths):
+def read_tool_calls(paths, *, skip_unreadable=False):
     """{"bash": commands, "agent": subagent types, "skill": skill names} from the assistant
-    tool calls in the transcripts. Lines that are not a well-formed record are skipped."""
+    tool calls in the transcripts. Lines that are not a well-formed record are skipped. A
+    found session can vanish between the scan and the read; with skip_unreadable it is
+    skipped with a warning instead of failing the audit."""
     calls = {"bash": [], "agent": [], "skill": []}
     for path in paths:
         try:
             collect_file_calls(path, calls)
         except OSError as err:
-            raise AutopilotError(f"cannot read transcript {path}: {err.strerror}")
+            if not skip_unreadable:
+                raise AutopilotError(f"cannot read transcript {path}: {err.strerror}")
+            warn(f"skipped transcript {path}: {err.strerror}")
     return calls
 
 
@@ -358,9 +362,7 @@ def needs_you(audit):
     return [row for row in audit["steps"] if row["status"] in ("skipped", "unknown")]
 
 
-def transcript_paths(run, given):
-    if not given:
-        return run_transcripts(run)
+def given_paths(given):
     paths = [pathlib.Path(p) for p in given]
     for path in paths:
         if not path.is_file():
@@ -370,7 +372,10 @@ def transcript_paths(run, given):
 
 def audit_for(records, run, given_transcripts):
     steps, _flags = load_steps()
-    calls = read_tool_calls(transcript_paths(run, given_transcripts))
+    if given_transcripts:
+        calls = read_tool_calls(given_paths(given_transcripts))
+    else:
+        calls = read_tool_calls(run_transcripts(run), skip_unreadable=True)
     return audit_run(records, run, steps, calls)
 
 
