@@ -70,7 +70,10 @@ SIZES = ("S", "M", "L")
 SIZE_RULE_PREFIX = "AP-TIER-"
 # Conditions the audit works out from the log and transcripts; any other `when` is a flag.
 DERIVED_CONDITIONS = ("always", "agents-dispatched", "decisions-logged")
-DECIDE_GROUP = "decide"
+# decide-new is owed for a one-way decision or an answered question; a two-way choice is
+# cheap to undo by definition, so it is not recorded as a decision.
+ONE_WAY_RULE = "AP-DEC-1W"
+ASK_KIND = "ask"
 EVIDENCE_KINDS = ("bash", "agent", "skill", "log_rule")
 # tool name -> (evidence kind, input field). Claude Code names the subagent tool Agent;
 # older transcripts call it Task.
@@ -308,18 +311,18 @@ def find_evidence(step, calls, logged_rules):
     return None
 
 
-def audit_run(records, run, steps, calls, rules):
+def audit_run(records, run, steps, calls):
     run_id = run["run"]
     decisions = decisions_of(records, run_id)
     rule = size_rule(decisions)
     size = rule[len(SIZE_RULE_PREFIX):] if rule else None
     logged_rules = {d.get("rule") for d in decisions}
-    decide_rules = {r["id"] for r in rules if r.get("group") == DECIDE_GROUP}
     skips = {r.get("step"): r.get("why") for r in records if r["type"] == "skip" and r["run"] == run_id}
     flags = {r.get("flag") for r in records if r["type"] == "flag" and r["run"] == run_id}
     derived = {"always": True,
                "agents-dispatched": bool(calls["agent"]) or any(d.get("kind") == "dispatch" for d in decisions),
-               "decisions-logged": bool(logged_rules & decide_rules)}
+               "decisions-logged": ONE_WAY_RULE in logged_rules
+                                   or any(d.get("kind") == ASK_KIND for d in decisions)}
     rows = []
     for step in steps:
         when = step["when"]
@@ -368,7 +371,7 @@ def transcript_paths(run, given):
 def audit_for(records, run, given_transcripts):
     steps, _flags = load_steps()
     calls = read_tool_calls(transcript_paths(run, given_transcripts))
-    return audit_run(records, run, steps, calls, load_rules())
+    return audit_run(records, run, steps, calls)
 
 
 # ---------------------------------------------------------------- input checks

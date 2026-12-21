@@ -1,18 +1,21 @@
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f001", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f001", "id": "D1", "rule": "AP-TIER-M", "kind": "decide", "choice": "c", "basis": "b"}
-{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f001", "id": "D2", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f001", "id": "D2", "rule": "AP-DEC-1W", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f002", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f002", "id": "D1", "rule": "AP-TIER-M", "kind": "decide", "choice": "c", "basis": "b"}
-{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f002", "id": "D2", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f002", "id": "D2", "rule": "AP-DEC-1W", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f003", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f003", "id": "D1", "rule": "AP-TIER-M", "kind": "decide", "choice": "c", "basis": "b"}
-{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f003", "id": "D2", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f003", "id": "D2", "rule": "AP-DEC-1W", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f004", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f004", "id": "D1", "rule": "AP-TIER-S", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f005", "goal": "add a widget field", "allow": [], "project": "widgets"}
-{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f005", "id": "D1", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f005", "id": "D1", "rule": "AP-DEC-1W", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f006", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f006", "id": "D1", "rule": "AP-TIER-L", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f007", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f007", "id": "D1", "rule": "AP-TIER-S", "kind": "decide", "choice": "c", "basis": "b"}
-{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f007", "id": "D2", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f007", "id": "D2", "rule": "AP-ASK-DEFAULT", "kind": "ask", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f008", "goal": "add a widget field", "allow": [], "project": "widgets"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f008", "id": "D1", "rule": "AP-TIER-S", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f008", "id": "D2", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}

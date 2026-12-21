@@ -100,8 +100,8 @@ flowchart TD
 6. **Read reports as claims.** `100x agent_report lint` on each report. At L, `100x
    agent_report replay <report> --graph plan.json --cwd <wt> --yes`; at M there is no plan, so
    re-run the brief's verify commands yourself with `100x verified -- <cmd>`. Answer each
-   question by the rules, record each answer and each AP-DEC-* choice with `100x decide new`,
-   and act on every `need:` entry (AP-NEED): dispatch the role within
+   question by the rules, record each answer and each AP-DEC-1W decision with
+   `100x decide new`, and act on every `need:` entry (AP-NEED): dispatch the role within
    the tier's budget, or log why not. No agent
    fits the work: run a general-purpose agent with a written role brief and log
    `--kind missing-role --role <name>` (AP-ROLE-MISSING).
