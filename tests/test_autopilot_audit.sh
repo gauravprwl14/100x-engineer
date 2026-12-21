@@ -34,6 +34,7 @@ refused() { local label="$1" before; shift; before="$(sum_of "$LOG")"; ap "$@"; 
 FULL=AP-20260601-090000-f001; PART=AP-20260601-090000-f002; SPLIT=AP-20260601-090000-f003
 SMALL=AP-20260601-090000-f004; NOSIZE=AP-20260601-090000-f005; LARGE=AP-20260601-090000-f006
 FIND=AP-20260601-090000-f007; TWOWAY=AP-20260601-090000-f008
+QADECIDED=AP-20260601-090000-f009
 
 echo "== autopilot-audit/AC-2: every required step ran -> all ok, exit 0"
 use full
@@ -170,6 +171,13 @@ ap audit --run "$SMALL" --transcript "$FX/slash-bare.jsonl"; status release-roll
 ap audit --run "$SMALL" --transcript "$FX/slash-mentions.jsonl"
 status release-rollout skipped
 no "command-name|please run"
+
+echo "== a logged AP-QA decision settles the qa-engineer step without its flag"
+use qa
+ap audit --run "$QADECIDED" --transcript "$FX/small.jsonl"
+has "^ok +qa-engineer +\(step 3\) via log AP-QA$"
+ap audit --run "$PART" --transcript "$FX/small.jsonl"
+has "^unknown +qa-engineer +\(step 3\) flag users-see not set$"
 
 echo "== size L: plan, architect, replay; Task and script forms count"
 use large

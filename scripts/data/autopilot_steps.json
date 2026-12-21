@@ -31,7 +31,7 @@
     {"id": "security-reviewer", "skill_step": "3", "tiers": ["L"], "when": "security-surface",
      "evidence": [{"agent": "security-reviewer"}]},
     {"id": "qa-engineer", "skill_step": "3", "tiers": ["M", "L"], "when": "users-see",
-     "evidence": [{"agent": "qa-engineer"}]},
+     "evidence": [{"agent": "qa-engineer"}, {"log_rule": "AP-QA"}]},
     {"id": "agent-report-lint", "skill_step": "6", "tiers": ["M", "L"], "when": "agents-dispatched",
      "evidence": [{"bash": "(?:100x\\s+|scripts/)agent_report(?:\\.py)?[\"']?\\s+lint\\b"}]},
     {"id": "replay", "skill_step": "6", "tiers": ["L"], "when": "agents-dispatched",

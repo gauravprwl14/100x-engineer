@@ -19,3 +19,6 @@
 {"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f008", "goal": "add a widget field", "allow": [], "project": "widgets"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f008", "id": "D1", "rule": "AP-TIER-S", "kind": "decide", "choice": "c", "basis": "b"}
 {"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f008", "id": "D2", "rule": "AP-DEC-2W", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:00:00Z", "type": "run", "run": "AP-20260601-090000-f009", "goal": "add a widget field", "allow": [], "project": "widgets"}
+{"ts": "2026-06-01T09:01:00Z", "type": "decision", "run": "AP-20260601-090000-f009", "id": "D1", "rule": "AP-TIER-M", "kind": "decide", "choice": "c", "basis": "b"}
+{"ts": "2026-06-01T09:02:00Z", "type": "decision", "run": "AP-20260601-090000-f009", "id": "D2", "rule": "AP-QA", "kind": "decide", "choice": "no qa-engineer: no end-user surface", "basis": "b"}
