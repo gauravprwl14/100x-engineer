@@ -46,8 +46,9 @@ name", "save this session as …", or asks to resume a session by a name they ga
    "set again" cases)
    `SOURCE: original`.
 
-3. Names created by ecc's `sessions` skill keep resolving: the store keeps its file and format
-   (`~/.claude/session-aliases.json`, version 1.0), and an old entry resolves through the last
+3. Names created by ecc's `sessions` skill keep resolving: the store keeps their format (version
+   1.0) and a store still at `~/.claude/session-aliases.json` is used until it is moved into the
+   home folder `~/.config/100x`, and an old entry resolves through the last
    8 hex characters of the session id in its summary-file name.
    *Enforced by:* `bash "$(100x root)/tests/test_session_alias.sh"` ("old ecc entry" and
    "old entries unchanged" cases)

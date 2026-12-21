@@ -14,7 +14,7 @@ rc_is(){ [ "$2" -eq "$1" ] && ok "$3" || bad "$3 (exit exp=$1 got=$2)"; }
 has()  { grep -qF -- "$1" "${2:-$OUT/c.out}" && ok "has: $1" || bad "missing: $1"; }
 no()   { grep -qF -- "$1" "${2:-$OUT/c.out}" && bad "false positive: $1" || ok "absent: $1"; }
 
-FAKE_HOME="$TMP/home"
+FAKE_HOME="$TMP/home"; unset HUNDREDX_HOME
 CLAUDE="$FAKE_HOME/.claude/projects"
 CC1="$FAKE_HOME/.cc-1/projects"
 mkdir -p "$CLAUDE/-repo-a" "$CC1/-repo-b"
@@ -100,12 +100,15 @@ has "my-first-alias"
 has "UNRESOLVED (no transcript ends in 00000000)"
 no "UNRESOLVED (no transcript ends in deadbeef)"
 
-# A fresh machine with no store yet: set creates it.
+# Until now the store sat at the old ~/.claude path and was used there. A fresh machine
+# with no store yet: set creates it in the 100x home, never at the old path.
 rm -f "$STORE"
+HOME_STORE="$FAKE_HOME/.config/100x/session-aliases.json"
 CLAUDE_CODE_SESSION_ID=$CUR sa set fresh-store
 rc_is 0 $? "set: creates the store when none exists"
-python3 -c "import json; assert json.load(open('$STORE'))['version'] == '1.0'" \
-  && ok "store: new file uses version 1.0" || bad "store: new file has the wrong version"
+python3 -c "import json; assert json.load(open('$HOME_STORE'))['version'] == '1.0'" \
+  && ok "store: new file in the 100x home, version 1.0" || bad "store: new file missing from the 100x home or wrong version"
+[ ! -e "$STORE" ] && ok "store: nothing written to the old ~/.claude path" || bad "store: wrote to the old ~/.claude path"
 
 HOME="$TMP/nohome" python3 "$SA" list >"$OUT/c.out" 2>&1
 rc_is 2 $? "missing homes: exits 2 when no session directory exists"
