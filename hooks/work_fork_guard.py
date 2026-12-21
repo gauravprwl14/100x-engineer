@@ -17,7 +17,7 @@ import json, os, pathlib, re, sys
 
 # _paths is loaded where the settings are read, so a plugin copy without scripts/ still
 # falls back to the defaults instead of crashing the hook.
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 
 POLICIES = ("allow", "warn", "refuse")
 DEFAULT_POLICY = "warn"

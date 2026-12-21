@@ -13,7 +13,7 @@ not more code here.
 import datetime, hashlib, hmac, json, os, pathlib, secrets, shlex, stat, sys
 
 from verify_fingerprint import _git
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 from _paths import user_path  # noqa: E402
 
 # The receipt lives in the per-worktree git directory, never in the worktree: there it
