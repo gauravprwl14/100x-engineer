@@ -37,6 +37,14 @@ has "split.md:1:"
 printf 'do not RELITIGATE this.\n' | python3 "$BC" - >"$OUT/c.out" 2>"$OUT/c.err"; rc_is 0 $? "stdin read"
 has "^-:1: \[closed-without-premise\]"
 
+echo "== autopilot-audit/AC-12: instructions that are not closed questions pass"
+bc --strict "$FX/closed-benign.md"; rc_is 0 $? "a PR, a password, a modal, a log level and a premised list: exit 0"
+count closed-without-premise 0
+bc "$FX/closed-unexplained.md"; count closed-without-premise 2
+has "closed-unexplained.md:3: \[closed-without-premise\]"
+has "closed-unexplained.md:9: \[closed-without-premise\]"
+no "closed-unexplained.md:(7|10):"
+
 echo "== autopilot-audit/AC-13: --review flags a brief that lists findings to look for"
 bc --review "$FX/review-steer.md"; rc_is 0 $? "--review advisory: exit 0"
 count steers-review 3

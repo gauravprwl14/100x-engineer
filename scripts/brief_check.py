@@ -13,10 +13,13 @@ SOURCE: original
     cat brief.md | brief_check.py --strict -
 
 Checks:
-  closed-without-premise  "do not relitigate", "re-ask", "do not raise" or "do not reopen"
-                          in a list item or paragraph that states no premise ("premise",
-                          "because", "so that", "rests on")
-  steers-review           (--review) a "look for", "check for" or "watch for" list or heading
+  closed-without-premise  "relitigate", "re-ask about", or "do not raise / reopen / re-ask"
+                          a question, decision or choice, in a list item, table row or
+                          paragraph that states no premise ("premise", "because", "so
+                          that", "rests on", or a filled cell under a premise column). A
+                          list intro ending in ":" passes when every item under it has one.
+  steers-review           (--review) "look for", "check for" or "watch for" ending a line or
+                          heading, or followed by a finding (a bug, race, leak, missing ...)
 
 Fenced code is skipped. Prints `<file>:<line>: [<check>] <message>` and a count line.
 Exit 0, or 1 with --strict when anything was found; 2 when an input cannot be read or is
@@ -30,13 +33,21 @@ from prose_check import BULLET_RX, FENCE_RX, HEADING_RX
 
 MAX_BYTES = 1_000_000  # a brief is tens of lines; anything this large is not one
 NEGATION = r"(?:do\s+not|don['’]t|never|no\s+need\s+to|not\s+to)"
-# "do not raise an exception" is an instruction about code, not a closed question.
+# Raising a PR, reopening a modal or re-asking for a password are instructions, not closed
+# questions; only a question, decision or choice within a few words is one.
+CLOSED_OBJECT = r"(?:\S+\s+){0,4}?(?:questions?|decisions?|choices?)\b"
 CLOSE_RX = re.compile(
-    rf"\b{NEGATION}\s+(?:relitigat\w*|re-?ask\w*|re-?open\w*"
-    r"|rais(?:e|ing)\b(?!\s+(?:an?\s+|the\s+)?\w*(?:exception|error)))"
-    r"|\brelitigat\w*|\bre-ask\w*", re.I)
+    r"\brelitigat\w*"
+    rf"|\b{NEGATION}\s+(?:rais(?:e|ing)|re-?open\w*|re-?ask\w*)\s+{CLOSED_OBJECT}"
+    r"|\bre-?ask\w*\s+about\b", re.I)
 PREMISE_RX = re.compile(r"\bpremises?\b|\bbecause\b|\bso\s+that\b|\brests?\s+on\b", re.I)
 STEER_RX = re.compile(r"\b(?:look|check|watch)(?:\s+out)?\s+for\b", re.I)
+FINDING_RX = re.compile(
+    r"\b(?:bugs?|races?|missing|leaks?|injections?|regressions?|vulnerabilit\w*|issues?|"
+    r"problems?|errors?|mistakes?|edge\s+cases?|N\+1|smells?|risks?|flaws?|gaps?|defects?|"
+    r"off-by-one|null|overflows?|deadlocks?)\b", re.I)
+TABLE_ROW_RX = re.compile(r"^\s*\|")
+TABLE_RULE_RX = re.compile(r"^\s*\|[\s:|-]+\|?\s*$")
 
 CLOSED_MESSAGE = ("closes a question without the premise it rests on; say why "
                   "(\"because ...\") so the agent can re-check it")
@@ -45,46 +56,83 @@ STEER_MESSAGE = ("tells the reviewer what to find; give the goal, the diff and t
 
 
 def split_items(text):
-    """(first line number, kind, text) per heading, list item or paragraph, outside fences.
-    A list item runs until the next item, heading or blank line."""
-    found, current, fenced = [], None, False
+    """{line, kind, text, premise} per heading, list item, table row or paragraph, outside
+    fences. A list item runs until the next item, heading or blank line. A table row's
+    premise is a filled cell under a header that names the premise."""
+    found, current, fenced, premise_column = [], None, False, None
     for number, line in enumerate(text.splitlines(), 1):
         if FENCE_RX.match(line):
             fenced, current = not fenced, None
             continue
         if fenced or not line.strip():
-            current = None
+            current, premise_column = None, None
             continue
-        if HEADING_RX.match(line):
-            found.append([number, "heading", line.strip()])
+        if TABLE_ROW_RX.match(line):
+            current = None
+            if TABLE_RULE_RX.match(line):
+                continue
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if premise_column is None:
+                premise_column = next((i for i, c in enumerate(cells) if PREMISE_RX.search(c)), -1)
+                found.append({"line": number, "kind": "header", "text": line.strip(), "premise": False})
+                continue
+            filled = 0 <= premise_column < len(cells) and bool(cells[premise_column])
+            found.append({"line": number, "kind": "row", "text": line.strip(), "premise": filled})
+        elif HEADING_RX.match(line):
+            found.append({"line": number, "kind": "heading", "text": line.strip(), "premise": False})
             current = None
         elif BULLET_RX.match(line):
-            current = [number, "item", BULLET_RX.sub("", line, count=1).strip()]
+            current = {"line": number, "kind": "item", "premise": False,
+                       "text": BULLET_RX.sub("", line, count=1).strip()}
             found.append(current)
         elif current is not None:
-            current[2] += " " + line.strip()
+            current["text"] += " " + line.strip()
         else:
-            current = [number, "paragraph", line.strip()]
+            current = {"line": number, "kind": "paragraph", "text": line.strip(), "premise": False}
             found.append(current)
-    return [tuple(item) for item in found]
+    return found
 
 
-def steers(kind, text):
-    """A heading about what to look for, a list item that starts with it, or a line that
-    introduces a list of it (ends with a colon)."""
-    match = STEER_RX.search(text)
-    if not match:
+def has_premise(item):
+    return item["premise"] or bool(PREMISE_RX.search(item["text"]))
+
+
+def items_under(found, index):
+    """The list items right after an intro line."""
+    under = []
+    for item in found[index + 1:]:
+        if item["kind"] != "item":
+            break
+        under.append(item)
+    return under
+
+
+def closes_without_premise(found, index):
+    item = found[index]
+    if not CLOSE_RX.search(item["text"]) or has_premise(item):
         return False
-    return kind == "heading" or text.rstrip().endswith(":") or (kind == "item" and match.start() == 0)
+    under = items_under(found, index) if item["text"].rstrip().endswith(":") else []
+    return not under or not all(has_premise(x) for x in under)
+
+
+def steers(text):
+    """"Look for" with nothing after it (a heading, or a line that introduces a list), or
+    followed in the same clause by a finding."""
+    for match in STEER_RX.finditer(text):
+        clause = re.split(r"[.;]", text[match.end():], maxsplit=1)[0]
+        if not re.sub(r"[\W_]", "", clause) or FINDING_RX.search(clause):
+            return True
+    return False
 
 
 def check_text(text, review=False):
     findings = []
-    for number, kind, body in split_items(text):
-        if CLOSE_RX.search(body) and not PREMISE_RX.search(body):
-            findings.append({"line": number, "check": "closed-without-premise", "message": CLOSED_MESSAGE})
-        if review and steers(kind, body):
-            findings.append({"line": number, "check": "steers-review", "message": STEER_MESSAGE})
+    found = split_items(text)
+    for index, item in enumerate(found):
+        if closes_without_premise(found, index):
+            findings.append({"line": item["line"], "check": "closed-without-premise", "message": CLOSED_MESSAGE})
+        if review and steers(item["text"]):
+            findings.append({"line": item["line"], "check": "steers-review", "message": STEER_MESSAGE})
     return findings
 
 
