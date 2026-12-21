@@ -27,10 +27,12 @@ has none. The run's size is its newest AP-TIER-* decision, not a field set at st
 
 `audit` checks the run against the steps scripts/data/autopilot_steps.json requires at its
 size: a step is ok when its evidence is in the log, or in a Bash, Agent or Skill call or a
-typed slash command of a session transcript that names the run id (under ~/.claude and ~/.cc-1, or each
---transcript given), excused when `skip` recorded why, unknown when it depends on a flag
-`flag` never set, and skipped otherwise. It prints step ids, statuses and the matched tool
-only, never transcript text.
+typed slash command of a session transcript that names the run id (under ~/.claude and
+~/.cc-1, or each --transcript given), excused when `skip` recorded why, unknown when it
+depends on a flag `flag` never set, and skipped otherwise. Only the part of a session from
+the first line naming the run id counts, up to a `start` of another run; a --transcript
+file that never names the run id counts whole. It prints step ids, statuses and the
+matched tool only, never transcript text.
 
 Storage: ${HUNDREDX_AUTOPILOT_DIR:-~/.config/100x/autopilot}/log.jsonl, one JSON object per
 line, append-only, written under an exclusive flock; directory 0700, file 0600. Free text
@@ -83,6 +85,11 @@ AUDIT_STATUSES = ("ok", "skipped", "excused", "unknown")
 # A skill the user ran by typing its slash command is recorded as a user message holding
 # this tag, not as a Skill call.
 SLASH_COMMAND_RX = re.compile(r"<command-name>/([^<\s/][^<\s]*)</command-name>")
+# `start` prints `run: <id>` alone on its first line; in a transcript line that output is
+# JSON-escaped, so the id is followed by a literal \n or the closing quote. `show` and
+# `audit` print more on the same line, so they never match.
+RUN_NOT_YET, RUN_CURRENT, RUN_OVER = "not yet", "current", "over"
+RUN_START_RX = re.compile(r'run: (AP-\d{8}-\d{6}-[0-9a-f]+)(?:\\n|")')
 # A rule is flagged for review once it has fired often enough for its override rate to
 # mean something, and the user changed at least this share of its decisions.
 REVIEW_MIN_FIRES = 5
@@ -244,28 +251,42 @@ def run_transcripts(run):
     return found
 
 
-def read_tool_calls(paths, *, skip_unreadable=False):
+def read_tool_calls(paths, run_id, *, given):
     """{"bash": commands, "agent": subagent types, "skill": skill names} from the assistant
-    tool calls in the transcripts. Lines that are not a well-formed record are skipped. A
-    found session can vanish between the scan and the read; with skip_unreadable it is
-    skipped with a warning instead of failing the audit."""
+    tool calls in the run's part of each transcript. Lines that are not a well-formed
+    record are skipped. A found session can vanish between the scan and the read, so it is
+    skipped with a warning; a given one that cannot be read fails the audit."""
     calls = {"bash": [], "agent": [], "skill": []}
     for path in paths:
+        whole = given and not mentions(path, run_id.encode("utf-8"))
         try:
-            collect_file_calls(path, calls)
+            collect_file_calls(path, calls, run_id, whole)
         except OSError as err:
-            if not skip_unreadable:
+            if given:
                 raise AutopilotError(f"cannot read transcript {path}: {err.strerror}")
             warn(f"skipped transcript {path}: {err.strerror}")
     return calls
 
 
-def collect_file_calls(path, calls):
+def collect_file_calls(path, calls, run_id, whole):
     """Streamed line by line: a long session transcript is never held in memory whole."""
+    state = RUN_CURRENT if whole else RUN_NOT_YET
     with open(path, "r", encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            if '"tool_use"' in line or "<command-name>" in line:
+            state = state if whole else run_state_after(line, run_id, state)
+            if state == RUN_CURRENT and ('"tool_use"' in line or "<command-name>" in line):
                 collect_calls(line, calls)
+
+
+def run_state_after(line, run_id, state):
+    """The run is current from the first line that names its id until a line where `start`
+    opened another run; a later mention (a `show` of it) does not reopen it."""
+    if state == RUN_NOT_YET:
+        return RUN_CURRENT if run_id in line else RUN_NOT_YET
+    started = RUN_START_RX.search(line)
+    if state == RUN_CURRENT and started and started.group(1) != run_id:
+        return RUN_OVER
+    return state
 
 
 def collect_calls(line, calls):
@@ -389,9 +410,9 @@ def given_paths(given):
 def audit_for(records, run, given_transcripts):
     steps, _flags = load_steps()
     if given_transcripts:
-        calls = read_tool_calls(given_paths(given_transcripts))
+        calls = read_tool_calls(given_paths(given_transcripts), run["run"], given=True)
     else:
-        calls = read_tool_calls(run_transcripts(run), skip_unreadable=True)
+        calls = read_tool_calls(run_transcripts(run), run["run"], given=False)
     return audit_run(records, run, steps, calls)
 
 

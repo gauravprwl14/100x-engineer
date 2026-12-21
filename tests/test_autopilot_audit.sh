@@ -172,6 +172,22 @@ ap audit --run "$SMALL" --transcript "$FX/slash-mentions.jsonl"
 status release-rollout skipped
 no "command-name|please run"
 
+echo "== only the run's part of a session counts"
+use window
+ap audit --run "$SMALL" --transcript "$FX/before-run.jsonl"
+status decide-trace skipped
+status learn-relevant ok
+ap audit --run "$FIND" --transcript "$FX/two-runs.jsonl"
+status decide-trace ok
+status learn-relevant skipped
+status decide-new skipped
+ap audit --run "$TWOWAY" --transcript "$FX/two-runs.jsonl"
+status decide-trace skipped
+status learn-relevant ok
+ap audit --run "$NOSIZE" --transcript "$FX/two-runs.jsonl"
+status decide-trace ok
+status decide-new ok
+
 echo "== a logged AP-QA decision settles the qa-engineer step without its flag"
 use qa
 ap audit --run "$QADECIDED" --transcript "$FX/small.jsonl"
