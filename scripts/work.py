@@ -41,8 +41,10 @@ Python stdlib only.
 import argparse, datetime, json, os, pathlib, re, secrets, shlex, subprocess, sys, time
 import urllib.parse
 
-# doctor must leave the plugin install untouched, so this import writes no __pycache__.
-sys.dont_write_bytecode = True
+# Run as a command (doctor), it must leave the plugin install untouched, so it writes no
+# __pycache__; a process that only imports work keeps its normal bytecode caching.
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from _paths import user_path  # noqa: E402
 
