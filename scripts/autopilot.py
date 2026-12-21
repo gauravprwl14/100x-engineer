@@ -80,6 +80,8 @@ ONE_WAY_RULE = "AP-DEC-1W"
 ASK_RULE_PREFIX = "AP-ASK-"
 ASK_KIND = "ask"
 EVIDENCE_KINDS = ("bash", "agent", "skill", "log_rule")
+# An evidence entry with "unless": <flag> does not count once that flag is set.
+UNLESS_KEY = "unless"
 # tool name -> (evidence kind, input field). Claude Code names the subagent tool Agent;
 # older transcripts call it Task.
 CALL_FIELDS = {"Bash": ("bash", "command"), "Agent": ("agent", "subagent_type"),
@@ -223,8 +225,11 @@ def check_step(step, flags):
     if not step.get("evidence"):
         raise ValueError(f"{step['id']}: no evidence")
     for entry in step["evidence"]:
-        if len(entry) != 1 or next(iter(entry)) not in EVIDENCE_KINDS:
+        kinds = set(entry) - {UNLESS_KEY}
+        if len(kinds) != 1 or not kinds <= set(EVIDENCE_KINDS):
             raise ValueError(f"{step['id']}: evidence {entry} is not one of {EVIDENCE_KINDS}")
+        if UNLESS_KEY in entry and entry[UNLESS_KEY] not in flags:
+            raise ValueError(f"{step['id']}: unless {entry[UNLESS_KEY]!r} is no flag")
         if "bash" in entry:
             re.compile(entry["bash"])
 
@@ -414,10 +419,12 @@ def names_match(name, wanted):
     return name == wanted or name.endswith(":" + wanted)
 
 
-def find_evidence(step, calls, logged_rules):
+def find_evidence(step, calls, logged_rules, flags):
     """A label for the first evidence entry that is present, or None. The label holds only
     the steps file's own words, never transcript text."""
     for entry in step["evidence"]:
+        if entry.get(UNLESS_KEY) in flags:
+            continue
         if "bash" in entry and any(re.search(entry["bash"], cmd) for cmd in calls["bash"]):
             return "Bash"
         if "agent" in entry and any(names_match(t, entry["agent"]) for t in calls["agent"]):
@@ -452,7 +459,7 @@ def audit_run(records, run, steps, calls):
         if not required_at(step, size) or applies is False:
             continue
         row = {"id": step["id"], "skill_step": step["skill_step"], "when": when}
-        via = find_evidence(step, calls, logged_rules)
+        via = find_evidence(step, calls, logged_rules, flags)
         if via:
             row.update(status="ok", via=via)
         elif step["id"] in skips:

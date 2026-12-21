@@ -226,6 +226,14 @@ ap audit --run "$QADECIDED" --transcript "$FX/small.jsonl"
 has "^ok +qa-engineer +\(step 3\) via log AP-QA$"
 ap audit --run "$PART" --transcript "$FX/small.jsonl"
 has "^unknown +qa-engineer +\(step 3\) flag users-see not set$"
+ap flag --run "$QADECIDED" users-see
+ap audit --run "$QADECIDED" --transcript "$FX/small.jsonl"; rc_is 1 $? "users see it: AP-QA alone no longer clears QA"
+status qa-engineer skipped
+ap audit --run "$QADECIDED" --transcript "$FX/full-m.jsonl"
+has "^ok +qa-engineer +\(step 3\) via Agent qa-engineer$"
+ap skip --run "$QADECIDED" --step qa-engineer --why "covered by a manual pass"
+ap audit --run "$QADECIDED" --transcript "$FX/small.jsonl"
+status qa-engineer excused
 
 echo "== size L: plan, architect, replay; Task and script forms count"
 use large
@@ -373,7 +381,9 @@ import autopilot
 good = json.load(open(sys.argv[2]))
 autopilot.load_steps(sys.argv[2])
 bad_rows = [{"tiers": ["X"]}, {"when": "nobody-set-this"}, {"evidence": []},
-            {"evidence": [{"bash": "("}]}, {"evidence": [{"grep": "x"}]}]
+            {"evidence": [{"bash": "("}]}, {"evidence": [{"grep": "x"}]},
+            {"evidence": [{"log_rule": "AP-QA", "unless": "no-such-flag"}]},
+            {"evidence": [{"unless": "users-see"}]}]
 for i, change in enumerate(bad_rows):
     doc = json.loads(json.dumps(good)); doc["steps"][0].update(change)
     path = f"{sys.argv[3]}/bad{i}.json"; json.dump(doc, open(path, "w"))

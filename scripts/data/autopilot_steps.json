@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "about": "The steps the autopilot skill requires per run size, and the evidence that each one ran. `100x autopilot audit --run ID` checks a run against this file. Each row mirrors a step the skill names in procedure step 2, 3 (the size table) or 6; tests/test_autopilot_audit.sh fails when the two disagree. `when` is always, agents-dispatched (a dispatch decision or an Agent call), decisions-logged (an AP-DEC-1W decision, a decision against an AP-ASK-* rule, or one of kind ask), or a flag name below. Any one evidence entry satisfies a step: bash (a regex over `<tool> <args>` for each 100x tool a Bash command runs, by `100x <tool>` or `<tool>.py`, help requests excluded), agent (a subagent type, plugin prefix optional), skill (a Skill call or a typed slash command, plugin prefix optional), log_rule (a decision against that rule id).",
+  "about": "The steps the autopilot skill requires per run size, and the evidence that each one ran. `100x autopilot audit --run ID` checks a run against this file. Each row mirrors a step the skill names in procedure step 2, 3 (the size table) or 6; tests/test_autopilot_audit.sh fails when the two disagree. `when` is always, agents-dispatched (a dispatch decision or an Agent call), decisions-logged (an AP-DEC-1W decision, a decision against an AP-ASK-* rule, or one of kind ask), or a flag name below. Any one evidence entry satisfies a step: bash (a regex over `<tool> <args>` for each 100x tool a Bash command runs, by `100x <tool>` or `<tool>.py`, help requests excluded), agent (a subagent type, plugin prefix optional), skill (a Skill call or a typed slash command, plugin prefix optional), log_rule (a decision against that rule id). An entry with unless: <flag> does not count once that flag is set.",
   "flags": {
     "deploy": "the change reaches users through a deploy",
     "vague-goal": "the goal has no clear done criteria",
@@ -31,7 +31,7 @@
     {"id": "security-reviewer", "skill_step": "3", "tiers": ["M", "L"], "when": "security-surface",
      "evidence": [{"agent": "security-reviewer"}]},
     {"id": "qa-engineer", "skill_step": "3", "tiers": ["M", "L"], "when": "users-see",
-     "evidence": [{"agent": "qa-engineer"}, {"log_rule": "AP-QA"}]},
+     "evidence": [{"agent": "qa-engineer"}, {"log_rule": "AP-QA", "unless": "users-see"}]},
     {"id": "agent-report-lint", "skill_step": "6", "tiers": ["M", "L"], "when": "agents-dispatched",
      "evidence": [{"bash": "^agent_report lint\\b"}]},
     {"id": "replay", "skill_step": "6", "tiers": ["L"], "when": "agents-dispatched",
