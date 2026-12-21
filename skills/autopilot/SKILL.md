@@ -82,7 +82,10 @@ flowchart TD
    one question when other work does not depend on it, and never guess a C item.
 5. **Delegate with a brief** (under 40 lines): the goal and done criteria, owned files,
    decisions already made with their rule ids, the verify commands, the budget, and the report
-   contract (OPERATING-MODEL §3). Tell the agent: a decision it needs goes in `questions`
+   contract (OPERATING-MODEL §3). Pass each decision as its choice and the premise it rests on
+   ("so nothing changes on deploy", "no caller needs X"): the choice is settled, the premise is
+   re-checked against the base branch, and a false one goes in `questions` with its evidence; an
+   approval settles a choice, never a fact. Tell the agent: a decision it needs goes in `questions`
    (with `status: needs-decision` when it blocks), and a role it needs goes in `follow_ups` as
    `need:review`, `need:qa`, `need:security` or `need:role <what kind of expert>`.
    Independent tasks start together; dependent ones wait.

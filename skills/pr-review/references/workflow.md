@@ -51,7 +51,7 @@ paragraph. What the hand-filled slots should capture:
 
 | When | Do |
 |---|---|
-| `meta/decisions.md` exists, or a prior run of this PR exists | pass to every agent; accepted gaps and author decisions → `not_to_raise` or `status: accepted`; others re-checked |
+| `meta/decisions.md` exists, or a prior run of this PR exists | pass to every agent; accepted gaps and author decisions → `not_to_raise` or `status: accepted` (the choice; the premise each states is re-checked against the base, never inherited); others re-checked |
 | A reviewer found a bug class missing from every focus source | add one line to `$CR/_meta/focus.md` after the report (create it if absent) |
 
 ## Gotchas
