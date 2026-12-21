@@ -51,7 +51,7 @@ flowchart TD
     DO --> V
     V -- "blocking, round < 2" --> D
     V --> P["PR if allowed, then review the PR"]
-    P --> C["closing report from 100x autopilot show"]
+    P --> C["100x autopilot audit, then the<br/>closing report from 100x autopilot show"]
 ```
 
 1. **Start the run.** `100x autopilot start "<goal>" [--allow push,pr]` prints a run id; keep
@@ -61,7 +61,9 @@ flowchart TD
    pre-approved (AP-SHIP).
 2. **Read the project before deciding.** Its `AGENTS.md`/`CLAUDE.md`, the closest existing
    analog of what is asked, `100x decide trace <path>` and `100x learn relevant <path>` for
-   the paths in play. A project fact beats a default (OPERATING-MODEL §4 basis order).
+   the paths in play. A project fact beats a default (OPERATING-MODEL §4 basis order). When
+   the change reaches users through a deploy, run `100x autopilot flag --run <id> deploy` and
+   read the `release-rollout` skill before planning how it ships.
 3. **Size it, then pick the team.** Log the size as an AP-TIER-* decision; that decision is
    the run's size. The tier row decides who is staffed, and AP-BUDGET caps it:
 
@@ -69,10 +71,12 @@ flowchart TD
    |---|---|---|
    | AP-TIER-S | you | none; you re-run the checks and show live evidence |
    | AP-TIER-M | one engineer agent | code-reviewer; qa-engineer if users see it (3 agents at most) |
-   | AP-TIER-L | `orchestrate` skill: plan, contract first, parallel worktrees | solution-architect on the plan; code-reviewer, plus security-reviewer and qa-engineer when AP-REVIEW and AP-QA say so; orchestrate's limits |
+   | AP-TIER-L | `orchestrate` skill: plan (`100x plan_feature new`, then `audit`; `100x plan_dag lint`), contract first, parallel worktrees | solution-architect on the plan; code-reviewer, plus security-reviewer and qa-engineer when AP-REVIEW and AP-QA say so; orchestrate's limits |
 
    At S and M, restate the goal yourself in one line with its done criteria. A vague goal at L
    goes to requirements-analyst first: restated goal, done criteria, at most five questions.
+   Record each condition the table turns on, so the audit knows which steps apply:
+   `100x autopilot flag --run <id> <name>` with `users-see`, `security-surface` or `vague-goal`.
 4. **Questions.** Classify each by the rules, log it, then act:
    AP-ASK-C (money, compliance, residency, retention) and AP-DEC-1W stop that branch;
    AP-ASK-ASSUME (SLO numbers, device targets) takes the recommendation marked ASSUMED and
@@ -90,11 +94,14 @@ flowchart TD
    approval settles a choice, never a fact. Tell the agent: a decision it needs goes in `questions`
    (with `status: needs-decision` when it blocks), and a role it needs goes in `follow_ups` as
    `need:review`, `need:qa`, `need:security` or `need:role <what kind of expert>`.
+   Run `100x brief_check <brief>` on each brief (`--review` for a reviewer's brief) and fix
+   what it flags: a closed question with no premise, or a reviewer told what to find.
    Independent tasks start together; dependent ones wait.
 6. **Read reports as claims.** `100x agent_report lint` on each report. At L, `100x
    agent_report replay <report> --graph plan.json --cwd <wt> --yes`; at M there is no plan, so
    re-run the brief's verify commands yourself with `100x verified -- <cmd>`. Answer each
-   question by the rules, and act on every `need:` entry (AP-NEED): dispatch the role within
+   question by the rules, record each answer and each AP-DEC-* choice with `100x decide new`,
+   and act on every `need:` entry (AP-NEED): dispatch the role within
    the tier's budget, or log why not. No agent
    fits the work: run a general-purpose agent with a written role brief and log
    `--kind missing-role --role <name>` (AP-ROLE-MISSING).
@@ -106,7 +113,11 @@ flowchart TD
    (`gh pr diff <n>`).
    A PR raised by another thread or session gets the same review and QA before the manager
    calls it done. Never merge.
-9. **Close.** Build the closing report from `100x autopilot show --run <id>`: Done (with proof),
+9. **Close.** Run `100x autopilot audit --run <id>` first. Do each `skipped` step now, or
+   record why it was skipped on purpose with
+   `100x autopilot skip --run <id> --step <step> --why <reason>`; each `unknown` step needs
+   its flag or a skip. Build the closing report from
+   `100x autopilot show --run <id>`, which lists open steps under Needs you: Done (with proof),
    Decided for you (each logged decision with its undo), Needs you (blocking first, at most
    three), Next. When the user reverses a decision, record it with
    `100x autopilot override --run <id> D<n> --to "<their choice>"`.
@@ -131,6 +142,9 @@ flowchart TD
 7. Budget per tier (AP-BUDGET): S no agents; M at most 3 agents and 2 fix rounds; L
    orchestrate's limits. Reviewers read the diff, not the repo.
    *Enforced by:* convention
+8. Done needs an audit with no skipped step: every step the size requires ran, or was
+   skipped with a recorded reason (AP-DONE).
+   *Enforced by:* `100x autopilot audit --run <id>` exits 1 while a step is skipped
 
 ## Evolving the rules
 
@@ -146,7 +160,9 @@ and flags `review: AP-…` (overridden in 30% or more of at least 5 fires) and `
 100x autopilot rules
 100x autopilot show --last
 100x autopilot stats
+100x autopilot audit --run <id>
 bash tests/test_autopilot.sh
+bash tests/test_autopilot_audit.sh
 ```
 
 ## Failure modes
@@ -163,6 +179,9 @@ bash tests/test_autopilot.sh
 - **Trusting a "done".** A report is a claim until replay and live evidence agree.
 - **Unlogged decisions.** A choice not in the log cannot be undone from the closing report or
   counted by `stats`, so the rules never improve.
+- **Skipping a required step quietly.** A step left out (no `decide trace`, no report lint)
+  surfaces only when a fresh reviewer catches what it would have caught; the audit lists it
+  under Needs you instead.
 
 ## Scale
 
@@ -174,3 +193,4 @@ goals with two or more layers or independent tasks.
 - Decision and question policy, report contract, orchestration: `docs/OPERATING-MODEL.md`
   §3–§6; two-way / one-way doors from Amazon's 2015 shareholder letter, as cited there.
 - Manager pattern, size table, rule log and override statistics: `SOURCE: original`.
+- Required steps per size, their evidence, and the brief check: `SOURCE: original`.

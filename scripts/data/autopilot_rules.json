@@ -96,7 +96,7 @@
       "id": "AP-DONE",
       "group": "quality",
       "when": "about to report done",
-      "do": "every goal criterion has live evidence (real run, page or response); anything unexercised is named, never called verified"
+      "do": "every goal criterion has live evidence (real run, page or response); anything unexercised is named, never called verified; and `100x autopilot audit` reports no skipped step"
     }
   ]
 }

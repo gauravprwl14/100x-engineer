@@ -12,7 +12,10 @@ and which missing agent roles recur. Rules are then changed from that data.
                        [--over TEXT] [--undo TEXT]
                        [--kind decide|ask|stop|dispatch|missing-role] [--role NAME]
     100x autopilot override --run ID D<n> --to TEXT [--why TEXT]
-    100x autopilot show [--run ID | --last] [--json]
+    100x autopilot show [--run ID | --last] [--transcript PATH]... [--json]
+    100x autopilot audit --run ID [--transcript PATH]... [--json]
+    100x autopilot skip --run ID --step STEP --why TEXT
+    100x autopilot flag --run ID NAME
     100x autopilot stats [--since YYYY-MM-DD] [--json]
     100x autopilot rules
 
@@ -22,12 +25,20 @@ reads the newest run started from the current project (the normalised `origin` r
 the working directory, else its folder name), or the newest run overall when this project
 has none. The run's size is its newest AP-TIER-* decision, not a field set at start.
 
+`audit` checks the run against the steps scripts/data/autopilot_steps.json requires at its
+size: a step is ok when its evidence is in the log or in a Bash, Agent or Skill call of a
+session transcript that names the run id (under ~/.claude and ~/.cc-1, or each
+--transcript given), excused when `skip` recorded why, unknown when it depends on a flag
+`flag` never set, and skipped otherwise. It prints step ids, statuses and the matched tool
+only, never transcript text.
+
 Storage: ${HUNDREDX_AUTOPILOT_DIR:-~/.config/100x/autopilot}/log.jsonl, one JSON object per
 line, append-only, written under an exclusive flock; directory 0700, file 0600. Free text
 over 300 characters, or text that looks like a secret or an email address, is refused
 and nothing is written. A line that is not a log record is skipped with a warning.
 
-Exit codes: 0 ok, 2 refused or usage error (nothing written). No network. Python stdlib only.
+Exit codes: 0 ok, 1 `audit` found a skipped step, 2 refused or usage error (nothing
+written). No network. Python stdlib only.
 """
 import argparse
 import collections
@@ -42,6 +53,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from _paths import user_path  # noqa: E402
+from session_find import iter_sessions, resolve_roots  # noqa: E402
 from work import SECRET, WorkError, git_out, normalise_repo, utc_now  # noqa: E402
 
 DIR_ENV = "HUNDREDX_AUTOPILOT_DIR"
@@ -49,10 +61,22 @@ LOG_NAME = "log.jsonl"
 DIR_MODE = 0o700
 FILE_MODE = 0o600
 RULES_PATH = pathlib.Path(__file__).resolve().parent / "data" / "autopilot_rules.json"
+STEPS_PATH = pathlib.Path(__file__).resolve().parent / "data" / "autopilot_steps.json"
 MAX_TEXT = 300
 PRE_APPROVABLE = ("push", "pr")
 KINDS = ("decide", "ask", "stop", "dispatch", "missing-role")
-RECORD_TYPES = ("run", "decision", "override")
+RECORD_TYPES = ("run", "decision", "override", "skip", "flag")
+SIZES = ("S", "M", "L")
+SIZE_RULE_PREFIX = "AP-TIER-"
+# Conditions the audit works out from the log and transcripts; any other `when` is a flag.
+DERIVED_CONDITIONS = ("always", "agents-dispatched", "decisions-logged")
+DECIDE_GROUP = "decide"
+EVIDENCE_KINDS = ("bash", "agent", "skill", "log_rule")
+# tool name -> (evidence kind, input field). Claude Code names the subagent tool Agent;
+# older transcripts call it Task.
+CALL_FIELDS = {"Bash": ("bash", "command"), "Agent": ("agent", "subagent_type"),
+               "Task": ("agent", "subagent_type"), "Skill": ("skill", "skill")}
+AUDIT_STATUSES = ("ok", "skipped", "excused", "unknown")
 # A rule is flagged for review once it has fired often enough for its override rate to
 # mean something, and the user changed at least this share of its decisions.
 REVIEW_MIN_FIRES = 5
@@ -148,6 +172,203 @@ def load_rules():
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise AutopilotError(f"cannot read the rule file {RULES_PATH}: {err}")
     return [rule for rule in rules if isinstance(rule, dict) and isinstance(rule.get("id"), str)]
+
+
+def load_steps(path=STEPS_PATH):
+    """(steps, flags) from the steps file; a malformed row is refused, not skipped, so the
+    audit never reports a step as ok because its row could not be read."""
+    try:
+        doc = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        flags, steps = doc["flags"], doc["steps"]
+        for step in steps:
+            check_step(step, flags)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, re.error) as err:
+        raise AutopilotError(f"cannot read the steps file {path}: {err}")
+    return steps, flags
+
+
+def check_step(step, flags):
+    if not isinstance(step.get("id"), str) or not isinstance(step.get("skill_step"), str):
+        raise ValueError(f"a step needs a string id and skill_step: {step}")
+    if not step.get("tiers") or not set(step["tiers"]) <= set(SIZES):
+        raise ValueError(f"{step['id']}: tiers must be a non-empty subset of {SIZES}")
+    if step.get("when") not in DERIVED_CONDITIONS and step.get("when") not in flags:
+        raise ValueError(f"{step['id']}: when {step.get('when')!r} is no condition or flag")
+    if not step.get("evidence"):
+        raise ValueError(f"{step['id']}: no evidence")
+    for entry in step["evidence"]:
+        if len(entry) != 1 or next(iter(entry)) not in EVIDENCE_KINDS:
+            raise ValueError(f"{step['id']}: evidence {entry} is not one of {EVIDENCE_KINDS}")
+        if "bash" in entry:
+            re.compile(entry["bash"])
+
+
+# ---------------------------------------------------------------- transcripts
+
+def mentions(path, needle):
+    try:
+        with open(path, "rb") as fh:
+            return any(needle in line for line in fh)
+    except OSError:
+        return False
+
+
+def run_transcripts(run):
+    """Session files under the Claude Code homes that name the run id. A file last written
+    before the run started cannot name it, so it is not opened."""
+    try:
+        started = datetime.datetime.fromisoformat(run["ts"].replace("Z", "+00:00")).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        started = 0
+    needle = run["run"].encode("utf-8")
+    found = []
+    for root in resolve_roots(None):
+        try:
+            sessions = list(iter_sessions(root))
+        except OSError:
+            continue
+        for path in sessions:
+            try:
+                if path.stat().st_mtime < started:
+                    continue
+            except OSError:
+                continue
+            if mentions(path, needle):
+                found.append(path)
+    return found
+
+
+def read_tool_calls(paths):
+    """{"bash": commands, "agent": subagent types, "skill": skill names} from the assistant
+    tool calls in the transcripts. Lines that are not a well-formed record are skipped."""
+    calls = {"bash": [], "agent": [], "skill": []}
+    for path in paths:
+        try:
+            collect_file_calls(path, calls)
+        except OSError as err:
+            raise AutopilotError(f"cannot read transcript {path}: {err.strerror}")
+    return calls
+
+
+def collect_file_calls(path, calls):
+    """Streamed line by line: a long session transcript is never held in memory whole."""
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if '"tool_use"' in line:
+                collect_calls(line, calls)
+
+
+def collect_calls(line, calls):
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return
+    if not isinstance(record, dict) or record.get("type") != "assistant":
+        return
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict) or block.get("type") != "tool_use":
+            continue
+        key, field = CALL_FIELDS.get(block.get("name"), (None, None))
+        tool_input = block.get("input")
+        if key and isinstance(tool_input, dict) and isinstance(tool_input.get(field), str):
+            calls[key].append(tool_input[field])
+
+
+# ---------------------------------------------------------------- audit
+
+def size_rule(decisions):
+    sizes = [d["rule"] for d in decisions if str(d.get("rule", "")).startswith(SIZE_RULE_PREFIX)]
+    return sizes[-1] if sizes else None
+
+
+def required_at(step, size):
+    """With no size logged, only the steps every size needs are checked."""
+    return size in step["tiers"] if size else set(SIZES) <= set(step["tiers"])
+
+
+def names_match(name, wanted):
+    """A subagent or skill name matches with or without its plugin prefix (`100x:x`)."""
+    return name == wanted or name.endswith(":" + wanted)
+
+
+def find_evidence(step, calls, logged_rules):
+    """A label for the first evidence entry that is present, or None. The label holds only
+    the steps file's own words, never transcript text."""
+    for entry in step["evidence"]:
+        if "bash" in entry and any(re.search(entry["bash"], cmd) for cmd in calls["bash"]):
+            return "Bash"
+        if "agent" in entry and any(names_match(t, entry["agent"]) for t in calls["agent"]):
+            return f"Agent {entry['agent']}"
+        if "skill" in entry and any(names_match(s, entry["skill"]) for s in calls["skill"]):
+            return f"Skill {entry['skill']}"
+        if "log_rule" in entry and entry["log_rule"] in logged_rules:
+            return f"log {entry['log_rule']}"
+    return None
+
+
+def audit_run(records, run, steps, calls, rules):
+    run_id = run["run"]
+    decisions = decisions_of(records, run_id)
+    rule = size_rule(decisions)
+    size = rule[len(SIZE_RULE_PREFIX):] if rule else None
+    logged_rules = {d.get("rule") for d in decisions}
+    decide_rules = {r["id"] for r in rules if r.get("group") == DECIDE_GROUP}
+    skips = {r.get("step"): r.get("why") for r in records if r["type"] == "skip" and r["run"] == run_id}
+    flags = {r.get("flag") for r in records if r["type"] == "flag" and r["run"] == run_id}
+    derived = {"always": True,
+               "agents-dispatched": bool(calls["agent"]) or any(d.get("kind") == "dispatch" for d in decisions),
+               "decisions-logged": bool(logged_rules & decide_rules)}
+    rows = []
+    for step in steps:
+        when = step["when"]
+        applies = derived[when] if when in derived else (True if when in flags else None)
+        if not required_at(step, size) or applies is False:
+            continue
+        row = {"id": step["id"], "skill_step": step["skill_step"], "when": when}
+        via = find_evidence(step, calls, logged_rules)
+        if via:
+            row.update(status="ok", via=via)
+        elif step["id"] in skips:
+            row.update(status="excused", why=skips[step["id"]])
+        else:
+            row["status"] = "unknown" if applies is None else "skipped"
+        rows.append(row)
+    counts = collections.Counter(row["status"] for row in rows)
+    return {"run": run_id, "size": rule, "steps": rows,
+            "counts": {status: counts[status] for status in AUDIT_STATUSES}}
+
+
+def format_audit_row(row):
+    text = f"{row['status']:<8} {row['id']:<21} (step {row['skill_step']})"
+    if row["status"] == "ok":
+        text += f" via {row['via']}"
+    elif row["status"] == "excused":
+        text += f" why: {row['why']}"
+    elif row["status"] == "unknown":
+        text += f" flag {row['when']} not set"
+    return printable(text)
+
+
+def needs_you(audit):
+    return [row for row in audit["steps"] if row["status"] in ("skipped", "unknown")]
+
+
+def transcript_paths(run, given):
+    if not given:
+        return run_transcripts(run)
+    paths = [pathlib.Path(p) for p in given]
+    for path in paths:
+        if not path.is_file():
+            raise AutopilotError(f"cannot read transcript {path}: no such file")
+    return paths
+
+
+def audit_for(records, run, given_transcripts):
+    steps, _flags = load_steps()
+    calls = read_tool_calls(transcript_paths(run, given_transcripts))
+    return audit_run(records, run, steps, calls, load_rules())
 
 
 # ---------------------------------------------------------------- input checks
@@ -327,18 +548,68 @@ def cmd_show(args):
     records = read_records()
     run = pick_run(records, args.run, args.last or not args.run)
     summary = summarise_run(records, run)
+    summary["audit"] = audit_for(records, run, args.transcript)
     if args.json:
         print(json.dumps(summary, indent=2))
         return 0
     print(f"run: {run['run']}  project: {printable(run.get('project') or '-')}  started: {run.get('ts')}")
     print(f"goal: {printable(run.get('goal') or '')}")
-    sizes = [d["rule"] for d in summary["decisions"] if str(d.get("rule", "")).startswith("AP-TIER-")]
-    print(f"size: {sizes[-1] if sizes else '-'}  allow: {', '.join(run.get('allow') or []) or 'none'}")
+    print(f"size: {size_rule(summary['decisions']) or '-'}  allow: {', '.join(run.get('allow') or []) or 'none'}")
     for decision in summary["decisions"]:
         print(format_decision(decision, decision["override"]))
     counts = summary["counts"]
     print(f"decisions: {counts['decisions']}  asks: {counts['asks']}  stops: {counts['stops']}  "
           f"overrides: {counts['overrides']}")
+    open_steps = needs_you(summary["audit"])
+    if open_steps:
+        print("Needs you (steps from `100x autopilot audit`):")
+        for row in open_steps:
+            print("  " + format_audit_row(row))
+    return 0
+
+
+def cmd_audit(args):
+    records = read_records()
+    run = pick_run(records, args.run, False)
+    audit = audit_for(records, run, args.transcript)
+    if args.json:
+        print(json.dumps(audit, indent=2))
+    else:
+        print(f"run: {run['run']}  size: "
+              + (audit["size"] or "none logged, so only the steps every size needs are checked"))
+        for row in audit["steps"]:
+            print(format_audit_row(row))
+        print("audit: " + ", ".join(f"{audit['counts'][s]} {s}" for s in AUDIT_STATUSES))
+    return 1 if audit["counts"]["skipped"] else 0
+
+
+def cmd_skip(args):
+    steps, _flags = load_steps()
+    known = [step["id"] for step in steps]
+    if args.step not in known:
+        raise AutopilotError(f"unknown step {args.step!r}; valid ids: {', '.join(known)}")
+    why = required_text("--why", args.why)
+
+    def build(records):
+        run = pick_run(records, args.run, False)
+        return {"ts": iso(utc_now()), "type": "skip", "run": run["run"], "step": args.step, "why": why}
+
+    record = append_record(build)
+    print(printable(f"{record['step']} in {record['run']} excused: {why}"))
+    return 0
+
+
+def cmd_flag(args):
+    _steps, flags = load_steps()
+    if args.name not in flags:
+        raise AutopilotError(f"unknown flag {args.name!r}; valid names: {', '.join(flags)}")
+
+    def build(records):
+        run = pick_run(records, args.run, False)
+        return {"ts": iso(utc_now()), "type": "flag", "run": run["run"], "flag": args.name}
+
+    record = append_record(build)
+    print(f"{record['run']} flagged {record['flag']}: {flags[record['flag']]}")
     return 0
 
 
@@ -422,6 +693,11 @@ def add_run_choice(parser):
                        help="the newest run of this project, else the newest overall")
 
 
+def add_transcript(parser):
+    parser.add_argument("--transcript", action="append", metavar="PATH",
+                        help="a session transcript to read instead of finding them (repeatable)")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="autopilot", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -449,10 +725,28 @@ def build_parser():
     override.add_argument("--why")
     override.set_defaults(handler=cmd_override)
 
-    show = sub.add_parser("show", help="a run's goal and decisions (default: --last)")
+    show = sub.add_parser("show", help="a run's goal, decisions and the steps that need you (default: --last)")
     add_run_choice(show)
+    add_transcript(show)
     show.add_argument("--json", action="store_true")
     show.set_defaults(handler=cmd_show)
+
+    audit = sub.add_parser("audit", help="each step the run's size requires: ok, skipped, excused or unknown")
+    audit.add_argument("--run", required=True, help="the run id that start printed")
+    add_transcript(audit)
+    audit.add_argument("--json", action="store_true")
+    audit.set_defaults(handler=cmd_audit)
+
+    skip = sub.add_parser("skip", help="record why a required step was skipped on purpose")
+    skip.add_argument("--run", required=True, help="the run id that start printed")
+    skip.add_argument("--step", required=True, help="step id from scripts/data/autopilot_steps.json")
+    skip.add_argument("--why", required=True)
+    skip.set_defaults(handler=cmd_skip)
+
+    flag = sub.add_parser("flag", help="record a condition that makes a step required")
+    flag.add_argument("--run", required=True, help="the run id that start printed")
+    flag.add_argument("name", help="a flag from scripts/data/autopilot_steps.json")
+    flag.set_defaults(handler=cmd_flag)
 
     stats = sub.add_parser("stats", help="per-rule fires and overrides across runs")
     stats.add_argument("--since", help="only runs started on or after this UTC date (YYYY-MM-DD)")

@@ -1,0 +1,11 @@
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": "run: AP-20260601-090000-f006\nproject: widgets  allow: none"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "python3 \"$(100x root)/scripts/decide.py\" trace src/widget.py", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x learn relevant src/widget.py", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Skill", "input": {"skill": "100x:orchestrate"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x plan_feature audit widgets", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x plan_dag lint plan.json", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Task", "input": {"subagent_type": "solution-architect", "prompt": "p"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:code-reviewer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:backend-engineer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x agent_report lint r.json --graph plan.json --cwd wt", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x agent_report replay r.json --graph plan.json --cwd wt --yes", "description": "d"}}]}}
