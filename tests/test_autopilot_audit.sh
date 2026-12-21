@@ -49,7 +49,7 @@ has "^ok +code-reviewer +\(step 3\) via Agent code-reviewer$"
 has "^ok +size +\(step 3\) via log AP-TIER-M$"
 no "solution-architect|plan-dag-lint|replay"
 
-echo "== autopilot-audit/AC-1, AC-3: skipped steps, one line each, exit 1"
+echo "== autopilot-audit/AC-1, autopilot-audit/AC-3: skipped steps, one line each, exit 1"
 use part
 ap flag --run "$PART" users-see; ap flag --run "$PART" deploy
 ap audit --run "$PART" --transcript "$FX/partial-m.jsonl"; rc_is 1 $? "audit with skipped steps exits 1"
