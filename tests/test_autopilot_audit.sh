@@ -34,7 +34,7 @@ refused() { local label="$1" before; shift; before="$(sum_of "$LOG")"; ap "$@"; 
 FULL=AP-20260601-090000-f001; PART=AP-20260601-090000-f002; SPLIT=AP-20260601-090000-f003
 SMALL=AP-20260601-090000-f004; NOSIZE=AP-20260601-090000-f005; LARGE=AP-20260601-090000-f006
 FIND=AP-20260601-090000-f007; TWOWAY=AP-20260601-090000-f008
-QADECIDED=AP-20260601-090000-f009
+QADECIDED=AP-20260601-090000-f009; ASKED=AP-20260601-090000-f010
 
 echo "== autopilot-audit/AC-2: every required step ran -> all ok, exit 0"
 use full
@@ -159,6 +159,8 @@ no "decide-new"
 ap audit --run "$SMALL" --transcript "$FX/small.jsonl"; no "decide-new"
 ap audit --run "$NOSIZE" --transcript "$FX/small.jsonl"; status decide-new skipped
 ap audit --run "$FIND" --transcript "$FX/small.jsonl"; status decide-new skipped
+ap audit --run "$ASKED" --transcript "$FX/small.jsonl"; status decide-new skipped
+has "audit: 3 ok, 1 skipped"
 python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; sys.exit(0 if any(x.get("run")==sys.argv[2] and x.get("rule")=="AP-DEC-1W" for x in r) and any(x.get("run")==sys.argv[3] and x.get("kind")=="ask" and x.get("rule")!="AP-DEC-1W" for x in r) else 1)' "$LOG" "$NOSIZE" "$FIND" \
   && ok "  fixtures: one run owes it by AP-DEC-1W, one by an ask" || bad "  fixture rules"
 
