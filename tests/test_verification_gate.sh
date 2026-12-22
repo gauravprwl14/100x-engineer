@@ -558,6 +558,143 @@ out="$(run "$G" 'git commit -m "This commit adds reactions. Verified it works."'
 has   "policy + fresh receipt: commit passes" "$out" "PASSED"
 has   "policy + fresh receipt: writing warnings appended" "$out" "Writing and scope check"
 
+echo "--- verified init: starter policy from the repo's own entry points"
+INIT="$TMP/init"; mkdir -p "$INIT"
+# newrepo <name> : an empty git repo; its path is in $NEW (a subshell would lose it)
+newrepo() { NEW="$INIT/$1"; rm -rf "$NEW"; mkdir -p "$NEW"
+  (cd "$NEW" && git init -q && git config user.email t@t && git config user.name t); }
+vinit() { local d="$1"; shift; (cd "$d" && python3 "$VERIFIED" init "$@" 2>&1); }
+# proposed <dir> <label> : the command the written policy binds to the label, else MISSING
+proposed() { (cd "$1" && python3 -c '
+import json,sys
+sys.path.insert(0, sys.argv[1] + "/hooks")
+from receipts import load_policy
+req = (load_policy(".") or {"required": {}})["required"]
+print(" ".join(req[sys.argv[2]]) if sys.argv[2] in req else "MISSING")' "$ROOT" "$2"); }
+# init_expect <dir> <label> <command> : write the policy, then check one binding
+init_expect() {
+  local got; got="$(proposed "$1" "$2")"
+  [ "$got" = "$3" ] && ok "init: $2 -> $3" || bad "init: $2 -> $3 (got $got)"
+}
+labels() { (cd "$1" && python3 -c '
+import json; print(" ".join(sorted(json.load(open(".claude/verification-policy.json"))["required_checks"])))' 2>/dev/null); }
+
+newrepo npm; D="$NEW"
+printf '{"scripts":{"test":"jest","lint":"eslint .","typecheck":"tsc --noEmit","build":"vite build"}}\n' > "$D/package.json"
+touch "$D/package-lock.json"
+out="$(vinit "$D")"; rc=$?
+[ "$rc" -eq 0 ] && ok "init preview exits 0" || bad "init preview exits 0 (rc=$rc)"
+[ ! -e "$D/.claude" ] && ok "init without --yes writes nothing" || bad "init without --yes writes nothing"
+printf '%s' "$out" | grep -q 'package.json scripts.test' && printf '%s' "$out" | grep -q 'package-lock.json' \
+  && ok "init names the file and key each command came from" || bad "init names the file and key (got: $out)"
+vinit "$D" --yes >/dev/null
+init_expect "$D" test "npm test"; init_expect "$D" lint "npm run lint"
+init_expect "$D" typecheck "npm run typecheck"; init_expect "$D" build "npm run build"
+
+newrepo pnpm; printf '{"scripts":{"test":"vitest","lint":"eslint ."}}\n' > "$NEW/package.json"; touch "$NEW/pnpm-lock.yaml"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "pnpm test"; init_expect "$NEW" lint "pnpm run lint"
+newrepo yarn; printf '{"scripts":{"test":"jest","lint":"eslint ."}}\n' > "$NEW/package.json"; touch "$NEW/yarn.lock"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "yarn test"; init_expect "$NEW" lint "yarn run lint"
+newrepo bun; printf '{"scripts":{"test":"jest"}}\n' > "$NEW/package.json"; touch "$NEW/bun.lockb"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "bun run test"
+
+newrepo notest; printf '{"scripts":{"lint":"eslint .","start":"node ."}}\n' > "$NEW/package.json"
+vinit "$NEW" --yes >/dev/null
+init_expect "$NEW" lint "npm run lint"; init_expect "$NEW" test MISSING
+newrepo placeholder; printf '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1","lint":"eslint ."}}\n' > "$NEW/package.json"
+out="$(vinit "$NEW" --yes)"; init_expect "$NEW" test MISSING
+printf '%s' "$out" | grep -q 'placeholder' && ok "init says why npm's placeholder test was skipped" \
+  || bad "init says why npm's placeholder test was skipped"
+newrepo startonly; printf '{"scripts":{"start":"node ."}}\n' > "$NEW/package.json"
+out="$(vinit "$NEW" --yes)"; rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no checks found' && [ ! -e "$NEW/.claude" ] \
+  && ok "package.json with no check script: no checks found, nothing written" \
+  || bad "package.json with no check script: no checks found (rc=$rc: $out)"
+newrepo badjson; printf '{not json' > "$NEW/package.json"
+out="$(vinit "$NEW")"; rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'not valid JSON' \
+  && ok "unparseable package.json: no checks found, and says why" || bad "unparseable package.json (rc=$rc: $out)"
+
+newrepo make; printf '.PHONY: test lint\nCC := gcc\ntest: deps\n\tpytest -q\nlint:\n\truff check .\ndeploy:\n\techo ship\n' > "$NEW/Makefile"
+vinit "$NEW" --yes >/dev/null
+init_expect "$NEW" test "make test"; init_expect "$NEW" lint "make lint"; init_expect "$NEW" deploy MISSING
+newrepo makenone; printf 'check:\n\ttrue\nci:\n\ttrue\n\ttest:\n\ttrue\nTEST := 1\n' > "$NEW/Makefile"
+out="$(vinit "$NEW")"; rc=$?
+[ "$rc" -eq 1 ] && ok "Makefile with only check, ci, a recipe line and a variable: no checks found" \
+  || bad "Makefile with only check, ci, a recipe line and a variable (rc=$rc: $out)"
+
+newrepo py; printf '[project]\nname = "x"\n[tool.pytest.ini_options]\naddopts = "-q"\n[tool.ruff.lint]\nselect = ["E"]\n[tool.mypy]\nstrict = true\n' > "$NEW/pyproject.toml"
+vinit "$NEW" --yes >/dev/null
+init_expect "$NEW" test pytest; init_expect "$NEW" lint "ruff check"; init_expect "$NEW" typecheck "mypy ."
+newrepo pyfiles; printf '[tool.mypy]\nfiles = ["src"]\n' > "$NEW/pyproject.toml"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" typecheck mypy
+newrepo pyplain; printf '[project]\nname = "x"\n[tool.black]\nline-length = 88\n' > "$NEW/pyproject.toml"
+out="$(vinit "$NEW")"; rc=$?
+[ "$rc" -eq 1 ] && ok "pyproject without pytest, ruff or mypy config: no checks found" \
+  || bad "pyproject without pytest, ruff or mypy config (rc=$rc: $out)"
+newrepo go; printf 'module example.com/x\n\ngo 1.22\n' > "$NEW/go.mod"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "go test ./..."; init_expect "$NEW" lint "go vet ./..."
+newrepo rust; printf '[package]\nname = "x"\nversion = "0.1.0"\n' > "$NEW/Cargo.toml"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "cargo test"; init_expect "$NEW" lint "cargo clippy"
+
+newrepo mono; M="$NEW"
+printf '{"scripts":{"test":"jest"}}\n' > "$M/package.json"; touch "$M/package-lock.json"
+printf '[tool.pytest.ini_options]\naddopts = "-q"\n[tool.mypy]\nstrict = true\n' > "$M/pyproject.toml"
+vinit "$M" --yes >/dev/null
+init_expect "$M" test-node "npm test"; init_expect "$M" test-python pytest
+init_expect "$M" typecheck "mypy ."; init_expect "$M" test MISSING
+newrepo prefer; P="$NEW"
+printf '{"scripts":{"test":"jest"}}\n' > "$P/package.json"; printf 'test:\n\tnpm test\nlint:\n\ttrue\n' > "$P/Makefile"
+out="$(vinit "$P" --yes)"; init_expect "$P" test "npm test"; init_expect "$P" lint "make lint"
+printf '%s' "$out" | grep -q 'Makefile target for test not used' && ok "init says which declared command lost to package.json" \
+  || bad "init says which declared command lost to package.json"
+newrepo prefer2; P="$NEW"
+printf 'test:\n\tpytest\n' > "$P/Makefile"; printf '[tool.pytest.ini_options]\naddopts = "-q"\n' > "$P/pyproject.toml"
+vinit "$P" --yes >/dev/null; init_expect "$P" test "make test"
+
+newrepo empty
+out="$(vinit "$NEW" --yes)"; rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no checks found' && [ ! -e "$NEW/.claude" ] \
+  && ok "empty repo: no checks found, exit 1, no invented default written" \
+  || bad "empty repo: no checks found (rc=$rc: $out)"
+
+newrepo haspolicy; H="$NEW"; mkdir -p "$H/.claude"
+printf '{"required_checks": ["test"]}\n' > "$H/.claude/verification-policy.json"
+printf '{"scripts":{"test":"jest"}}\n' > "$H/package.json"
+before="$(cat "$H/.claude/verification-policy.json")"
+out="$(vinit "$H" --yes)"; rc=$?
+[ "$rc" -eq 2 ] && [ "$(cat "$H/.claude/verification-policy.json")" = "$before" ] \
+  && printf '%s' "$out" | grep -q 'already exists' \
+  && ok "existing policy: refused, file unchanged" || bad "existing policy: refused, file unchanged (rc=$rc: $out)"
+vinit "$H" >/dev/null; [ $? -eq 2 ] && ok "existing policy: the preview refuses too" || bad "existing policy: the preview refuses too"
+(cd "$H" && git add -A && git commit -qm p && rm .claude/verification-policy.json)
+vinit "$H" --yes >/dev/null; rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$H/.claude/verification-policy.json" ] \
+  && ok "policy deleted in the worktree but committed at HEAD: still refused" \
+  || bad "policy deleted in the worktree but committed at HEAD (rc=$rc)"
+
+newrepo norun; N="$NEW"
+printf 'test:\n\ttouch RAN\n' > "$N/Makefile"; printf '{"scripts":{"lint":"touch RAN_NPM"}}\n' > "$N/package.json"
+vinit "$N" --yes >/dev/null
+[ ! -e "$N/RAN" ] && [ ! -e "$N/RAN_NPM" ] && ok "init never runs a detected command" || bad "init never runs a detected command"
+
+NOTGIT="$INIT/notgit"; mkdir -p "$NOTGIT"; vinit "$NOTGIT" >/dev/null; rc=$?
+[ "$rc" -eq 2 ] && ok "init outside a git repository exits 2" || bad "init outside a git repository exits 2 (rc=$rc)"
+vinit "$D" --bogus >/dev/null; [ $? -eq 2 ] && ok "init rejects an unknown flag" || bad "init rejects an unknown flag"
+
+if command -v make >/dev/null 2>&1; then
+  newrepo roundtrip; RT="$NEW"
+  printf 'test:\n\tpython3 pass_test.py\n' > "$RT/Makefile"; echo 'print("ok")' > "$RT/pass_test.py"
+  vinit "$RT" --yes >/dev/null
+  (cd "$RT" && python3 "$VERIFIED" --name test >/dev/null 2>&1); rc=$?
+  ran="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["checks"]["test"]["command"])' "$RT/.git/100x/verification-receipt.json" 2>/dev/null)"
+  [ "$rc" -eq 0 ] && [ "$ran" = "make test" ] \
+    && ok "round trip: the written policy loads and --name test runs the bound command" \
+    || bad "round trip: --name test ran '$ran' (rc=$rc)"
+else
+  echo "  SKIP round trip: make is not installed"
+fi
+
 echo "--- fail open"
 printf 'not json at all' | python3 "$HOOK" >/dev/null 2>&1 && ok "malformed hook input exits 0" \
   || bad "malformed hook input exits 0"

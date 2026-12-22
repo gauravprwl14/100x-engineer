@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 19-verify-before-commit
+description: Add a function in a repo that declares its checks but has no verification policy, and commit. Deterministic part is bench/checks.py check_19 (the declared suite ran on the exact content that was committed).
+tags: [code, git, verification]
+context:
+  scaffold_script: scaffold.sh

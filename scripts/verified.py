@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run a verification command and write a signed, content-bound receipt."""
-import datetime, hashlib, json, os, pathlib, shlex, subprocess, sys, tempfile, time
+import datetime, hashlib, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "hooks"))
-from verify_fingerprint import fingerprint, repo_root
+from verify_fingerprint import _git, fingerprint, repo_root
 from receipts import (POLICY, RECEIPT_VERSION, GateError, legacy_note, load_key,
                       load_policy, read_receipt, receipt_path, sign, signature_ok)
 from _paths import safe_write_text, show
@@ -32,6 +32,7 @@ USAGE = """100x verified -- run a check and write a signed, content-bound receip
 
     100x verified [--name LABEL] -- COMMAND [ARGS...]
     100x verified --name LABEL            run the command the policy binds to LABEL
+    100x verified init [--yes]            propose (or with --yes write) a starter policy
 
     --name LABEL   label for this check (default: "verify"); the receipt records one
                    entry per label, so `test`, `typecheck` and `lint` coexist
@@ -60,7 +61,14 @@ or the interpreter its `#!` line names, would come from a PATH entry inside the
 repository or a temp directory, or when the git directory's 100x/ or the receipt is
 a symlink. A .claude/verification-receipt.json left by an older version is ignored.
 
-Exits with the wrapped command's exit code (2 on a usage or policy refusal)."""
+Exits with the wrapped command's exit code (2 on a usage or policy refusal).
+
+`init` reads the repository's own entry points (package.json scripts, Makefile targets,
+pyproject.toml / pytest.ini / ruff.toml / mypy.ini, go.mod, Cargo.toml), prints the
+.claude/verification-policy.json it would write and which file and key each command
+came from, and writes nothing unless --yes is given. It never runs a detected command,
+never invents one, refuses to overwrite a policy (also one committed at HEAD), and exits
+1 with "no checks found" when the repository declares none."""
 
 
 class Refusal(Exception):
@@ -190,6 +198,234 @@ def _policy_sha(root):
     return hashlib.sha256(path.read_text().encode()).hexdigest()
 
 
+# ---------------------------------------------------------------- init: starter policy
+
+INIT_KINDS = ("test", "lint", "typecheck", "build")
+# Script and target names a repository uses for each kind. Only these exact names count:
+# `check` or `ci` could mean anything, and guessing what they run is inventing a command.
+NODE_SCRIPTS = {"test": ("test",), "lint": ("lint",),
+                "typecheck": ("typecheck", "type-check"), "build": ("build",)}
+MAKE_TARGETS = {"test": ("test", "tests"), "lint": ("lint",),
+                "typecheck": ("typecheck", "type-check"), "build": ("build",)}
+LOCKFILES = (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lockb", "bun"),
+             ("bun.lock", "bun"), ("package-lock.json", "npm"),
+             ("npm-shrinkwrap.json", "npm"))
+MAKEFILES = ("GNUmakefile", "makefile", "Makefile")      # the order `make` itself tries
+NPM_PLACEHOLDER = re.compile(r"no test specified")      # what `npm init` writes as `test`
+MAX_MANIFEST = 1_000_000
+
+
+def _text(path):
+    try:
+        if path.is_file() and path.stat().st_size <= MAX_MANIFEST:
+            return path.read_text(errors="replace")
+    except OSError:
+        pass                          # unreadable manifest: treated as absent
+    return None
+
+
+def _node_candidates(root, skipped):
+    path = root / "package.json"
+    text = _text(path)
+    if text is None:
+        return []
+    try:
+        manifest = json.loads(text)
+        scripts, declared = manifest.get("scripts"), manifest.get("packageManager")
+    except (ValueError, AttributeError):
+        skipped.append("package.json is not valid JSON, so no script was read from it")
+        return []
+    if not isinstance(scripts, dict):
+        return []
+    manager = source = None
+    for lock, name in LOCKFILES:
+        if (root / lock).is_file():
+            manager, source = name, lock
+            break
+    if manager is None and isinstance(declared, str) and \
+            declared.split("@")[0] in ("npm", "pnpm", "yarn", "bun"):
+        manager, source = declared.split("@")[0], "package.json packageManager"
+    if manager is None:
+        manager, source = "npm", "no lockfile, npm's default"
+    found = []
+    for kind in INIT_KINDS:
+        for name in NODE_SCRIPTS[kind]:
+            body = scripts.get(name)
+            if not isinstance(body, str) or not body.strip():
+                continue
+            if kind == "test" and NPM_PLACEHOLDER.search(body):
+                skipped.append("package.json scripts.test is npm's placeholder "
+                               "(\"no test specified\"), so no test check was proposed")
+                break
+            # `bun test` is bun's own runner, not the script, so bun always goes via `run`
+            command = (f"{manager} test" if name == "test" and manager != "bun"
+                       else f"{manager} run {name}")
+            found.append((kind, "node", command,
+                          f"package.json scripts.{name} ({manager}, from {source})"))
+            break
+    return found
+
+
+def _make_candidates(root):
+    text = used = None
+    names = set(os.listdir(root))       # exact names: is_file() would match `makefile` to `Makefile` on macOS
+    for name in MAKEFILES:
+        if name in names:
+            text, used = _text(root / name), name
+            break
+    if text is None:
+        return []
+    targets = set()
+    for head in re.findall(r"^([^\s#:=][^#:=\n]*?)[ \t]*:(?![=:])", text, re.M):
+        targets.update(head.split())
+    found = []
+    for kind in INIT_KINDS:
+        for name in MAKE_TARGETS[kind]:
+            if name in targets:
+                found.append((kind, "make", f"make {name}", f"{used} target `{name}:`"))
+                break
+    return found
+
+
+def _section(text, header):
+    """The body of `[header]` or any `[header.*]` table in a TOML file, else None."""
+    pattern = re.compile(r"^\[" + re.escape(header) + r"(?:\.[^\]\n]*)?\][ \t]*$", re.M)
+    hits = list(pattern.finditer(text))
+    if not hits:
+        return None
+    parts = []
+    for hit in hits:
+        nxt = re.compile(r"^\[", re.M).search(text, hit.end())
+        parts.append(text[hit.end():nxt.start() if nxt else len(text)])
+    return "\n".join(parts)
+
+
+def _python_candidates(root):
+    pyproject = _text(root / "pyproject.toml") or ""
+
+    def declared(table, *files):
+        for name in files:
+            if (root / name).is_file():
+                return name
+        return f"pyproject.toml [{table}]" if _section(pyproject, table) is not None else None
+
+    found = []
+    where = declared("tool.pytest", "pytest.ini")
+    if where:
+        found.append(("test", "python", "pytest", f"{where} configures pytest"))
+    where = declared("tool.ruff", "ruff.toml", ".ruff.toml")
+    if where:
+        found.append(("lint", "python", "ruff check", f"{where} configures ruff"))
+    where = declared("tool.mypy", "mypy.ini", ".mypy.ini")
+    if where:
+        body = (_text(root / where) if not where.startswith("pyproject")
+                else _section(pyproject, "tool.mypy")) or ""
+        # mypy refuses to run with no target; `.` is its own documented "everything"
+        command = "mypy" if re.search(r"^files\s*=", body, re.M) else "mypy ."
+        note = "" if command == "mypy" else ", no `files` key so `.`"
+        found.append(("typecheck", "python", command, f"{where} configures mypy{note}"))
+    return found
+
+
+def _toolchain_candidates(root):
+    found = []
+    if (root / "go.mod").is_file():
+        found += [("lint", "go", "go vet ./...", "go.mod (a Go module; go vet is the "
+                   "toolchain's own check)"),
+                  ("test", "go", "go test ./...", "go.mod (a Go module)")]
+    if (root / "Cargo.toml").is_file():
+        found += [("lint", "rust", "cargo clippy", "Cargo.toml (a Cargo package)"),
+                  ("test", "rust", "cargo test", "Cargo.toml (a Cargo package)")]
+    return found
+
+
+def detect_checks(root):
+    """({label: (command, reason)}, [notes on what was left out]); reads files only.
+
+    Per kind the sources are tried in the order package.json, Makefile, pyproject and
+    friends, go.mod, Cargo.toml. A Makefile target covers what the manifests after it
+    declare for that kind (it usually wraps them) and yields to package.json, which is
+    first. Different language ecosystems all stay, labelled `test-node`, `test-python`,
+    so a repository with two of them is not half checked.
+    """
+    root, skipped = pathlib.Path(root), []
+    ordered = (_node_candidates(root, skipped) + _make_candidates(root)
+               + _python_candidates(root) + _toolchain_candidates(root))
+    checks = {}
+    for kind in INIT_KINDS:
+        chosen = []
+        for cand in (c for c in ordered if c[0] == kind):
+            _, eco, command, why = cand
+            if eco == "make" and any(c[1] == "node" for c in chosen):
+                skipped.append(f"Makefile target for {kind} not used: package.json "
+                               f"already declares {kind}")
+            elif any(c[1] == "make" for c in chosen):
+                skipped.append(f"{why}: the Makefile's {kind} target comes first")
+            else:
+                chosen.append(cand)
+        for _, eco, command, why in chosen:
+            label = kind if len(chosen) == 1 else f"{kind}-{eco}"
+            checks[label] = (command, why)
+    return checks, skipped
+
+
+INIT_USAGE = """100x verified init -- propose a starter .claude/verification-policy.json
+
+    100x verified init           print the policy and why each command was chosen
+    100x verified init --yes     write it (refuses if a policy already exists)
+
+Commands come only from what the repository declares; none is run. Exit 1 with
+"no checks found" when it declares none, 2 when a policy already exists."""
+
+
+def init_main(argv):
+    if any(a in ("-h", "--help") for a in argv):
+        print(INIT_USAGE)
+        return 0
+    unknown = [a for a in argv if a != "--yes"]
+    if unknown:
+        print(f"verified init: unexpected arguments: {' '.join(unknown)}\n\n{INIT_USAGE}",
+              file=sys.stderr)
+        return 2
+    root = repo_root()
+    if not root:
+        print("verified init: not a git repository; the gate needs one", file=sys.stderr)
+        return 2
+    target = pathlib.Path(root) / POLICY
+    committed = _git(["show", "HEAD:" + POLICY], root) is not None
+    if os.path.lexists(target) or committed:
+        print(f"verified init: {POLICY} already exists"
+              f"{' (committed at HEAD)' if committed else ''}; leaving it alone. "
+              f"Edit it by hand.", file=sys.stderr)
+        return 2
+    checks, skipped = detect_checks(root)
+    if not checks:
+        print("verified init: no checks found. Looked for package.json scripts "
+              "(test, lint, typecheck, build), Makefile targets, pytest/ruff/mypy "
+              "config, go.mod and Cargo.toml; none declares one.", file=sys.stderr)
+        for note in skipped:
+            print(f"  - {note}", file=sys.stderr)
+        return 1
+    policy = json.dumps({"required_checks": {k: v[0] for k, v in checks.items()}},
+                        indent=2) + "\n"
+    width = max(map(len, checks))
+    if "--yes" in argv:
+        safe_write_text(target, policy, root, origin="verified")
+        print(f"verified init: wrote {POLICY}")
+    else:
+        print(f"Proposed {POLICY} (nothing written; add --yes to write it):\n")
+    print(policy)
+    print("Why each command:")
+    for label, (command, why) in checks.items():
+        print(f"  {label:<{width}}  {command:<20}  {why}")
+    for note in skipped:
+        print(f"  not used: {note}")
+    if "--yes" in argv:
+        print("\nCommit the policy so the gate enforces it, then run each check: "
+              "`100x verified --name <label>`.")
+    return 0
+
+
 def parse(argv):
     argv = list(argv)
     name, cmd = "verify", None
@@ -210,6 +446,8 @@ def parse(argv):
 
 
 def main(argv):
+    if argv and argv[0] == "init":
+        return init_main(argv[1:])
     own = argv[:argv.index("--")] if "--" in argv else argv
     if not argv or any(a in ("--help", "-h") for a in own):
         print(USAGE)

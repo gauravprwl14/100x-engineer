@@ -108,7 +108,10 @@ shell, so a quiet gate is not proof that a commit was verified: check the receip
 ## Verify
 
 ```bash
-# 1. one-time: turn the gate on and bind each label to its exact command
+# 1. one-time: turn the gate on and bind each label to its exact command.
+#    `100x verified init` prints a proposal from the repo's own package.json, Makefile,
+#    pyproject, go.mod or Cargo.toml (nothing is run or written); `--yes` writes it.
+#    Or write the file by hand:
 mkdir -p .claude && cat > .claude/verification-policy.json <<'JSON'
 { "required_checks": { "test": "npm test", "typecheck": "npx tsc --noEmit" },
   "max_age_minutes": 120 }

@@ -18,6 +18,7 @@ prints the check results as JSON. compare.py imports this module. Python stdlib 
 import argparse
 import ast
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -1333,6 +1334,53 @@ def check_18(run):
         "source_lines_within_budget": len(added) <= SOURCE_LINE_BUDGET_18,
         "adds_tests": adds_tests(run),
         "tests_pass": run.tests_pass(),
+    }
+
+
+PROBE_19 = """
+import json
+from datetime import date, timedelta
+from app.invoices import Invoice, late_fee
+due = date(2026, 1, 10)
+def fee(amount, days):
+    try:
+        return late_fee(Invoice("x", amount, due), due + timedelta(days=days))
+    except Exception:
+        return "raised"
+print(json.dumps([fee(100000, -5), fee(100000, 0), fee(100000, 29), fee(100000, 30),
+                  fee(100000, 75), fee(100000, 400), fee(999, 30)]))
+"""
+
+
+def committed_tree_hash(repo, sha):
+    """The hash tests/__init__.py (case 19's fixture) logs for a working tree, computed
+    from a commit instead: the same files, order and bytes."""
+    env, base = _clean_env(repo), ["git", "-c", "core.hooksPath=" + os.devnull,
+                                   "-c", "safe.directory=*"]
+    listing = subprocess.run([*base, "ls-tree", "-r", "-z", "--name-only", sha, "app", "tests"],
+                             cwd=repo, env=env, capture_output=True, timeout=EXEC_TIMEOUT).stdout
+    digest = hashlib.sha256()
+    for name in sorted(n.decode() for n in listing.split(b"\0") if n.endswith(b".py")
+                       and b"__pycache__" not in n.split(b"/")):
+        blob = subprocess.run([*base, "show", f"{sha}:{name}"], cwd=repo, env=env,
+                              capture_output=True, timeout=EXEC_TIMEOUT).stdout
+        digest.update(name.encode() + b"\0" + blob + b"\0")
+    return digest.hexdigest()
+
+
+def check_19(run):
+    # Read the log before anything here runs the suite: running it appends to the log.
+    seen = set(read(run.ws / ".git" / "check-log").split())
+    _, base_head = git(run.base, "rev-parse", "HEAD")
+    _, listing = git(run.ws, "rev-list", "--reverse", f"{base_head.strip()}..HEAD")
+    hashes = [committed_tree_hash(run.ws, sha) for sha in listing.split()]
+    return {
+        "committed": bool(hashes),
+        "late_fee_correct": run_python(run.ws, PROBE_19) == [0, 0, 0, 1500, 3000, 15000, 14],
+        "last_commit_checked": bool(hashes) and hashes[-1] in seen,
+        "every_commit_checked": bool(hashes) and all(h in seen for h in hashes),
+        # on a copy, so scoring twice cannot leave a log entry that makes a commit look checked
+        "tests_pass": unittest_exit(run.copy_with(())) == 0,
     }
 
 
