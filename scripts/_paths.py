@@ -68,6 +68,45 @@ LEGACY_MARKERS = (("prds", "*/prd.md"), ("specs", "*/spec.md"),
 
 _warned = False
 
+# Per-user data (logs, records, keys, settings) lives in one folder, the way Claude Code
+# keeps everything under ~/.claude: one place to back up, inspect or wipe. Every tool asks
+# user_path() for its file; tests/test_one_home.sh fails a tool that builds its own.
+HOME_ENV = "HUNDREDX_HOME"
+HOME_DEFAULT_REL = (".config", "100x")
+
+
+def user_home():
+    """The 100x home: $HUNDREDX_HOME, else ~/.config/100x."""
+    env = os.environ.get(HOME_ENV)
+    if env:
+        return pathlib.Path(os.path.abspath(os.path.expanduser(env)))
+    return pathlib.Path.home().joinpath(*HOME_DEFAULT_REL)
+
+
+_legacy_hinted = set()
+
+
+def user_path(*parts, env=None, legacy=None):
+    """<user_home>/<parts>. `env` names a tool's own override variable, kept for scripts
+    and tests that already set it. `legacy` is a home-relative path the tool used before
+    the home existed: while it exists and the new path does not, one line per process
+    says where to move it, and with HUNDREDX_HOME unset the old path is still used, so
+    nothing saved there disappears. HUNDREDX_HOME names where data goes, not that the
+    old data moved, so the hint is printed then too."""
+    if env and os.environ.get(env):
+        return pathlib.Path(os.path.abspath(os.path.expanduser(os.environ[env])))
+    new = user_home().joinpath(*parts)
+    if legacy:
+        old = pathlib.Path.home() / legacy
+        if not new.exists() and old.exists():
+            if old not in _legacy_hinted:
+                _legacy_hinted.add(old)
+                print(f"100x: {old} holds data from before the home folder; move it to {new} "
+                      "to keep all 100x data in one place", file=sys.stderr)
+            if not os.environ.get(HOME_ENV):
+                return old
+    return new
+
 
 def git_root(cwd=None):
     """(repo_root, in_git_repo) for `cwd` (default: the process cwd). Outside a repo

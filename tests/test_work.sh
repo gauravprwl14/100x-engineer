@@ -249,7 +249,7 @@ git -C "$REPO" -c advice.detachedHead=false worktree add -q --detach "$TMP/wt-de
 # The suite's own in-process `import work` writes bytecode into $ROOT, so read-only is measured
 # on a copy of the plugin that only doctor runs from: its hook dry run must add no __pycache__.
 PLUG="$TMP/plugin"; mkdir -p "$PLUG/scripts" "$PLUG/hooks"
-cp "$ROOT/scripts/work.py" "$PLUG/scripts/"; cp "$ROOT/hooks/work_brief.py" "$ROOT/hooks/hooks.json" "$PLUG/hooks/"
+cp "$ROOT/scripts/work.py" "$ROOT/scripts/_paths.py" "$PLUG/scripts/"; cp "$ROOT/hooks/work_brief.py" "$ROOT/hooks/hooks.json" "$PLUG/hooks/"
 SNAP_BEFORE="$(snapshot "$REC" "$R2" "$BK" "$REPO" "$PLUG")"
 
 echo "-- clean: matched worktree, backed up, pushed, no stale holds"

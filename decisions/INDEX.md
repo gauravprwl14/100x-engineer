@@ -1,6 +1,6 @@
 # Decision index
 
-21 decision(s). Regenerate with `python3 scripts/decide.py index`.
+22 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -25,6 +25,7 @@
 | [ADR-0019](ADR-0019-choosing-the-fitting-approach-and-saying-why-is-an-always-on-session-start-line-not-only-a-skill.md) | Choosing the fitting approach and saying why is an always-on session-start line, not only a skill | accepted | 2026-12-18 | One always-on line in the session-start context | 3 | recommendations | `hooks/session_start.py` |
 | [ADR-0020](ADR-0020-project-facts-are-learned-from-user-corrections-into-a-private-per-project-store-and-injected-only-when-a-prompt-matches.md) | Project facts are learned from user corrections into a private per-project store and injected only when a prompt matches | accepted | 2026-12-18 | Private per-project store, rule-based engine, prompt hook that adds only matching facts | 4 | hooks, context-budget | `scripts/facts.py, scripts/facts_mine.py, hooks/facts_hook.py` |
 | [ADR-0021](ADR-0021-autonomy-is-an-autopilot-skill-the-user-calls-making-the-main-session-a-manager-that-logs-every-decision-against-a-rule-id.md) | autonomy is an autopilot skill the user calls, making the main session a manager that logs every decision against a rule id | accepted | 2026-12-20 | /100x:autopilot skill: the main session is the manager, decisions logged against rule ids | 3 | autopilot | `skills/autopilot/**, scripts/autopilot.py, scripts/data/autopilot_rules.json` |
+| [ADR-0022](ADR-0022-per-user-data-lives-in-one-100x-home-resolved-by-one-function.md) | per-user data lives in one 100x home resolved by one function | accepted | 2026-12-22 | One home, ~/.config/100x, moved by HUNDREDX_HOME, resolved by _paths.user_path and guarded by a test | 2 | storage | `scripts/_paths.py, tests/test_one_home.sh` |
 
 ## How to use this
 

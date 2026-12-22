@@ -15,9 +15,12 @@ Reads the transcript and the config file only; writes nothing, runs no subproces
 """
 import json, os, pathlib, re, sys
 
+# _paths is loaded where the settings are read, so a plugin copy without scripts/ still
+# falls back to the defaults instead of crashing the hook.
+sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+
 POLICIES = ("allow", "warn", "refuse")
 DEFAULT_POLICY = "warn"
-CONFIG_REL = (".config", "100x", "work.json")
 AGENT_TOOLS = {"Agent", "Task"}
 COMPACT = re.compile(rb'"subtype"\s*:\s*"compact_boundary"')
 CHUNK = 1 << 20
@@ -33,9 +36,10 @@ def policy():
     if env in POLICIES:
         return env
     try:
-        conf = json.loads(pathlib.Path.home().joinpath(*CONFIG_REL).read_text())
+        from _paths import user_path
+        conf = json.loads(user_path("work.json").read_text())
         value = str(conf.get("fork_policy", "")).strip().lower()
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, ImportError):
         return DEFAULT_POLICY
     return value if value in POLICIES else DEFAULT_POLICY
 

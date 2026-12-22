@@ -2,7 +2,8 @@
 """Give the current Claude Code session a memorable name, list the names, and turn a
 name back into the command that resumes that session.
 
-The store is one JSON file, ~/.claude/session-aliases.json, in the format ecc's
+The store is one JSON file, session-aliases.json in the 100x home (~/.config/100x; a
+store still at ~/.claude/session-aliases.json is used until it is moved), in the format ecc's
 `sessions` skill used (`{"version": "1.0", "aliases": {name: entry}}`), so names
 created before this tool existed keep resolving. A new entry carries the full session
 id and the folder the session ran in. An old ecc entry only points at a summary file
@@ -29,6 +30,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from _paths import user_path
 from session_find import resolve_roots
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,79}$")
@@ -40,8 +42,11 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+LEGACY_STORE = ".claude/session-aliases.json"
+
+
 def default_store():
-    return Path.home() / ".claude" / "session-aliases.json"
+    return user_path("session-aliases.json", legacy=LEGACY_STORE)
 
 
 def load(store):
@@ -160,7 +165,7 @@ def cmd_resolve(store, roots, name):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="session_alias", description="Name, list and resolve Claude Code sessions.")
-    parser.add_argument("--store", help="alias file (default: ~/.claude/session-aliases.json)")
+    parser.add_argument("--store", help="alias file (default: session-aliases.json in the 100x home)")
     parser.add_argument(
         "--roots",
         help="comma-separated 'projects' directories holding transcripts "

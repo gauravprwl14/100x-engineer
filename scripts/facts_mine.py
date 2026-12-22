@@ -34,7 +34,6 @@ from session_find import iter_sessions, resolve_roots
 from work import SECRET
 import facts as facts_store  # the store's own matching, so both tools agree on "the same fact"
 
-DEFAULT_FACTS_DIR = "~/.config/100x/facts"
 CORRECTION_CHARS = 300
 EXAMPLE_CHARS = 200
 MIN_WORDS, MAX_WORDS = 5, 40
@@ -83,7 +82,7 @@ SEQUENCE_WORD = re.compile(r"\b(and|then)\b", re.I)
 
 
 def facts_dir():
-    return Path(os.environ.get("HUNDREDX_FACTS_DIR") or DEFAULT_FACTS_DIR).expanduser()
+    return facts_store.store_dir()
 
 
 def redact(text):

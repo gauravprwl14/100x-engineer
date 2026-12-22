@@ -70,7 +70,7 @@ SCOPED_WRITERS = {
     "pr_review.py": "the review root it resolves or is given: rendered files, review.json via merge/mark-posted, INDEX.md, and init's CONTEXT.md + _meta/ stubs (never overwritten)",
     "explain_sync.py": "<explain dir>/.sync.json only (the pin), via pin",
     "pr_snapshot.py": "--dest only (exported trees, diffs, PINS.md); the clone gets only git fetch",
-    "session_alias.py": "the alias store only: ~/.claude/session-aliases.json, or --store",
+    "session_alias.py": "the alias store only: session-aliases.json in the home folder (an old ~/.claude store until moved), or --store",
     "pr_images.py": "paths it is given: the upload folder (--stage, default pr-images-upload/ "
                     "beside the manifest), the manifest and URL map (--out), and only the "
                     "marked Before / after section of a PR body file (render --body)",

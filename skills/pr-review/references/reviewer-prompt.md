@@ -13,7 +13,7 @@ Rules: `rubric.md` only.
 | `CONTEXT` `SPEC` | linked issue/spec text + its comments |
 | `PLUGIN` · `OUT_DIR` · `LANG` · `USER` | `$(100x root)` · see Variants · comment language (en/ja) · `gh api --hostname {{HOST}} user -q .login` |
 | `CONTEXT_MD` | `<CR>/CONTEXT.md` (`context` from `100x pr_review paths --json`) |
-| `META` · `PROFILE` | `<CR>/_meta/` (`focus.md`, `decisions.md` — whichever exist) · `~/.config/pr-review/profile.md` if it exists, else "none" (both from `100x pr_review paths --json`) |
+| `META` · `PROFILE` | `<CR>/_meta/` (`focus.md`, `decisions.md` — whichever exist) · `~/.config/100x/pr-review/profile.md` if it exists, else "none" (both from `100x pr_review paths --json`) |
 | `PARENT_RULES` | `parent_rules` from `100x pr_review paths --json` (instruction files in folders above the clone, nearest first), else "none" |
 | `PRIOR` | re-review: previous `review.json` + `recheck_of` SHA; else "none" |
 | `STRUCTURE` | `on`, or `off` when `<CR>/_meta/settings.json` has `"structure_pass": false` |

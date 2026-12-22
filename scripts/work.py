@@ -41,14 +41,19 @@ Python stdlib only.
 import argparse, datetime, json, os, pathlib, re, secrets, shlex, subprocess, sys, time
 import urllib.parse
 
+# Run as a command (doctor), it must leave the plugin install untouched, so it writes no
+# __pycache__; a process that only imports work keeps its normal bytecode caching.
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from _paths import user_path  # noqa: E402
+
 SCHEMA = 1
 EVENT_TYPES = ("set", "note", "decision", "hold", "release-hold", "handoff")
 DIR_MODE = 0o700
 FILE_MODE = 0o600
-DEFAULT_DIR_REL = (".config", "100x", "work")
 # User-level config, shared with hooks/work_fork_guard.py. No backup tool is assumed: a user
 # names their own backup's file list here ("backup_hint"), which doctor greps for the record dir.
-CONFIG_REL = (".config", "100x", "work.json")
 DEFAULT_MAX_TOKENS = 3000
 CHARS_PER_TOKEN = 4
 BRIEF_RECENT = 10          # notes and handoffs shown before the token budget trims them
@@ -87,12 +92,9 @@ def disabled():
 
 
 def record_dir():
-    env = os.environ.get("HUNDREDX_WORK_DIR")
-    if env:
-        # Absolute from this process's start folder, so doctor and its hook dry run read
-        # one record whatever folder --cwd names.
-        return pathlib.Path(os.path.abspath(os.path.expanduser(env)))
-    return pathlib.Path.home().joinpath(*DEFAULT_DIR_REL)
+    # An override is made absolute from this process's start folder, so doctor and its
+    # hook dry run read one record whatever folder --cwd names.
+    return user_path("work", env="HUNDREDX_WORK_DIR")
 
 
 def session_label():
@@ -586,7 +588,7 @@ def backup_hint():
     if env:
         return pathlib.Path(env).expanduser()
     try:
-        hint = json.loads(pathlib.Path.home().joinpath(*CONFIG_REL).read_text()).get("backup_hint")
+        hint = json.loads(user_path("work.json").read_text()).get("backup_hint")
     except (OSError, ValueError, AttributeError):
         return None
     return pathlib.Path(hint).expanduser() if isinstance(hint, str) and hint else None

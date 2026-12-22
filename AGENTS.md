@@ -15,7 +15,7 @@ A Claude Code plugin. `skills/` holds SKILL.md files; `agents/` the specialist
 subagents; `scripts/` and `hooks/` the tools those skills invoke; `tests/` their
 regression suites; `research/` the evidence every claim is sourced from.
 
-Current size: **52 skills**, **11 agents**, **61 tools** (`100x list --all`), **67 test suites**
+Current size: **52 skills**, **11 agents**, **61 tools** (`100x list --all`), **68 test suites**
 (`tests/test_*.sh`). `tests/test_docs_claims.sh` fails when these drift.
 
 ## Prove-it command
@@ -138,6 +138,14 @@ it is the repo top level. In a user's project it defaults to `docs/engineering`.
 18. **Numeric budgets:** SKILL.md ≤ 250 lines. Findings documents ≤ 1000 lines. A
     single commit should not exceed ~10 files without a stated reason.
     `[lint: lint_skills.py]`
+
+19. **One home for per-user data.** Logs, records, keys and settings a tool keeps for the
+    user live in one home folder (`$HUNDREDX_HOME`, else `~/.config/100x`), the way Claude
+    Code keeps everything under `~/.claude`. Get a path from `_paths.user_path("<name>")`;
+    never build one from `Path.home()`, a `"~/..."` literal or a `.config` tuple. A tool that
+    used another place passes it as `legacy=`, so data saved there stays reachable until
+    the user moves it. Project records are different: they live in the repo, under the
+    records root. `[lint: tests/test_one_home.sh]`
 
 Rule tags follow `PostHog/posthog`'s scheme — `[lint: id]` for mechanically enforced,
 `[review]` for human judgement — which that repo arrived at independently and which

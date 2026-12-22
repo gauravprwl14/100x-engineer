@@ -260,7 +260,7 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | maintainer only (`100x list --all`) | `agents_lint`, `lint_skills`, `pushback`, `run_evals`, `safety_audit`, `skill_triggers` |
 
 ```bash
-bash tests/run_all.sh    # 67 test suites, the seeded-defect evals and the lints
+bash tests/run_all.sh    # 68 test suites, the seeded-defect evals and the lints
 ```
 
 How the diff checkers behave, whichever one runs:
@@ -343,7 +343,7 @@ claude plugin install 100x@100x-engineer
 |---|---|
 | installed with `--scope project` | run the add and install with `--scope project`, and commit the `.claude/settings.json` they rewrite |
 | listed `100x-engineer@100x-local` under `enabledPlugins` in any settings file by hand | change the key to `100x@100x-engineer`; the `renames` map Claude Code reads covers plugin names, not a marketplace name |
-| worry about losing state | removing the marketplace deletes the plugin's saved options and data directory, and this plugin keeps neither: receipts live in your repository's git directory and the signing key in `~/.config/100x/` |
+| worry about losing state | removing the marketplace deletes the plugin's saved options and data directory, and this plugin keeps neither: receipts live in your repository's git directory, and everything else the plugin keeps for you (signing key, logs, settings) in one folder, `~/.config/100x/`. To move it, set `HUNDREDX_HOME` in Claude Code's `settings.json` `env`, not only in your shell profile, so hooks and commands agree on one folder |
 
 **2. Seven skills became three.** References by the old name (`/100x:scoped-review`,
 an agent's `skills:` list, a note in `CLAUDE.md`) stop resolving, and a subagent's unknown

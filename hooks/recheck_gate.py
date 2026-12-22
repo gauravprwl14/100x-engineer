@@ -19,10 +19,13 @@ HUNDREDX_RECHECK_SUBAGENTS (off, all, or a comma list); mode "off" disables it t
 """
 import json, os, pathlib, re, sys
 
+# _paths is loaded where the settings are read, so a plugin copy without scripts/ still
+# falls back to the defaults instead of crashing the hook.
+sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+
 MODES = ("auto", "manual", "off")
 DEFAULT_MODE = "auto"
 DEFAULT_MIN_CHARS = 1500
-CONFIG_REL = (".config", "100x", "recheck.json")
 # The agents whose edits ship as code; reviewer and mapper reports already get a second
 # pass from the main session. allowed() matches these bare or plugin-prefixed.
 DEFAULT_SUBAGENTS = frozenset({"backend-engineer", "frontend-engineer", "mobile-engineer"})
@@ -61,8 +64,9 @@ def subagent_setting(value):
 def config():
     mode, min_chars, subagents = DEFAULT_MODE, DEFAULT_MIN_CHARS, set(DEFAULT_SUBAGENTS)
     try:
-        cfg = json.loads(pathlib.Path.home().joinpath(*CONFIG_REL).read_text())
-    except (OSError, ValueError):
+        from _paths import user_path
+        cfg = json.loads(user_path("recheck.json").read_text())
+    except (OSError, ValueError, ImportError):
         cfg = {}
     if isinstance(cfg, dict):
         if cfg.get("mode") in MODES:
