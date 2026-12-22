@@ -155,24 +155,43 @@ for n in range(35):
 clean.write()
 
 
-def weekly(root, fresh_before, fresh_after, corrections_before, corrections_after):
+def weekly(root, fresh_before, fresh_after, corrections_before, corrections_after, after_commits=5):
     """One session per week; 32 prompts, the given number of corrections, 5 commits."""
     weeks = {"2026-09-29": (fresh_before, corrections_before), "2026-10-06": (fresh_before, corrections_before),
              "2026-10-20": (fresh_after, corrections_after), "2026-10-27": (fresh_after, corrections_after)}
     for n, (day, (fresh, corrections)) in enumerate(weeks.items()):
         w = Writer(root / "-repo-app" / f"{n:08d}-1111-0000-0000-000000000000.jsonl", day)
         w.user("start")
+        w.assistant(f"big{n}", [{"type": "text", "text": "ok"}], out=2000, cache=100000)
         for k in range(31):
             w.user("no, revert it" if k < corrections else "ok continue")
-        for k in range(5):
+        for k in range(5 if n < 2 else after_commits):
             if fresh:
                 w.tool(f"p{n}{k}", f"p{n}{k}", "Bash", command="pytest -q")
             w.tool(f"g{n}{k}", f"g{n}{k}", "Bash", command="git commit -m x")
         w.write()
+        # Two one-prompt sessions that ship, so "prompts per shipped session" has 3 sessions a week.
+        for j in (1, 2):
+            if n >= 2 and not after_commits:
+                continue
+            t = Writer(root / "-repo-app" / f"{100 + n * 10 + j:08d}-2222-0000-0000-000000000000.jsonl", day)
+            t.user(f"start small shipped task number {j}")
+            if fresh:
+                t.tool(f"tp{n}{j}", f"tp{n}{j}", "Bash", command="pytest -q")
+            t.tool(f"tg{n}{j}", f"tg{n}{j}", "Bash", command="git commit -m x")
+            t.write()
 
 
 weekly(tmp / "worked", True, True, 10, 4)
 weekly(tmp / "guard", True, False, 10, 4)
+gitadd = Writer(tmp / "gitadd" / "-repo-app" / "88888888-0000-0000-0000-000000000000.jsonl", "2026-11-05")
+gitadd.user("start")
+for k in range(6):
+    gitadd.tool(f"a{k}", f"a{k}", "Bash", command="git add tests/test_x.sh && git commit -m x")
+for k in range(6):
+    gitadd.tool(f"b{k}", f"b{k}", "Bash", command="pytest -q && git commit -m y")
+gitadd.write()
+weekly(tmp / "thin", True, True, 10, 4, after_commits=0)
 PY
 
 CFG="$TMP/cfg"
@@ -253,6 +272,7 @@ retro mark "tightened the brief" --target O2 --date 2026-10-14; rc_is 0 $? "mark
 retro mark "unrelated tweak" --target O3 --date 2026-10-14; rc_is 0 $? "mark O3"
 retro report --since 2026-11-01 --until 2026-11-30 --roots "$TMP/worked" --json
 field "[(m['target'], m['verdict']) for m in d['marks']]" "[('O2', 'worked'), ('O3', 'not yet')]"
+field "d['marks'][0]['guards_unmeasured']" "[]"
 field "d['marks'][0]['target_values']" "{'before': [32.3, 32.3], 'after': [12.9, 12.9]}"
 field "d['marks'][0]['guards_worsened'], d['marks'][0]['causation']" "[], associated with, not caused by"
 field "d['marks'][0]['weeks']['before'][0], d['marks'][0]['weeks']['after'][1]" "['2026-09-28', '2026-10-04'], ['2026-10-26', '2026-11-01']"
@@ -262,6 +282,19 @@ CFG="$TMP/cfg-guard"
 retro mark "tightened the brief" --target O2 --date 2026-10-14
 retro report --since 2026-11-01 --until 2026-11-30 --roots "$TMP/guard" --json
 field "[(m['verdict'], m['guards_worsened']) for m in d['marks']]" "[('not yet', ['R1'])]"
+
+CFG="$TMP/cfg-thin"
+retro mark "tightened the brief" --target O2 --date 2026-10-14
+retro report --since 2026-11-01 --until 2026-11-30 --roots "$TMP/thin" --json
+field "[(m['verdict'], m['guards_unmeasured']) for m in d['marks']]" "[('inconclusive', ['E1', 'R1'])]"
+echo "--- a path handed to git is not a check run; an impossible mark date is ignored"
+CFG="$TMP/cfg-gitadd"
+retro report --since 2026-11-01 --until 2026-11-30 --roots "$TMP/gitadd" --json
+field "d['metrics']['R1']['num'], d['metrics']['R1']['den']" "6, 12"
+mkdir -p "$TMP/cfg-baddate"; printf '%s\n' '{"change":"x","target":"O2","date":"2026-13-45"}' > "$TMP/cfg-baddate/marks.jsonl"
+CFG="$TMP/cfg-baddate"
+retro report --since 2026-11-01 --until 2026-11-30 --roots "$TMP/clean" --json; rc_is 0 $? "a mark with an impossible date does not crash the report"
+field "d['marks']" "[]"
 
 echo "--- baseline and the config home"
 CFG="$TMP/cfg-base"

@@ -13,11 +13,15 @@ Two kinds of evidence are needed together: a field trend from real sessions (thi
 
 ## Metrics
 
+Known limits of the classifiers, found in review: an ordinary instruction such as "for example ...", "... again" or "don't forget ..." can count as a correction, explanation failure or re-ask, and a commit made after a test run in an earlier command counts as freshly checked until the next file edit. A heredoc or `tee` file write is not seen as an edit. Both errors are small and steady, so they move a trend less than they move a single number; they are the reason the rule above needs two weeks and a guard.
+
+Re-running the baseline window later gives different counts (R1 read 79.1% of 368 commits, against 89% of 300), most likely because the window's last UTC day was still open and sessions kept writing into it. Compare windows that have fully closed.
+
 All keyword classifiers are trend indicators under one fixed word list, not a verdict on any single reply (`scripts/pushback.py` states the same limit).
 
 Baseline of record is the first run of `100x retro report --since 2026-12-15`: 60 sessions, 322 typed prompts in the window, 263 of them follow-ups.
 
-It counts only activity inside the window and includes subagent transcripts, so it differs from the earlier hand analysis in `research/39-findings-session-week-review.md`, which counted whole sessions opened before the window.
+It counts only activity inside the window, so it differs from the earlier hand analysis in `research/39-findings-session-week-review.md`, which counted whole sessions opened before the window.
 
 | ID | Metric | Formula | Better | Baseline |
 |---|---|---|---|---|
@@ -39,7 +43,7 @@ Headline page for management: O1, O2, R1, E1, E2, E3 with the change since the p
 
 | Unit | How it is identified | What is reported |
 |---|---|---|
-| Subagent type | `Agent` tool calls and their `subagent_type`; subagent transcripts where present | runs, tool errors per run, tokens per run, wall time, and the user's next typed reply to the run's result classed accept, pushback or unclear |
+| Subagent type | `Agent` tool calls and their `subagent_type`; `Agent` calls in the parent transcript, and subagent transcripts where present for the per-subagent table only | runs, tool errors per run, tokens per run, wall time, and the user's next typed reply to the run's result classed accept, pushback or unclear |
 | Skill | `Skill` tool calls | calls per 100 prompts, and O1, O2, R1 for sessions that used it against sessions that did not |
 | Workflow (slash command such as `/100x:autopilot`) | `<command-name>` in the prompt | the same cohort comparison plus E1 |
 | Change event | a dated entry the maintainer adds with `100x retro mark "<change>" --target O1` | the target metric for the two ISO weeks before and after |
@@ -48,12 +52,12 @@ A cohort with fewer than 10 sessions is printed as indicative only. The attribut
 
 ## Did it work
 
-A change worked when all three hold:
+A change worked when all three hold. `retro report` computes conditions 1 and 2; condition 3 is checked by running `bench/` and reading its comparison, and the report says "bench: not evaluated here".
 1. Its target metric improved by at least 20% relative, in two consecutive weeks after the mark.
 2. No guard metric (R1, E3, E1) worsened by more than 10% relative in the same weeks.
 3. Where bench cases exist for the change, the new arm scored higher than the old arm over at least 3 runs per case.
 
-Fewer than two weeks of data after a mark prints "too early". A change with only field evidence is reported as "associated with", never "caused".
+Fewer than two weeks of data after a mark prints "too early". When the target improved but a guard metric has too little data to compare, the verdict is "inconclusive", never "worked". A change with only field evidence is reported as "associated with", never "caused".
 
 ## Planned changes and their measures
 

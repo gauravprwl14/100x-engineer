@@ -84,6 +84,8 @@ CHECK = re.compile(
     r"(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:test|lint|build|typecheck|check)|make\s+(?:test|check|lint|build)|"
     r"gradlew?\s+(?:test|check|build)|mvn\s+(?:test|verify)|run_all|lint_skills|"
     r"100x\s+verified|verified\.py)\b|\btests?/test_\w+\.sh\b")
+# A path handed to git ("git add tests/test_x.sh") names a file, it does not run it.
+GIT_ARGS = re.compile(r"\bgit\s+(?:-[Cc]\s+\S+\s+)*(?:add|rm|mv|diff|show|log|restore|checkout)\b[^;&|\n]*")
 BASH_EDIT = re.compile(r"\b(?:sed|perl)\s+-[A-Za-z]*i")
 # Follow-ups asking for an explanation, an example or a picture of what was just said.
 EXPLAIN = re.compile(
@@ -280,7 +282,7 @@ def record_tool_use(session, block, day, check_fresh, call_day):
         return False
     elif name == "Bash":
         command = command_text(block)
-        commit, check = COMMIT.search(command), CHECK.search(command)
+        commit, check = COMMIT.search(command), CHECK.search(GIT_ARGS.sub(" ", command))
         if commit:
             fresh = check_fresh or bool(check and check.start() < commit.start())
             session.commits.append((day, fresh))
@@ -542,6 +544,14 @@ def write_private(path, text, append=False):
         fh.write(text)
 
 
+def real_day(text):
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def read_marks():
     path = config_dir() / MARKS_FILE
     marks = []
@@ -555,7 +565,7 @@ def read_marks():
         except ValueError:
             continue
         if isinstance(entry, dict) and entry.get("target") in SPEC \
-                and TIMESTAMP_DAY.fullmatch(str(entry.get("date"))):
+                and TIMESTAMP_DAY.fullmatch(str(entry.get("date"))) and real_day(entry["date"]):
             marks.append(entry)
     return marks
 
@@ -586,20 +596,28 @@ def mark_outcome(sessions, mark, today):
     if any(g is None for g in gains):
         out["verdict"], out["reason"] = "too early", "n too small in a before or after week"
         return out
-    worsened = []
+    worsened, unmeasured = [], []
     for guard in (g for g in GUARDS if g != target):
         for ms in values["after"]:
             gain = relative_gain(guard, reference[guard], ms[guard]["value"])
-            if gain is not None and gain < -VERDICT_GUARD:
+            if gain is None:
+                unmeasured.append(guard)
+            elif gain < -VERDICT_GUARD:
                 worsened.append(guard)
     improved = all(g >= VERDICT_IMPROVE for g in gains)
     out["gains"] = [round(g, 3) for g in gains]
     out["guards_worsened"] = sorted(set(worsened))
-    out["verdict"] = "worked" if improved and not worsened else "not yet"
-    out["reason"] = ("target improved 20% or more in both weeks, no guard worsened over 10%"
-                     if out["verdict"] == "worked"
-                     else "target under 20% better in one week" if not improved
-                     else "a guard metric worsened over 10%")
+    out["guards_unmeasured"] = sorted(set(unmeasured))
+    if improved and not worsened and unmeasured:
+        out["verdict"] = "inconclusive"
+        out["reason"] = ("target improved 20% or more in both weeks, but a guard metric has too "
+                         "little data to compare: " + ", ".join(out["guards_unmeasured"]))
+    else:
+        out["verdict"] = "worked" if improved and not worsened else "not yet"
+        out["reason"] = ("target improved 20% or more in both weeks, no guard worsened over 10%"
+                         if out["verdict"] == "worked"
+                         else "target under 20% better in one week" if not improved
+                         else "a guard metric worsened over 10%")
     out["causation"] = "associated with, not caused by"
     return out
 
