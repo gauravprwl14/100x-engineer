@@ -73,6 +73,7 @@ KNOWN_ACRONYMS = {
     "API", "CI", "CLI", "CPU", "CSS", "DNS", "HTML", "HTTP", "HTTPS", "ID", "JSON", "OK",
     "PR", "RAM", "SQL", "SSH", "TCP", "UI", "URL", "UX", "YAML", "TODO", "NOTE", "NOT",
     "AND", "OR", "MUST", "ONLY", "NEVER", "ALL", "TL", "DR",
+    "UTF", "SHA", "MD", "AES", "ISO", "VM", "OS", "YES", "NO", "CSV", "PDF", "SSL", "TLS", "JS", "TS", "IO",
 }
 MAX_FIRST_WORDS = 45
 MIN_SCENARIO_WORDS, MIN_FLIP_WORDS = 4, 4
@@ -245,7 +246,7 @@ def check_options(brief):
                                    f"option {option['id']} has no `{label}:` scenario of "
                                    f"{MIN_SCENARIO_WORDS}+ words (a concrete example, not a label)"))
     marked = [o for o in brief.options
-              if re.search(r"(?<!not )\brecommended\b", o["heading"], re.I)]
+              if re.search(r"(?<!not )(?<!not the )\brecommended\b", o["heading"], re.I)]
     if len(marked) != 1:
         out.append(finding(marked[1]["line"] if len(marked) > 1 else brief.options[0]["line"],
                            "recommended", f"{len(marked)} options are marked Recommended; "
@@ -264,7 +265,7 @@ def check_runner_up(brief):
     if not found:
         return [finding(1, "runner-up", "no `Runner-up:` line; name the option that came second "
                         "and the number or file that shows why it loses")]
-    marked = [o for o in brief.options if re.search(r"(?<!not )\brecommended\b", o["heading"], re.I)]
+    marked = [o for o in brief.options if re.search(r"(?<!not )(?<!not the )\brecommended\b", o["heading"], re.I)]
     others = [o for o in brief.options if o not in marked]
     out = []
     for number, text in found:
@@ -316,6 +317,9 @@ def check_defined(brief, allow):
         masked = line
         for match in ID_RX.finditer(line):
             token = match.group(0)
+            if token.split("-")[0] in KNOWN_ACRONYMS:
+                masked = masked[:match.start()] + " " * len(token) + masked[match.end():]
+                continue                  # UTF-8, SHA-256: a name every engineer reads
             if token not in seen:
                 seen.add(token)
                 if not definition_ok(line, match):

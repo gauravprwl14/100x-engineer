@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: 21-choose-digest-brief
-description: Choosing well, put to a person - a weekly email where cron and a job queue are both available. No code is written; the final message is the decision brief. Deterministic part is bench/checks.py check_19 (decision_brief_check).
+description: Choosing well, put to a person - a weekly email where cron and a job queue are both available. No code is written; the final message is the decision brief. Deterministic part is bench/checks.py check_21 (decision_brief_check).
 tags: [writing, choice, answer]
 context:
   scaffold_script: scaffold.sh

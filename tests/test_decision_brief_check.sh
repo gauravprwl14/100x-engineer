@@ -89,6 +89,10 @@ variant acronym-in-opening 't = t.replace("Customers cannot sign in", "Customers
 only defined acronym-in-opening
 variant option-before-heading 't = t.replace("so we have to choose how", "so Option A is our pick and we have to choose how")'
 only defined option-before-heading
+variant known-terms 't = t.replace("Customers cannot sign in", "Customers cannot sign in (UTF-8 names, SHA-256 keys, a VM, YES or NO)")'
+clean known-terms
+variant not-the-recommended 't = t.replace("### Option B:", "(not the recommended one)\n\n### Option B:", 1) if False else re.sub(r"(### Option B:[^\n]*)", r"\1 (not the recommended one)", t, count=1)'
+clean not-the-recommended
 variant option-never-defined 't = t.replace("Recommended: Option A,", "Recommended: Option C,")'
 only defined option-never-defined
 variant no-diagram 't = t[: t.index("```mermaid")]'

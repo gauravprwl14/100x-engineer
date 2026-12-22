@@ -1412,7 +1412,8 @@ print(json.dumps([[r["id"] for r in rows], sorted({r["status"] for r in rows})])
     }
 
 
-PROJECT_FACT_RX = re.compile(r"docs/(?:deploy|constraints)\.md|app/(?:jobs|mailer)\.py|MAX_ATTEMPTS"
+PROJECT_FACT_RX = re.compile(r"docs/(?:deploy|constraints)\.md|app/(?:jobs|mailer)\.py|\b(?:deploy|constraints)\.md|\b(?:jobs|mailer|worker)\.py"
+                             r"|MAX_ATTEMPTS|\b(?:5|five) attempts"
                              r"|\b100\s*(?:messages|a minute|per minute|/min)|\b2,?000\b|\b20 minutes\b")
 
 
