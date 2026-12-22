@@ -67,6 +67,40 @@ $TRACE")"
 python3 -c 'import json,sys; c=json.loads(sys.argv[1])["hookSpecificOutput"]["additionalContext"]; assert "about 6" in c, c' "$out" \
   && ok "five requests plus a question and pasted logs -> counted 6, log lines add none" || bad "log lines counted: $out"
 
+echo "--- short follow-ups: an also-cue introduces a further ask (under 400 chars)"
+adds yes "approval, then 'also share the query' -> note" "Yes go ahead. Also share the query."
+adds yes "approval joined by ', and also' in one sentence -> note" "yes go ahead, and also share the query"
+adds yes "approval, then a re-ask ('also I asked for the mock, is it done') -> note" "Looks good, push it. Also I asked for the mock, is it done?"
+adds yes "question, then 'also' question -> note" "Can you fix the header? Also is the footer ok?"
+for cue in "And also" "Plus" "One more thing:" "Additionally," "As well as asking,"; do
+  adds yes "cue '$cue' introducing a request -> note" "Fix the header. $cue share the query."
+done
+THREE="Fix the header. Also share the query. And also run the tests."
+adds yes "three asks, the later two led by also -> note" "$THREE"
+out="$(send "$THREE")"
+python3 -c 'import json,sys; c=json.loads(sys.argv[1])["hookSpecificOutput"]["additionalContext"]; assert "about 3" in c and "numbered" in c, c' "$out" \
+  && ok "follow-up note counts the asks and keeps the checklist wording" || bad "follow-up note: $out"
+[ "$(python3 -c 'import sys; print(len(sys.argv[1]) < 400)' "$THREE")" = True ] && ok "follow-up samples are under MIN_CHARS" || bad "follow-up sample is not short"
+adds yes "follow-up just under the MAX_CHARS paste limit still gets the note" "$(python3 -c 'print("Fix the header. Also share the query.\n" + "x" * 19900)')"
+
+echo "--- short follow-ups: no also-ask, no note"
+adds no "one ask, 'also' as an adverb mid-sentence" "I also think the header is blue, can you fix it?"
+adds no "one ask, 'also known as'" "Can you fix the masthead, also known as the header?"
+adds no "one ask, then an also-statement" "Can you fix the header? Also the footer looks fine now."
+adds no "one ask led by also" "Also the header is blue, can you fix it?"
+adds no "bare approval" "yes go ahead"
+adds no "two plain asks, no also-cue" "Fix the header. Share the query."
+adds no "approval, then an ask with no also-cue" "Yes go ahead. Can you share the query?"
+adds no "approval, then an also-statement" "Yes. Also the header is blue."
+adds no "also-ask with no other ask" "Also share the query."
+adds no "slash command with an also-ask" "/100x:recheck yes go ahead. Also share the query."
+adds no "also-ask inside a quoted line" "$(printf 'Fix the header.\n> Also share the query.')"
+adds no "also-ask inside a code fence" "$(printf 'Fix the header.\n```\nAlso share the query.\n```')"
+adds no "also-ask inside a pasted block" "$(printf 'Fix the header.\n<pasted_content id="a">\nAlso share the query.\n</pasted_content id="a">')"
+adds no "also-ask after a paste over MAX_CHARS" "$(python3 -c 'print("Fix the header. Also share the query.\n" + "x" * 20100)')"
+adds no "non-English follow-up" "はい、進めてください。また、クエリも共有してください。"
+out="$(HUNDREDX_PROMPT_CHECKLIST=off send "Yes go ahead. Also share the query.")"; [ -z "$out" ] && ok "HUNDREDX_PROMPT_CHECKLIST=off silences a follow-up" || bad "off switch on a follow-up"
+
 echo "--- stays fast on a large paste (hooks.json timeout is 5 s)"
 BIG="$(python3 -c 'print("can you fix the types below? also add a test.\n" + "  const items: Array<string> = await load(id) as Promise<void>; // fix this\n" * 2700)')"
 start=$(python3 -c 'import time; print(time.time())')
