@@ -38,7 +38,6 @@ from facts_mine import agent_sent, modified_since, shown
 from pushback import KEY_CHARS, classify, extract_typed_text, iter_replies, printable
 from session_find import iter_sessions, resolve_roots
 
-DEFAULT_DIR = "~/.config/100x/retro"
 ENV_DIR = "HUNDREDX_RETRO_DIR"
 MARKS_FILE = "marks.jsonl"
 BASELINE_FILE = "baseline.json"
@@ -521,7 +520,7 @@ def breakdown(sessions, window):
 # ------------------------------------------------------------------ config home, marks
 
 def config_dir():
-    return Path(os.environ.get(ENV_DIR) or DEFAULT_DIR).expanduser()
+    return Path(_paths.user_path("retro", env=ENV_DIR))
 
 
 def inside_repository(path):
