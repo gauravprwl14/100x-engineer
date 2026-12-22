@@ -96,6 +96,32 @@ bias exists because the failure mode of agent-chosen architecture is uniformly
    or record why not. In a PRD the audit recomputes every weighted score.
    *Enforced by:* `100x prd audit <root>/prds/<name>`
 
+9. A brief for a person has a plain first sentence, a happy and a negative case per option,
+   exactly one Recommended option, a runner-up with a number or cited fact, a "what would
+   flip this" line, every id defined at first use, and a diagram that covers the steps.
+   *Enforced by:* `100x decision_brief_check <brief.md>`
+
+## Putting the choice to a person
+
+When a choice goes to the user, whether they must pick or only need to see why you did, write
+a brief they can read cold. A week of real sessions had about 9 "I don't understand" replies
+in 36 flagged corrections, and 29% of recommendations were pushed back: ids nobody had seen
+defined, no worked example, a diagram missing a step the text names, and a pick that never
+said why the runner-up lost (`SOURCE: original`, the maintainer's own flagged corrections, 2026-12).
+
+```text
+<one plain sentence: the cause or the ask>
+### Option A: <name> (Recommended)      one heading per option, exactly one marked
+- Happy: <a concrete case where it works>
+- Negative: <a concrete case where it breaks>
+Runner-up: Option B loses because <a count, a measured value or a `file/path`>
+What would flip this: <the observable condition that changes the pick>
+```
+
+Define every id, acronym and option letter where it first appears. When the brief walks
+through a flow, draw it as a mermaid block carrying every step the text names. Run
+`100x decision_brief_check` on the brief and fix each finding before you send it.
+
 ## Verify
 
 ```bash
@@ -109,6 +135,9 @@ grep -rniE "redis|kafka|rabbit|postgres|mysql|mongo" --include="*.json" --includ
 # the record must survive lint: >=2 options, fit on each, why_not on every reject,
 # falsifiable assumption, chosen = top fit-passing score or override_reason
 100x decide lint
+
+# the brief a person will read must pass before you send it
+100x decision_brief_check brief.md
 
 # recurring stack-level choices already have defaults — check before deriving one
 ls reviewers/                       # per-stack "Approach selection" tables
@@ -149,6 +178,7 @@ scoring table, not a flow — a sequence diagram of "call Redis vs call Postgres
 nothing a table row doesn't already say. If the *chosen* approach turns out to have
 a non-obvious flow worth drawing, that happens downstream in `feature-planning`
 (rule 5) or `codebase-comprehension`, once there is code or a planned flow to diagram.
+A brief that walks a person through a flow is the exception (rule 9).
 
 ## Next
 

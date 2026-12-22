@@ -672,6 +672,7 @@ Back-of-book index: every term defined in bold (`**term** —`), listed in a glo
 - **Promotion is not automatic** — [skills/project-learning/SKILL.md#failure-modes](skills/project-learning/SKILL.md#failure-modes) *defined*
 - **Purple-indigo SaaS clone** — [skills/design-craft/SKILL.md#failure-modes](skills/design-craft/SKILL.md#failure-modes) *defined*
 - **Put it back** — [skills/explain/references/readable.md#put-it-back](skills/explain/references/readable.md#put-it-back)
+- **Putting the choice to a person** — [skills/approach-selection/SKILL.md#putting-the-choice-to-a-person](skills/approach-selection/SKILL.md#putting-the-choice-to-a-person)
 - **pyproject.toml configs verbatim** — [research/31-findings-python-verification.md#pyprojecttoml-configs-verbatim-cited](research/31-findings-python-verification.md#pyprojecttoml-configs-verbatim-cited)
 - **Python** — [research/36-findings-antibloat-in-practice.md#coverage](research/36-findings-antibloat-in-practice.md#coverage) *defined*, [research/10-repo-corpus.md#python-50](research/10-repo-corpus.md#python-50), [research/21-findings-agent-instruction-corpus.md#python](research/21-findings-agent-instruction-corpus.md#python), [research/23-findings-antibloat-enforcement.md#python](research/23-findings-antibloat-enforcement.md#python), [skills/language-verification/SKILL.md#python](skills/language-verification/SKILL.md#python)
 - **Python/Go gaps, stated honestly** — [research/23-findings-antibloat-enforcement.md#go](research/23-findings-antibloat-enforcement.md#go) *defined*
