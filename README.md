@@ -238,7 +238,7 @@ measures that, and "100x" is a name, not a claim.
 
 ## Tools
 
-**62 tools**, each run as `100x <tool>`. Python standard library and git only; the `pr-review`
+**63 tools**, each run as `100x <tool>`. Python standard library and git only; the `pr-review`
 skill's own steps also call `gh` (`decisions/ADR-0002-gh-cli-for-pr-review-confined-to-skill-steps.md`).
 `100x list` prints the ones for your project; `100x list --all` adds the 6 maintainer tools,
 which check this plugin itself rather than your code. Every tool runs by name either way.
