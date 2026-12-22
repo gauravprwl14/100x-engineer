@@ -71,6 +71,8 @@ SCOPED_WRITERS = {
     "explain_sync.py": "<explain dir>/.sync.json only (the pin), via pin",
     "pr_snapshot.py": "--dest only (exported trees, diffs, PINS.md); the clone gets only git fetch",
     "session_alias.py": "the alias store only: session-aliases.json in the home folder (an old ~/.claude store until moved), or --store",
+    "retro.py": "marks.jsonl and baseline.json under ~/.config/100x/retro (or HUNDREDX_RETRO_DIR), "
+                "and the report to --out; each refused inside a git repository",
     "pr_images.py": "paths it is given: the upload folder (--stage, default pr-images-upload/ "
                     "beside the manifest), the manifest and URL map (--out), and only the "
                     "marked Before / after section of a PR body file (render --body)",

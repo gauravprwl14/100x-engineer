@@ -257,10 +257,11 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | agent configuration and workspaces | `check_agents_md`, `audit_agent_config`, `workspace` |
 | work continuity (private record outside every repo) | `work` |
 | project facts (private store outside every repo; the `facts_hook` prompt hook adds matching ones) | `facts`, `facts_mine` |
+| outcome scorecard (local, from your own session transcripts) | `retro` |
 | maintainer only (`100x list --all`) | `agents_lint`, `lint_skills`, `pushback`, `run_evals`, `safety_audit`, `skill_triggers` |
 
 ```bash
-bash tests/run_all.sh    # 70 test suites, the seeded-defect evals and the lints
+bash tests/run_all.sh    # 71 test suites, the seeded-defect evals and the lints
 ```
 
 How the diff checkers behave, whichever one runs:
