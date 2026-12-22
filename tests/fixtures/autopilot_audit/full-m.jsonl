@@ -1,0 +1,11 @@
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": "run: AP-20260601-090000-f001\nproject: widgets  allow: none"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x decide trace src/widget.py", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x learn relevant src/widget.py", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Skill", "input": {"skill": "100x:release-rollout"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:backend-engineer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:code-reviewer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "qa-engineer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x agent_report lint report.json --graph plan.json", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x verified --name unit -- bash tests/run.sh", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x decide new \"Keep widgets in one table\" --affects \"src/**\"", "description": "d"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:security-reviewer", "description": "d", "prompt": "brief"}}]}}

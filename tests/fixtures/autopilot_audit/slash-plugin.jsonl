@@ -1,0 +1,2 @@
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": "run: AP-20260601-090000-f004"}]}}
+{"type": "user", "message": {"role": "user", "content": "<command-message>100x:release-rollout</command-message>\n<command-name>/100x:release-rollout</command-name>\n<command-args></command-args>"}}

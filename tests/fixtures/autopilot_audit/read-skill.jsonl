@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Read", "input": {"file_path": "/home/u/.claude/plugins/cache/100x/skills/release-rollout/SKILL.md"}}]}}

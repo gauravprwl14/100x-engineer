@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "\"$CLAUDE_PLUGIN_ROOT/bin/100x\" decide trace src/widget.py"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "cd scripts && python3 learn.py relevant ../src/widget.py"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "X_FLAG=1 command 100x decide new \"keep one table\" \\\n  --affects \"src/**\""}}]}}

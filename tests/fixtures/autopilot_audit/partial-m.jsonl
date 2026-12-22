@@ -1,0 +1,17 @@
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": "run: AP-20260601-090000-f002\nproject: widgets  allow: none"}]}}
+{"type": "user", "message": {"role": "user", "content": "please run 100x decide trace and 100x learn relevant first"}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "x", "content": "100x agent_report lint report.json\n100x decide new x"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Next I would run 100x decide trace src/widget.py"}]}}
+{"type": "api-request-blob", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": "100x learn relevant src/widget.py"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "echo decide trace; echo learn relevant UNIQUE-TRANSCRIPT-MARKER", "description": "d"}}]}}
+not json at all "tool_use"
+[{"type": "tool_use"}]
+{"type": "assistant", "message": {"role": "assistant", "content": "plain \"tool_use\" text"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Bash", "input": "100x decide new x"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Bash", "input": {"command": ["100x decide new x"]}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:code-reviewer-helper", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Skill", "input": {"skill": "100x:release-rollout"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:backend-engineer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "100x:code-reviewer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Agent", "input": {"subagent_type": "qa-engineer", "description": "d", "prompt": "brief"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "100x verified -- bash tests/run.sh", "description": "d"}}]}}
