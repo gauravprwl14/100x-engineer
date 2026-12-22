@@ -230,21 +230,24 @@ def _node_candidates(root, skipped):
     if text is None:
         return []
     try:
-        manifest = json.loads(text)
-        scripts, declared = manifest.get("scripts"), manifest.get("packageManager")
-    except (ValueError, AttributeError):
+        manifest = json.loads(text.lstrip("\ufeff"))
+    except ValueError:
         skipped.append("package.json is not valid JSON, so no script was read from it")
         return []
+    if not isinstance(manifest, dict):
+        skipped.append("package.json is not a JSON object, so no script was read from it")
+        return []
+    scripts, declared = manifest.get("scripts"), manifest.get("packageManager")
     if not isinstance(scripts, dict):
         return []
     manager = source = None
-    for lock, name in LOCKFILES:
-        if (root / lock).is_file():
-            manager, source = name, lock
-            break
-    if manager is None and isinstance(declared, str) and \
-            declared.split("@")[0] in ("npm", "pnpm", "yarn", "bun"):
+    if isinstance(declared, str) and declared.split("@")[0] in ("npm", "pnpm", "yarn", "bun"):
         manager, source = declared.split("@")[0], "package.json packageManager"
+    if manager is None:
+        for lock, name in LOCKFILES:
+            if (root / lock).is_file():
+                manager, source = name, lock
+                break
     if manager is None:
         manager, source = "npm", "no lockfile, npm's default"
     found = []
@@ -276,7 +279,7 @@ def _make_candidates(root):
     if text is None:
         return []
     targets = set()
-    for head in re.findall(r"^([^\s#:=][^#:=\n]*?)[ \t]*:(?![=:])", text, re.M):
+    for head in re.findall(r"^([^\s#:=][^#:=\n]*):(?!=|:=)", text, re.M):
         targets.update(head.split())
     found = []
     for kind in INIT_KINDS:
@@ -410,7 +413,11 @@ def init_main(argv):
                         indent=2) + "\n"
     width = max(map(len, checks))
     if "--yes" in argv:
-        safe_write_text(target, policy, root, origin="verified")
+        try:
+            safe_write_text(target, policy, root, origin="verified")
+        except OSError as exc:
+            print(f"verified init: cannot write {POLICY}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
         print(f"verified init: wrote {POLICY}")
     else:
         print(f"Proposed {POLICY} (nothing written; add --yes to write it):\n")
