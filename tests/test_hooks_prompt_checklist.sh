@@ -75,6 +75,13 @@ adds yes "question, then 'also' question -> note" "Can you fix the header? Also 
 for cue in "And also" "Plus" "One more thing:" "Additionally," "As well as asking,"; do
   adds yes "cue '$cue' introducing a request -> note" "Fix the header. $cue share the query."
 done
+adds no "statement that starts with 'yes', then also-ask -> one ask, no note" "Yes, that's the bug. Also, fix the typo."
+adds no "statement that starts with 'sure', then also-ask -> one ask, no note" "Sure the header looks fine now. Also check the footer."
+python3 - "$HOOK" <<'PY' && ok "a long run of spaces is handled in well under a second" || bad "a long run of spaces is slow"
+import importlib.util, sys, time
+spec = importlib.util.spec_from_file_location("pc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+t = time.time(); m.asks("fix the header" + " " * 19000 + "x"); sys.exit(0 if time.time() - t < 0.5 else 1)
+PY
 THREE="Fix the header. Also share the query. And also run the tests."
 adds yes "three asks, the later two led by also -> note" "$THREE"
 out="$(send "$THREE")"

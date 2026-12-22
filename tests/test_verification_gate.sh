@@ -695,6 +695,27 @@ else
   echo "  SKIP round trip: make is not installed"
 fi
 
+echo "--- verified init: odd inputs"
+newrepo odd1; printf '\xef\xbb\xbf{"scripts":{"test":"jest"}}\n' > "$NEW/package.json"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "npm test"
+newrepo odd2; printf '[1,2]\n' > "$NEW/package.json"; out="$(vinit "$NEW")"; rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'not a JSON object' && ok "init: a top-level array is named, not called invalid JSON" \
+  || bad "init: a top-level array (rc=$rc, got: $out)"
+newrepo odd3; printf 'null\n' > "$NEW/package.json"; vinit "$NEW" >/dev/null; rc=$?
+[ "$rc" -eq 1 ] && ok "init: a null manifest proposes nothing" || bad "init: a null manifest (rc=$rc)"
+newrepo odd4; printf '{"packageManager":"pnpm@9.0.0","scripts":{"test":"vitest"}}\n' > "$NEW/package.json"; touch "$NEW/package-lock.json"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "pnpm test"
+newrepo odd5; printf 'lint::\n\techo x\ntest::\n\techo y\nCC := gcc\nname ::= v\n' > "$NEW/Makefile"
+vinit "$NEW" --yes >/dev/null; init_expect "$NEW" test "make test"; init_expect "$NEW" lint "make lint"
+newrepo odd6; python3 -c 'print("build" + " " * 200000 + ":")' > "$NEW/Makefile"
+t0=$(python3 -c 'import time; print(time.time())'); vinit "$NEW" >/dev/null
+python3 -c 'import sys,time; sys.exit(0 if time.time()-float(sys.argv[1]) < 3 else 1)' "$t0" \
+  && ok "init: a Makefile line of 200000 spaces is read in under 3 seconds" || bad "init: a long Makefile line is slow"
+newrepo odd7; printf '{"scripts":{"test":"jest"}}\n' > "$NEW/package.json"; printf 'x' > "$NEW/.claude"
+out="$(vinit "$NEW" --yes)"; rc=$?
+[ "$rc" -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && ok "init: --yes with .claude as a file fails cleanly" \
+  || bad "init: --yes with .claude as a file (rc=$rc, got: $out)"
+
 echo "--- fail open"
 printf 'not json at all' | python3 "$HOOK" >/dev/null 2>&1 && ok "malformed hook input exits 0" \
   || bad "malformed hook input exits 0"

@@ -60,12 +60,16 @@ CUE = re.compile(r"^(also|and also|secondly|thirdly|another|can you|could you|ca
 ALSO_LEAD = re.compile(r"^(?:and\s+also|also|plus|one\s+more\s+thing|additionally"
                        r"|as\s+well\s+as\s+(?:also\s+)?asking)\b[\s,:;.-]*", re.I)
 # "yes go ahead, also share the query" is one sentence; split it before the cue.
-ALSO_CLAUSE = re.compile(r"\s*(?:[,;]|\band)\s+(?=(?:also|plus|additionally)\b)", re.I)
+ALSO_CLAUSE = re.compile(r"(?:[,;]|\band)\s+(?=(?:also|plus|additionally)\b)", re.I)
 # What follows an also-cue counts as an ask only if it is one: a question, a request verb,
 # or a re-ask ("I asked for the mock"). "Also the footer looks fine" is a statement.
 REASK = re.compile(r"^(?:i\s+(?:had\s+)?(?:asked|requested)|have\s+you|has\s+(?:it|that))\b", re.I)
 # An approval is an instruction to go and do the thing, so ahead of an also-ask it is the
 # first of two asks; on its own ("yes go ahead") it stays a single ask and gets no note.
+# "yes go ahead" is an approval; "yes, that is the bug" is a statement. An approval clause
+# is made of approval words only.
+APPROVAL_WORDS = frozenset("yes yep yeah ok okay sure approved approve lgtm looks good sounds that works "
+                           "go ahead do it proceed ship push merge and please thanks thank you".split())
 APPROVAL = re.compile(r"^(?:yes|yep|yeah|ok(?:ay)?|sure|approved?|lgtm|looks good|sounds good|"
                       r"that works|go ahead|do it|proceed|ship it|push it|merge it)\b", re.I)
 
@@ -94,7 +98,8 @@ def asks(prompt):
             # A "?" ends the whole sentence, so it says nothing about a clause cut out of it
             # ("fix the masthead, also known as the header?" is one ask).
             question = rest.endswith("?") and len(clauses) == 1
-            request = CUE.match(rest) or (lead and REASK.match(rest)) or APPROVAL.match(rest)
+            approval = APPROVAL.match(rest) and all(w in APPROVAL_WORDS for w in re.findall(r"[a-z']+", rest.lower()))
+            request = CUE.match(rest) or (lead and REASK.match(rest)) or approval
             if len(rest) < 3 or not (question or request):
                 continue
             cued = cued or bool(lead)
