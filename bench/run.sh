@@ -10,7 +10,7 @@
 # own copy of the plugin with bench/cases inside it. NEW is frozen into a snapshot first,
 # because other agents keep editing the working tree while a run is in flight.
 # Cases matching an OPT_IN glob run only when --case names them (bench/README.md): the
-# choosing cases tied between arms in two paid runs, and the reader cases are not yet run.
+# choosing cases tied between arms in two paid runs, and the reader cases add 27 sessions.
 set -euo pipefail
 
 OLD_REF=4c1cd93
