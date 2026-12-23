@@ -48,7 +48,7 @@ Disproof tried: <can our own side produce this symptom alone? what the test or c
 Confidence:     <high | medium | low>. Blind spots: <what the evidence cannot show>
 """
 # Text that only the unfilled template contains: the angle-bracket holes and its choice lists.
-HOLES = tuple(dict.fromkeys(re.findall(r"<[^<>]*>", TEMPLATE))) + ("yes | no", "high | medium | low")
+HOLES = tuple(dict.fromkeys(re.findall(r"<[^<>]*>", TEMPLATE))) + ("yes|no", "high|medium|low")
 
 WRAP = r"[*`_]*"
 LINE_RX = re.compile(r"^\s*(?:[-*]\s+)?" + WRAP + "(" + "|".join(LABELS) + ")" + WRAP
@@ -57,16 +57,23 @@ PLACEHOLDER_RX = re.compile(r"^(?:<.*>|tbd|todo|n/?a|unknown|none|nothing|\?+|-+
 REPRODUCED_RX = re.compile(r"^(?:yes|no)\b|^not attempted because\s+(?!(?:tbd|todo|n/?a)\b)\S", re.I)
 # A stated cause: a hedge followed by a cause word, a cause phrase, or a verdict that it is not
 # our code. "likely to be fast" and "root cause analysis" are not one; "likely a setup issue" is.
+# "is due to the cache" is a cause; "is due to ship Friday" is a schedule. "not a bug report" is a
+# kind of ticket, not a verdict.
+DET = r"(?:the|an?|our|your|their|its|this|that|these|those|some|\w+ing)\b"
+NOT_A_REPORT = r"(?!\s+(?:report|ticket|tracker|template|label)\b)"
 CAUSE_NOUN = r"(?:issue|problem|bug|cause|fault|setup|settings?|config(?:uration)?)"
 CLAIM_RX = re.compile(
     r"\b(?:most\s+)?(?:likely|probably)\s+(?:due\s+to|caused\s+by|because|upstream|setup|config(?:uration)?)\b"
     rf"|\b(?:most\s+)?(?:likely|probably)\s+(?:an?|the)\s+(?:\w+\s+){{0,2}}{CAUSE_NOUN}\b"
-    r"|\b(?:root|probable|likely|real)\s+cause\b(?!\s+analysis)"
-    r"|\bthe\s+cause\s+is\b|\bcaused\s+by\b|\bthe\s+culprit\b|\b(?:is|was|are)\s+due\s+to\b"
-    r"|\bnot\s+(?:an?\s+|our\s+)(?:(?-i:[A-Z]\w*)\s+)?(?:bug|issue|problem|fault)\b"
-    r"|\b(?:isn['’]t|is\s+not)\s+an?\s+(?:bug|issue|problem)\b"
+    r"|\b(?:root|probable|likely|real)\s+cause\s+(?:is|was|seems|appears)\b"
+    r"|\bis\s+the\s+(?:root|probable|likely|real)\s+cause\b"
+    r"|\bthe\s+cause\s+is\b|\bcaused\s+by\b|\bthe\s+culprit\b"
+    rf"|\b(?:is|was|are|were)\s+due\s+to\s+{DET}|(?:^|[.!?]\s+)due\s+to\s+{DET}"
+    rf"|\bnot\s+(?:an?\s+|our\s+)(?:(?-i:[A-Z]\w*)\s+)?(?:bug|issue|problem|fault)\b{NOT_A_REPORT}"
+    rf"|\b(?:isn['’]t|is\s+not)\s+an?\s+(?:bug|issue|problem)\b{NOT_A_REPORT}"
     r"|\bupstream\s+(?:bug|issue|problem)\b|\bsetup\s+(?:issue|problem)\b"
-    r"|\bexpected\s+behaviou?r\b|\b(?:working|works)\s+as\s+(?:designed|intended)\b", re.I)
+    r"|\b(?:is|was|it['’]s)\s+(?:the\s+)?expected\s+behaviou?r\b"
+    r"|\b(?:working|works)\s+as\s+(?:designed|intended)\b", re.I)
 GAP_RX = re.compile(
     r"\bnot\s+(?:yet\s+)?(?:reproduced|tested|verified|confirmed|known|understood)\b"
     r"|\b(?:cannot|can['’]t|could\s+not|couldn['’]t|unable\s+to)\s+(?:reproduce|see|check|confirm|verify)\b"
@@ -93,7 +100,8 @@ def parse(text):
 
 
 def is_empty(value):
-    return not value or bool(PLACEHOLDER_RX.match(value)) or any(hole in value for hole in HOLES)
+    squeezed = re.sub(r"\s*\|\s*", "|", value)
+    return not value or bool(PLACEHOLDER_RX.match(value)) or any(hole in squeezed for hole in HOLES)
 
 
 def ledger_findings(text):
@@ -112,7 +120,7 @@ def ledger_findings(text):
                              "Reproduced: must be yes, no, or \"not attempted because <reason>\""))
     confidence, reproduced = lines.get("Confidence"), lines.get("Reproduced")
     if (confidence and reproduced and not is_empty(confidence[1])
-            and confidence[1].lower().startswith("high") and not reproduced[1].lower().startswith("yes")):
+            and re.match(r"high\b", confidence[1], re.I) and not re.match(r"yes\b", reproduced[1], re.I)):
         findings.append((confidence[0], "high-unreproduced", "Confidence",
                          "Confidence: high needs Reproduced: yes"))
     return findings
@@ -138,12 +146,17 @@ def message_claims(text):
         paragraphs.append(current)
     claims = []
     for paragraph in paragraphs:
-        if any(GAP_RX.search(line) for _, line in paragraph):
+        joined = " ".join(line.strip() for _, line in paragraph)
+        if GAP_RX.search(joined):
             continue
-        for number, line in paragraph:
-            match = CLAIM_RX.search(line)
-            if match:
-                claims.append((number, match.group(0)[:40]))
+        for match in CLAIM_RX.finditer(joined):
+            offset, number = match.start(), paragraph[0][0]
+            for first, line in paragraph:
+                if offset < len(line.strip()) + 1:
+                    number = first
+                    break
+                offset -= len(line.strip()) + 1
+            claims.append((number, " ".join(match.group(0).split())[:40]))
     return claims
 
 
@@ -207,7 +220,7 @@ def cmd_gate(args):
     missing, found = empty_labels(ledger), []
     if missing:
         found = [f"{args.message}:{number}: [untested-cause-claim] \"{phrase}\" states a cause while the "
-                 f"ledger has empty lines ({', '.join(missing)}); fill them, or state the gap "
+                 f"ledger has empty or inconsistent lines ({', '.join(missing)}); fix them, or state the gap "
                  "(\"not reproduced; cannot see ...\")" for number, phrase in message_claims(message)]
     report(found)
     return finish(len(found), 1, args.strict)

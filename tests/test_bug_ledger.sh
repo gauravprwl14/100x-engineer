@@ -7,10 +7,11 @@
 #      states its gap, or any message once the ledger is filled;
 # AC-4 `gate` passes a message with no cause claim ("likely to be fast") and ignores fenced
 #      code and quoted lines;
-# AC-6 a stated gap clears only its own paragraph; hedges need a cause noun; fences nest;
-# AC-7 what counts as an empty line (template text, tbd, unknown), label wrappers, next-line values,
-#      high confidence needs a reproduction, the diagnosis.md block equals `new`;
-# AC-8 stdin cannot serve as both inputs;
+# gap-scope: a stated gap clears only its own paragraph; hedges need a cause noun; fences nest;
+#            a claim wrapped over two lines is still one claim; ordinary prose is not a claim;
+# empty-line: what counts as empty (template text, tbd, unknown, `yes|no`), label wrappers,
+#            next-line values, high confidence needs a reproduction, diagnosis.md block equals `new`;
+# stdin: stdin cannot serve as both inputs;
 # AC-5 advisory exit 0, --strict exit 1 on findings, exit 2 on unreadable or oversized input.
 # Fixtures: tests/fixtures/bug_ledger/.
 set -u
@@ -69,7 +70,7 @@ for phrase in "the root cause is the cache" "this is not our bug" "it is working
   grep -q "untested-cause-claim" "$OUT/c.out" && ok "flagged: $phrase" || bad "not flagged: $phrase"
 done
 
-echo "== bug-ledger/AC-6: a stated gap clears only its own paragraph, and only a cause phrase is a claim"
+echo "== bug-ledger/gap-scope: a stated gap clears only its own paragraph, and only a cause phrase is a claim"
 printf 'I have not tested the UI.\n\nThis is likely a setup issue.\n' > "$OUT/two.md"
 bl gate --ledger "$FX/ledger-empty.md" "$OUT/two.md"; count untested-cause-claim 1; has "two.md:3:"
 printf 'The cause is unknown.\n' > "$OUT/unk.md"
@@ -92,7 +93,7 @@ bl gate --ledger "$FX/ledger-empty.md" "$OUT/nest.md"; count untested-cause-clai
 printf '```\nunclosed fence\n\nThis is likely a setup issue.\n' > "$OUT/unclosed.md"
 bl gate --ledger "$FX/ledger-empty.md" "$OUT/unclosed.md"; no "untested-cause-claim.*setup"
 
-echo "== bug-ledger/AC-7: what counts as an empty ledger line"
+echo "== bug-ledger/empty-line: what counts as an empty ledger line"
 for v in "<yes | no | not attempted because <reason>>" "yes | no" "not attempted because <reason>" "not attempted because tbd" "unknown" "none" "TODO"; do
   printf 'Symptom: x\nReproduced: %s\nLayers: a\nSecond signal: b\nDisproof tried: c\nConfidence: low\n' "$v" > "$OUT/r.md"
   bl lint "$OUT/r.md"; grep -qE "\[(empty-line|bare-not-attempted)\]" "$OUT/c.out" && ok "Reproduced: $v is not an answer" || bad "Reproduced: $v passed"
@@ -111,9 +112,34 @@ bl lint --strict "$FX/ledger-filled.md"; rc_is 0 $? "high confidence with Reprod
 python3 "$BL" new > "$OUT/n.md"; diff <(sed -n '/^```/,/^```/{/^```/d;p;}' "$ROOT/skills/bug-fix/references/diagnosis.md" | head -6) "$OUT/n.md" >/dev/null \
   && ok "diagnosis.md ledger block matches what new prints" || bad "diagnosis.md ledger block differs from new"
 
-echo "== bug-ledger/AC-8: stdin cannot be both inputs"
+echo "== bug-ledger/stdin: stdin cannot be both inputs"
 printf 'x\n' | python3 "$BL" gate --strict --ledger - - >"$OUT/c.out" 2>"$OUT/c.err"; rc_is 2 $? "ledger and message both stdin: exit 2"
 grep -q "stdin cannot be both" "$OUT/c.err" && ok "  says why" || bad "  no reason given"
+
+echo "== bug-ledger/gap-scope: ordinary prose is not a claim; wrapped and sentence-initial claims are"
+for phrase in "Expected behaviour: the list shows 5 items." "I am still looking for the root cause." "The release is due to ship on Friday." "This is not a bug report." "It was due to arrive on Monday." "Not a big issue for now." "The root cause analysis is pending."; do
+  printf '%s\n' "$phrase" | python3 "$BL" gate --ledger "$FX/ledger-empty.md" - >"$OUT/c.out" 2>"$OUT/c.err"
+  grep -q "untested-cause-claim" "$OUT/c.out" && bad "false positive: $phrase" || ok "not a claim: $phrase"
+done
+for phrase in "Due to the cache, the list is empty." "The cause is the proxy." "The root cause is the cache." "That is expected behaviour."; do
+  printf '%s\n' "$phrase" | python3 "$BL" gate --ledger "$FX/ledger-empty.md" - >"$OUT/c.out" 2>"$OUT/c.err"
+  grep -q "untested-cause-claim" "$OUT/c.out" && ok "flagged: $phrase" || bad "not flagged: $phrase"
+done
+printf 'The cause\nis the proxy.\n' > "$OUT/wrap.md"
+bl gate --ledger "$FX/ledger-empty.md" "$OUT/wrap.md"; count untested-cause-claim 1; has "wrap.md:1:"
+printf 'Checked the logs.\nThis is not\nour bug.\n' > "$OUT/wrap2.md"
+bl gate --ledger "$FX/ledger-empty.md" "$OUT/wrap2.md"; count untested-cause-claim 1; has "wrap2.md:2:"
+
+echo "== bug-ledger/empty-line: spaces around | and the first of two labels"
+printf 'Symptom: x\nReproduced: yes|no\nLayers: a\nSecond signal: b\nDisproof tried: c\nConfidence: low\n' > "$OUT/yn.md"
+bl lint "$OUT/yn.md"; count empty-line 1
+printf 'Symptom: x\nReproduced: no\nLayers: a\nSecond signal: b\nDisproof tried: c\nConfidence: highly uncertain\n' > "$OUT/hu2.md"
+bl lint "$OUT/hu2.md"; count high-unreproduced 0
+printf 'Symptom: tbd\nSymptom: a real one\nReproduced: yes\nLayers: a\nSecond signal: b\nDisproof tried: c\nConfidence: low\n' > "$OUT/dup.md"
+bl lint "$OUT/dup.md"; count empty-line 1
+printf 'Symptom: x\nReproduced: no\nLayers: a\nSecond signal: b\nDisproof tried: c\nConfidence: high\n' > "$OUT/hu3.md"
+printf 'It is likely a setup issue.\n' | python3 "$BL" gate --ledger "$OUT/hu3.md" - >"$OUT/c.out" 2>"$OUT/c.err"
+has "inconsistent lines \(Confidence\)"; no "empty lines"
 
 echo "== bug-ledger/AC-5: input errors"
 bl lint "$OUT/missing.md"; rc_is 2 $? "unreadable ledger: exit 2"
