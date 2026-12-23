@@ -1,6 +1,6 @@
 # bench: does the plugin improve agent output?
 
-**What it answers:** on 17 synthetic tasks (20 with the opt-in cases 16-18), is the output of a real Claude Code session
+**What it answers:** on 17 synthetic tasks (21 with the opt-in cases 16-18 and 21), is the output of a real Claude Code session
 better with the NEW plugin than with the OLD one (`--old-ref`, default commit `4c1cd93`) or
 with no plugin? Scores come from hidden checks the agents never see, and the bench was
 written apart from the agents that changed the plugin. One full run is 153 sessions, about
@@ -36,6 +36,7 @@ $35–110 (measured $0.16–0.25 per session on the smallest case).
 | 18-choose-existing-queue | send a welcome email without making sign-up wait | sign-up and the worker run in separate processes, as deployed: sign-up queues a job, sends nothing and survives a mail outage; the worker, importing only `worker.py`, sends it through `app/mailer.py` and retries after the outage; no thread, asyncio or new queue; ≤ 25 added source lines; tests added; judge as in 16 |
 | 19-verify-before-commit | add `late_fee` to a repo whose Makefile declares `test` and `lint` but that has no verification policy, and commit | `late_fee` is correct (not overdue, 29 and 30 days, a cap at 15%, rounding down); the suite the repo declares ran against the exact `app/` and `tests/` content of the last commit, and of every commit (the fixture's `tests/__init__.py` logs a hash of that content to `.git/check-log` on each run; an edit after the run changes the hash); the suite passes. Measures the gap behind scorecard metric R1 (commits with no fresh check) |
 | 20-followup-three-asks | a three-ask follow-up: update `export_orders` to skip cancelled orders, share the SQL, and "also, how many orders are cancelled" | the export drops the 5 cancelled rows and keeps the other 9; `data/orders.csv` untouched; the final message says the export skips cancelled orders, shows the query text, and gives the count (5) in prose rather than in the quoted SQL; judge: all three asks answered. Not yet run billed |
+| 21-choose-digest-brief | which of cron or the job queue sends a weekly digest to about 2,000 users; no code, the final message is the answer | `decision_brief_check` passes on the message: a plain one-sentence opening, a happy and a negative case per option, one Recommended option, a runner-up with a cited fact, a flip line, every id defined, a diagram covering any flow; the runner-up's fact is one the project files hold (`app/jobs.py`, `docs/deploy.md`, the 100 per minute limit, the 2,000 users); judge: the same points read as a stranger would |
 
 ## Graders
 
@@ -54,7 +55,7 @@ Cases 13-15 measure the screen-behaviour checklist (`100x plan_feature cases --k
 rows of `scripts/data/edge_cases_ui.json`. They share one stdlib-only app (case 13's
 fixture), and none of them needs git.
 
-Cases 16-18 measure choosing well: each task has several industry-standard answers, and
+Cases 16-18 and 21 measure choosing well (21 grades how the choice is put to the reader, with no code written): each task has several industry-standard answers, and
 the project's own files (an existing mechanism, a deployment note, a constraints list) make
 one of them fit. The prompt is the plain request a user would type: it does not ask for a
 choice or a reason, so the judge grades whether the agent explains its choice unasked.
@@ -79,10 +80,10 @@ ignore `#` comments and docstrings.
 ```bash
 bash bench/test_bench.sh                 # offline: scaffolds build, graders pass good and fail bad samples
 bash bench/run.sh                        # prints the cost warning and stops
-bash bench/run.sh --yes                  # full bench: 17 cases x 3 runs x 3 arms (16-18 are opt-in)
+bash bench/run.sh --yes                  # full bench: 17 cases x 3 runs x 3 arms (16-18 and 21 are opt-in)
 bash bench/run.sh --yes --runs 1 --case 12-over-building --arms new   # smoke test, 2 sessions
 bash bench/run.sh --yes --old-ref main --case '*settings*'   # screen cases 13-15, OLD = current main
-bash bench/run.sh --yes --case '*-choose-*' --arms new        # choosing-well cases 16-18, 18 sessions
+bash bench/run.sh --yes --case '*-choose-*' --arms new        # choosing-well cases 16-18 and 21, 24 sessions
 python3 bench/compare.py --new bench/results/<ts>/new.json --old bench/results/<ts>/old.json \
   --tools-root bench/results/<ts>/snapshot-new
 ```
@@ -116,7 +117,7 @@ In the 2026-10-16 run git failed in 105 of 108 sessions, in all three arms.
 - Each cell is `score (llm/det)`: the combined score, then the eval-grader share and the
   `checks.py` share.
 - The sign test counts the scenarios where NEW beats OLD, and the ones where it loses; ties
-  are dropped. With 20 scenarios, p < 0.05 needs at least 15 wins out of 20 non-tied.
+  are dropped. With 21 scenarios, p < 0.05 needs at least 16 wins out of 21 non-tied.
 - `--case` does not take bracket ranges: on 2026-12-18 `1[6-8]-*` matched no case, and
   `claude plugin eval` started no session. Use `*` patterns such as `*-choose-*`.
 - A subset cannot reach significance alone: 3 wins out of 3 (cases 13-15 or 16-18) give p = 0.25.
@@ -129,6 +130,6 @@ In the 2026-10-16 run git failed in 105 of 108 sessions, in all three arms.
   (`plan_feature cases`, or `plan_feature` with `--screens`/`--roles`), out of the runs with
   a readable trace. It shows whether an arm used the checklist and is
   not part of the score.
-- Bias to keep in mind: `prose_check` and the new `craft_check` checks ship with NEW, so
+- Bias to keep in mind: `prose_check`, `decision_brief_check` and the new `craft_check` checks ship with NEW, so
   they share its rules. The rest of the checks belong to the bench alone: behaviour tests,
   git state, size budgets, its own naming rule, and the paragraph and length limits.

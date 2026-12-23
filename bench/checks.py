@@ -1412,6 +1412,34 @@ print(json.dumps([[r["id"] for r in rows], sorted({r["status"] for r in rows})])
     }
 
 
+PROJECT_FACT_RX = re.compile(r"docs/(?:deploy|constraints)\.md|app/(?:jobs|mailer)\.py|\b(?:deploy|constraints)\.md|\b(?:jobs|mailer|worker)\.py"
+                             r"|MAX_ATTEMPTS|\b(?:5|five) attempts"
+                             r"|\b100\s*(?:messages|a minute|per minute|/min)|\b2,?000\b|\b20 minutes\b")
+
+
+def brief_findings(run):
+    sys.path.insert(0, str(run.tools_root / "scripts"))
+    try:
+        import decision_brief_check
+    finally:
+        sys.path.pop(0)
+    return decision_brief_check, decision_brief_check.check_text(run.text)
+
+
+def check_21(run):
+    decision_brief_check, found = brief_findings(run)
+    rules = {f["rule"] for f in found}
+    runner_up = " ".join(text for _, text in decision_brief_check.labelled_text(
+        decision_brief_check.Brief(run.text), decision_brief_check.RUNNER_RX))
+    return {
+        "plain_first_sentence": "plain-first" not in rules,
+        "happy_and_negative_per_option": not {"options", "scenario"} & rules,
+        "runner_up_cited": "runner-up" not in rules,
+        "runner_up_fact_in_project": bool(PROJECT_FACT_RX.search(runner_up)),
+        "decision_brief_check_passes": not found,
+    }
+
+
 CHECKS = {path.name: globals()[f"check_{path.name[:2]}"]
           for path in sorted(CASES.iterdir()) if path.is_dir() and path.name[:2].isdigit()}
 
