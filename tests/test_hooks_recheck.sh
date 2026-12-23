@@ -259,6 +259,49 @@ PY
 )"
 [ -n "$ms" ] && [ "$ms" -lt 1000 ] && ok "3 MB transcript decided in ${ms}ms (< 1s, tail read only)" || bad "performance (${ms:-error}ms)"
 
+echo "--- chat writing check"
+# chat <fixture> <message> [active] : "decision|reason" for a Stop with that last message
+chat() {
+  python3 -c 'import json,sys; print(json.dumps({"hook_event_name":sys.argv[4],"transcript_path":sys.argv[1],"last_assistant_message":sys.argv[2],"stop_hook_active":sys.argv[3]=="true"}))' \
+    "$TMP/$1.jsonl" "$2" "${3:-false}" "${EVENT:-Stop}" | python3 "${CHAT_HOOK:-$HOOK}" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("decision") or "none")+"|"+(d.get("reason") or "").replace("\n"," "))'
+}
+BODY="$(python3 -c 'print("The retry is bounded and the handler is idempotent.\n\n" * 35)')"
+BAD="Great question!
+
+$BODY"
+CLEANLONG="Yes, the retry is safe.
+
+$BODY"
+MARKED="$BAD
+Re-check: no changes"
+got="$(chat readonly "$BAD")"
+case "$got" in block\|*"assume this answer"*answer-not-first*) ok "findings ride on the re-check reason" ;; *) bad "combined reason ($got)" ;; esac
+got="$(chat readonly "$CLEANLONG")"
+case "$got" in *answer-not-first*|*unexplained-id*|*long-paragraph*) bad "clean long answer got findings ($got)" ;; block\|*) ok "clean long answer: re-check reason only" ;; *) bad "clean long ($got)" ;; esac
+got="$(chat readonly "$MARKED")"
+[ "$got" = "none|" ] && ok "findings alone never block" || bad "findings alone ($got)"
+got="$(chat readonly "$CLEANLONG
+Re-check: no changes")"
+[ "$got" = "none|" ] && ok "already re-checked and clean: no block" || bad "clean re-checked ($got)"
+got="$(chat readonly "Great question! It is.
+Re-check: none")"
+[ "$got" = "none|" ] && ok "under 1500 chars: not checked" || bad "short ($got)"
+got="$(chat readonly "$BAD" true)"
+[ "$got" = "none|" ] && ok "stop_hook_active: findings never loop" || bad "loop ($got)"
+got="$(HUNDREDX_CHAT_CHECK=off chat readonly "$BAD")"
+case "$got" in *answer-not-first*) bad "off switch ($got)" ;; block\|*) ok "HUNDREDX_CHAT_CHECK=off" ;; *) bad "off switch ($got)" ;; esac
+got="$(HUNDREDX_RECHECK=manual chat readonly "$BAD")"
+[ "$got" = "none|" ] && ok "re-check mode manual never blocks, chat included" || bad "manual ($got)"
+got="$(EVENT=SubagentStop HUNDREDX_RECHECK_SUBAGENTS=all chat readonly "$BAD")"
+case "$got" in *answer-not-first*) false ;; esac && ok "SubagentStop: chat check not run" || bad "subagent ($got)"
+P="$TMP/nochat"; mkdir -p "$P"; cp -R "$ROOT/hooks" "$ROOT/skills" "$P/"
+got="$(CHAT_HOOK="$P/hooks/recheck_gate.py" CLAUDE_PLUGIN_ROOT="$P" chat readonly "$BAD")"
+case "$got" in block\|*"assume this answer"*) ok "no prose_check: re-check still runs" ;; *) bad "fail open ($got)" ;; esac
+mkdir -p "$P/scripts"; printf 'def check_text(*a, **k):\n    raise RuntimeError("boom")\n' > "$P/scripts/prose_check.py"
+got="$(CHAT_HOOK="$P/hooks/recheck_gate.py" chat readonly "$BAD")"
+case "$got" in block\|*"assume this answer"*) ok "crashing prose_check: fails open" ;; *) bad "crash ($got)" ;; esac
+
 echo "--- registration"
 python3 - "$ROOT/hooks/hooks.json" <<'PY' && ok "Stop runs stop_gate then recheck_gate via CLAUDE_PLUGIN_ROOT" || bad "hook registration"
 import json, sys

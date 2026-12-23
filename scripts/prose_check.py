@@ -90,6 +90,24 @@ COMMENT_MARK_RX = re.compile(r"^\s*(#+|//+|/\*+|\*+/?|--|\"\"\"|''')\s*")
 NARRATION_RX = re.compile(r"^(This (function|method|code)|Here,? we|Now we)\s+"
                           r"(takes?|returns?|loops?|iterates?|calls?|gets?|sets?|creates?|"
                           r"checks?|does|do|will)\b", re.I)
+# An opener that talks about the answer instead of giving it. A closed list on purpose:
+# "Sure, done" and "Let me know" are answers, not preambles.
+PREAMBLE_RX = re.compile(
+    r"(?:(?:great|good|excellent)\s+question\b|(?:thanks|thank you)\s+for\s+(?:the|your|this)\s+question\b"
+    r"|let me (?:\w+ly\s+|first\s+)?(?:check|look|explain|walk|start|begin|break|take|dig|investigate|see)\b"
+    r"|here(?:['’]s| is) what i\b|i(?:['’]ll| will) (?:start|begin) by\b)", re.I)
+# Review and requirement shorthand only (R3, F7, B11): other letters are mostly public
+# names (S3, H1, Q3, M2), and the lookarounds skip paths, versions and ranges (B2:B9).
+SHORT_ID_RX = re.compile(r"(?<![\w/.#$:-])[RFB][1-9]\d?(?![\w/-]|[.:]\w)")
+# Public names that have the same shape.
+KNOWN_IDS = {"R2", "F1", "F5", "F12", "B2"}
+# The word right before or after that makes it a key, a cell or a model, not a shorthand.
+ID_LEAD_RX = re.compile(r"\b(?:press|ctrl|alt|shift|cmd|cell|column|DeepSeek)[\s+-]*$", re.I)
+ID_TAIL_RX = re.compile(r"\s+key\b", re.I)
+# The same shape names function keys, vitamins and pricing tiers, so a token counts only on a
+# line that talks about a finding or rule.
+ID_CONTEXT_RX = re.compile(r"\b(breaks?|fix(?:ed|es|ing)?|open|see|risk|same as|findings?|rules?|"
+                           r"issues?|blocks?|blocker|violates?|per|again)\b|\[(?:MUST|SHOULD|NIT|ASK)\]", re.I)
 
 
 class Doc:
@@ -329,6 +347,46 @@ def check_summary_first(doc):
     return []
 
 
+def check_answer_first(doc):
+    line_no, first = find_first_content(doc)
+    heading = doc.kind == "chat" and bool(HEADING_RX.match(first))
+    if not heading and not PREAMBLE_RX.match(first.lstrip(" \t*_")):
+        return []
+    what = "a heading" if heading else "a preamble"
+    return [flag("answer-not-first", line_no, f"opens with {what}; make the first sentence "
+                 "the answer")]
+
+
+def is_explained(doc, ident):
+    """Whether the text says anywhere what `ident` is: "R3: ...", "R3 (...)", "(R3)",
+    "R3 is the ...", "B11, the ...", or a heading or table row that names it."""
+    esc = re.escape(ident)
+    after = rf"\b{esc}[*_]*(?:\s*[:=(—–]|\s+-\s|,\s+(?:the|a|an)\b|\s+(?:is|means|was)\s+(?:the|a|an)\b)"
+    marker = rf"^[ \t]*(?:[-*+]\s+)?[*_]*{esc}[*_]*\)"
+    if re.search(rf"{after}|{marker}|\(\s*{esc}\s*[),]", doc.text, re.M):
+        return True
+    return any(cls in ("heading", "table") and re.search(rf"\b{esc}\b", line)
+               for line, cls in zip(doc.lines, doc.classes))
+
+
+def check_unexplained_id(doc):
+    out, seen = [], set()
+    for i, line in doc.list_prose():
+        line = URL_RX.sub("", line)
+        if not ID_CONTEXT_RX.search(line):
+            continue
+        for m in SHORT_ID_RX.finditer(line):
+            ident = m.group(0)
+            if ident in seen or ident in KNOWN_IDS or ID_LEAD_RX.search(line[max(0, m.start() - 20):m.start()]) \
+                    or ID_TAIL_RX.match(line, m.end()):
+                continue
+            seen.add(ident)
+            if not is_explained(doc, ident):
+                out.append(flag("unexplained-id", i, f"'{ident}' is used without saying what "
+                                "it is; name it the first time"))
+    return out
+
+
 def check_narration(doc):
     out = []
     for i, line in enumerate(doc.lines, 1):
@@ -372,14 +430,15 @@ def check_local_images(doc):
 
 
 COMMON = (check_paragraphs, check_claim_evidence, check_filler, check_bullets)
+SHORT = (check_answer_first, check_unexplained_id)     # short text read on its own
 BY_KIND = {
     "doc": COMMON + (check_summary_first, check_history, check_heading_count),
     "pr": COMMON + (check_budget, check_ticked, check_history, check_heading_count, check_issue_link,
                     check_ui_images, check_local_images),
     "commit": COMMON,
-    "chat": COMMON,
-    "review-comment": COMMON + (check_review_comment,),
-    "reply": COMMON + (check_reply,),
+    "chat": COMMON + SHORT,
+    "review-comment": COMMON + SHORT + (check_review_comment,),
+    "reply": COMMON + SHORT + (check_reply,),
     "code-comment": (check_narration,),
 }
 

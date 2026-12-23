@@ -37,6 +37,8 @@ its final answer is at least `min_chars` long. The hook skips a turn that alread
 re-check (`/100x:recheck`, the prompt pasted, or a `Re-check:` line in the answer) and never
 blocks twice for one stop (`stop_hook_active`). Stop hooks run in parallel, so when
 `stop_gate.py` also blocks, both reasons arrive together; on the next stop neither blocks again.
+When the hook blocks on a long final answer (1500+ characters) it also lists writing problems
+found by `prose_check`; they never cause a block. `HUNDREDX_CHAT_CHECK=off` turns that off.
 
 Config, optional — the environment variable wins over the file:
 

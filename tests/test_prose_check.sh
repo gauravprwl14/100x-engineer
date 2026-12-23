@@ -176,6 +176,62 @@ assert rule("closes #1\n\n```\n![a](a.png)\n```\n`![b](b.png)`\n<!-- ![c](c.png)
 assert rule("![a](a.png)\n", "doc") == [], "local-image is a pr-only rule"
 PY
 
+echo "--- answer-not-first / unexplained-id: detection and realistic clean answers"
+python3 - "$ROOT/scripts" <<'PY' >"$OUT/pc.out" 2>&1 && ok "clarity rules: preambles and bare ids flagged, clean answers pass" || bad "clarity rules: $(cat "$OUT/pc.out")"
+import sys
+sys.path.insert(0, sys.argv[1])
+from prose_check import check_text
+def rules(text, kind="chat"):
+    return [f["rule"] for f in check_text(text, kind) if f["rule"] in ("answer-not-first", "unexplained-id")]
+for opener in ("Great question! The cache is stale.", "**Good question.** It is stale.",
+               "Let me explain how the cache works.", "Let me first check the logs.",
+               "Here's what I found.", "Here is what I changed:", "I'll start by reading the hook.",
+               "## Summary\n\nThe cache is stale."):
+    assert rules(opener + "\n") == ["answer-not-first"], (opener, rules(opener + "\n"))
+assert rules("Great question, it is stale.\n", "reply") == ["answer-not-first"]
+assert rules("Great question, it is stale.\n", "doc") == [], "doc is not a short-text kind"
+assert rules("## Root cause\n\nStale cache.\n", "reply") == [], "a heading opener is chat-only"
+for text in ("This breaks R3.\n", "Fixed F7 and moved on.\n", "B11 is still open.\n",
+             "The upload fails (see R3).\n", "The key risk is B11.\n"):
+    assert rules(text) == ["unexplained-id"], (text, rules(text))
+for kind in ("reply", "review-comment"):
+    assert "unexplained-id" in rules("[NIT] same as R3.\n", kind), kind
+found = check_text("All good.\n\nR3 again, then R3.\n", "chat")
+assert [(f["rule"], f["line"]) for f in found] == [("unexplained-id", 3)], "once per id: %r" % found
+clean = [
+    "Yes, the retry is safe: the handler is idempotent.",
+    "No. The upload goes to S3, and the EC2 role already allows it.",
+    "Done in 3f9c2ab: the p95 latency is back under the P95 budget.",
+    "Sure, the flag is off by default.",
+    "Let me know if you want the longer version.",
+    "Here's the fix: close the handle before renaming.",
+    "The H1 title is missing on the Q3 report, and the M2 build is unaffected.",
+    "Use an R2 bucket or a B2 bucket; both speak the S3 API.",
+    "The F1 score rose; press F5 to reload, or F12 for the console.",
+    "Press Ctrl+F7 to run the spell check.",
+    "Hit F9 to set a breakpoint.",
+    "Use F2 to rename the symbol.",
+    "Vitamin B6 is fine.",
+    "The B1 plan on Azure costs more.",
+    "Press F5, then F9.",
+    "The F7 key runs the spell check.",
+    "R3) never commit secrets. R3 covers fixtures.",
+    "DeepSeek R1 and an A4 page are unrelated to the C4 diagram.",
+    "Put the total in cell B4 and sum the range B2:B9.",
+    "The `R3` variable in the snippet is a register.",
+    "See https://example.com/docs/R3 for the table.",
+    "R3 (never commit secrets) is the rule this breaks. R3 applies to fixtures too.",
+    "This breaks the no-secrets rule (R3). Fix R3 first.",
+    "Two findings:\n\n- F7: the handle leaks on error.\n- B11: the total is off by one.\n\nF7 first, then B11.",
+    "| id | what |\n|---|---|\n| F7 | handle leak |\n\nFix F7 today.",
+    "**R3**: no secrets in fixtures. The diff breaks R3.",
+    "B11, the double-charge bug, is fixed. B11 had no test.",
+    "The model is EC2 r5.large in us-east-1, built with B2B traffic in mind.",
+]
+wrong = [(t, rules(t + "\n")) for t in clean if rules(t + "\n")]
+assert not wrong, wrong
+PY
+
 echo
 echo "prose_check: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -1304,14 +1304,24 @@ def judge(action, cmd):
 
 
 # ---------------------------------------------------------------- text warnings
-# PR bodies and commit messages are checked for prose problems, and `gh pr create` for
-# scope leaks. Advisory only: it is appended to the output after the gate has decided
+# PR bodies, commit messages, PR comments, reviews and replies are checked for prose
+# problems, and `gh pr create` for scope leaks. Advisory only: it is appended to the output after the gate has decided
 # and never changes the decision, and a deny or ask is emitted exactly as before.
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "scripts"
 MAX_FINDINGS = 8
 HEREDOC_SUB = re.compile(r"^\$\(\s*cat\s+<<-?\s*(['\"]?)(\w+)\1[ \t]*\n(.*?)\n[ \t]*\2\s*\)\s*$",
                          re.S)
+# `gh api` endpoints that write comment text: (path pattern, prose_check kind).
+BODY_MAX_BYTES = 1_000_000
+API_COMMENT_ENDPOINTS = (
+    (re.compile(r"(?:^|/)issues/(?:[^/]+/comments|comments/[^/]+)$"), "reply"),
+    (re.compile(r"(?:^|/)pulls/[^/]+/comments/[^/]+/replies$"), "reply"),
+    (re.compile(r"(?:^|/)pulls/(?:[^/]+/comments|comments/[^/]+)$"), "review-comment"),
+    (re.compile(r"(?:^|/)pulls/[^/]+/reviews$"), "reply"),
+)
+API_OPTS = {"-f", "-F", "--field", "--raw-field", "-X", "--method", "-H", "--header", "-q",
+            "--jq", "-t", "--template", "-p", "--preview", "--input", "--hostname", "--cache"}
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2[ \t]*(?:\n|$)", re.S)
 
 
@@ -1345,14 +1355,70 @@ def _read_body(path, cwd, raw):
         return m.group(3) if m else None
     p = pathlib.Path(cwd, os.path.expanduser(path))
     try:
-        return p.read_text(errors="replace") if p.is_file() else None
+        if not p.is_file() or p.stat().st_size > BODY_MAX_BYTES:
+            return None
+        return p.read_text(errors="replace")
     except OSError:
         return None
 
 
+def _option_bodies(args, cwd, raw):
+    """The texts of -b/--body and -F/--body-file, as far as they are literal."""
+    bodies = [_literal(v, raw) for v in _option_values(args, {"-b", "--body"}, ("--body=",))]
+    return bodies + [_read_body(v, cwd, raw) for v in
+                     _option_values(args, {"-F", "--body-file"}, ("--body-file=",))]
+
+
+def _api_bodies(args, cwd, raw):
+    """(kind, [body texts]) for a `gh api` call that writes a comment; a read, another
+    endpoint or a method other than POST/PATCH/PUT yields no kind."""
+    pos = _positionals(args, OPT_ARG["gh"] | API_OPTS)
+    path = pos[1].split("?", 1)[0].rstrip("/") if len(pos) > 1 else ""
+    kind = next((k for rx, k in API_COMMENT_ENDPOINTS if rx.search(path)), None)
+    methods = _option_values(args, {"-X", "--method"}, ("--method=", "-X"))
+    # gh switches to POST by itself once a field is given, so no -X means a write.
+    if not kind or (methods and methods[-1].upper() not in ("POST", "PATCH", "PUT")):
+        return None, []
+    plain = _option_values(args, {"-f", "--raw-field"}, ("--raw-field=", "-f"))
+    typed = _option_values(args, {"-F", "--field"}, ("--field=", "-F"))
+    bodies = [_literal(v[5:], raw) for v in plain if v.startswith("body=")]
+    for v in typed:             # -F reads `@file` (or `@-`, stdin); -f takes `@` literally
+        if v.startswith("body=@"):
+            bodies.append(_read_body(v[6:], cwd, raw))
+        elif v.startswith("body="):
+            bodies.append(_literal(v[5:], raw))
+    if any(v.startswith("in_reply_to=") for v in plain + typed):
+        kind = "reply"
+    if "event=REQUEST_CHANGES" in plain + typed:
+        kind = "review-comment"
+    return kind, bodies
+
+
+def _gh_texts(args, cwd, raw):
+    """_texts entries for one `gh` command."""
+    pos = _positionals(args, OPT_ARG["gh"] | {"-H", "--head", "-B", "--base", "-t", "--title",
+                                              "-b", "--body", "-F", "--body-file"})
+    base, is_create = None, False
+    if pos[:1] == ["api"]:
+        kind, bodies = _api_bodies(args, cwd, raw)
+    elif pos[:2] in (["pr", "create"], ["pr", "edit"]):
+        kind, bodies = "pr", _option_bodies(args, cwd, raw)
+        base = (_option_values(args, {"-B", "--base"}, ("--base=",)) or [None])[-1]
+        is_create = pos[1] == "create"
+    elif pos[:2] == ["pr", "comment"]:
+        kind, bodies = "reply", _option_bodies(args, cwd, raw)
+    elif pos[:2] == ["pr", "review"]:
+        # Only a request for changes is a finding; an approval or a summary needs no tag.
+        kind = "review-comment" if {"-r", "--request-changes"} & set(args) else "reply"
+        bodies = _option_bodies(args, cwd, raw)
+    else:
+        return []
+    return [(kind, t, cwd, base, is_create) for t in bodies if t and t.strip()]
+
+
 def _texts(cmd, cwd):
-    """[(kind, text, cwd, pr_base, is_create)] for each PR body or commit message the
-    command passes literally."""
+    """[(kind, text, cwd, pr_base, is_create)] for each PR body, commit message, PR
+    comment, review or reply the command passes literally."""
     found = []
     try:
         items = segments(prelex(cmd))
@@ -1370,20 +1436,7 @@ def _texts(cmd, cwd):
         if prog == "cd" and len(argv) > 1 and "$" not in argv[1]:
             cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(argv[1])))
         elif prog == "gh":
-            pos = _positionals(argv[1:], OPT_ARG["gh"] | {"-H", "--head", "-B", "--base",
-                                                          "-t", "--title", "-b", "--body",
-                                                          "-F", "--body-file"})
-            if pos[:2] not in (["pr", "create"], ["pr", "edit"]):
-                continue
-            args = argv[1:]
-            bodies = [_literal(v, cmd) for v in
-                      _option_values(args, {"-b", "--body"}, ("--body=",))]
-            bodies += [_read_body(v, cwd, cmd) for v in
-                       _option_values(args, {"-F", "--body-file"}, ("--body-file=",))]
-            base = (_option_values(args, {"-B", "--base"}, ("--base=",)) or [None])[-1]
-            for text in bodies:
-                if text and text.strip():
-                    found.append(("pr", text, cwd, base, pos[1] == "create"))
+            found += _gh_texts(argv[1:], cwd, cmd)
         elif prog == "git":
             args, work_dir = argv[1:], cwd
             while args and args[0].startswith("-"):
@@ -1416,7 +1469,7 @@ def _import(name):
 
 
 def text_findings(cmd, cwd):
-    """Lines of advisory findings for the command's PR bodies and commit messages."""
+    """Lines of advisory findings for the text the command is about to publish."""
     texts = _texts(cmd, cwd)
     if not texts:
         return []

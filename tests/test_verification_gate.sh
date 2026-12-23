@@ -530,6 +530,36 @@ out="$(run "$W" "$(printf 'git commit -m "$(cat <<'"'"'EOF'"'"'\nAdd reactions\n
 has   "commit -m \"\$(cat <<EOF)\": heredoc message checked" "$out" "filler-phrase"
 out="$(run "$W" 'git commit -m "Add reaction counts to posts"')"
 lacks "clean commit message: no warnings" "$out" "Writing and scope check"
+echo "--- comments, reviews and replies are checked, never gated"
+# warns <label> <rule> <kind> <command> : a warn-only message naming the rule and kind
+warns() {
+  local o; o="$(run "$W" "$4")"
+  [ "$(kind "$o")" = message ] && printf '%s' "$o" | grep -q "\[$2\] $3 line" && ok "$1" \
+    || { bad "$1 (want [$2] $3, got $(kind "$o"))"; printf '       %s\n' "$o" | head -c 600; echo; }
+}
+quiet() { local o; o="$(run "$W" "$2")"; lacks "$1" "$o" "Writing and scope check"; }
+warns "gh pr comment --body"      reply-fixed-no-sha reply 'gh pr comment 3 --body "Fixed, thanks."'
+warns "gh pr comment -b"          reply-fixed-no-sha reply 'gh pr comment 3 -b "Fixed, thanks."'
+printf 'Fixed, thanks.\n' > "$TMP/reply.md"
+warns "gh pr comment --body-file" reply-fixed-no-sha reply "gh pr comment 3 --body-file $TMP/reply.md"
+warns "gh pr comment heredoc"     reply-fixed-no-sha reply "$(printf 'gh pr comment 3 --body "$(cat <<'"'"'EOF'"'"'\nFixed, thanks.\nEOF\n)"')"
+warns "gh pr comment -F - heredoc" reply-fixed-no-sha reply "$(printf 'gh pr comment 3 -F - <<'"'"'EOF'"'"'\nFixed, thanks.\nEOF')"
+warns "gh pr review --body"       review-comment-no-severity review-comment 'gh pr review 3 --request-changes --body "This looks wrong."'
+quiet "gh pr review --approve: no severity tag wanted" 'gh pr review 3 --approve --body "LGTM, the retry is bounded."'
+warns "gh api issue comment"      reply-fixed-no-sha reply 'gh api repos/o/r/issues/3/comments -f body="Fixed, thanks."'
+warns "gh api reply to a review comment" reply-fixed-no-sha reply 'gh api repos/o/r/pulls/3/comments/99/replies -f body="Fixed, thanks."'
+warns "gh api in_reply_to is a reply"    reply-fixed-no-sha reply 'gh api repos/o/r/pulls/3/comments -F in_reply_to=99 -f body="Fixed, thanks."'
+warns "gh api new review comment" review-comment-no-severity review-comment 'gh api -X POST repos/o/r/pulls/3/comments --raw-field body="This looks wrong."'
+warns "gh api edit a comment (PATCH)"    reply-fixed-no-sha reply 'gh api -X PATCH repos/o/r/issues/comments/9 --field body="Fixed, thanks."'
+warns "gh api -F body=@file"      reply-fixed-no-sha reply "gh api repos/o/r/issues/3/comments -F body=@$TMP/reply.md"
+quiet "gh api GET of comments"         'gh api repos/o/r/issues/3/comments'
+quiet "gh api explicit GET with -f"    'gh api -X GET repos/o/r/issues/3/comments -f body="Fixed, thanks."'
+quiet "gh api --method=GET with -f"    'gh api --method=GET repos/o/r/issues/3/comments -f body="Fixed, thanks."'
+quiet "gh api other endpoint with body" 'gh api repos/o/r/issues -f title=t -f body="Fixed, thanks."'
+quiet "body from a variable is unknown" 'gh pr comment 3 --body "$BODY"'
+quiet "gh api body from a variable"     'gh api repos/o/r/issues/3/comments -f body="$BODY"'
+quiet "gh pr comment with no body"      'gh pr comment 3 --web'
+quiet "clean reply"                     'gh pr comment 3 --body "Done in 3f9c2ab: bounded the retry."'
 N=13; LINES=""; for i in $(seq $N); do LINES="$LINES
 - [x] Tested part $i"; done
 out="$(run "$W" "gh pr edit 3 --body $(q "$LINES")")"

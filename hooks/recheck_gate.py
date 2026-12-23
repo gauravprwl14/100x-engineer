@@ -6,9 +6,14 @@ Blind A/B runs found that a second pass catches real defects the first answer mi
 answer, the stop is blocked once with the re-check prompt as the reason. The prompt is
 read from skills/recheck/references/recheck-prompt.md, its single source.
 
+On Stop, a final answer of CHAT_MIN_CHARS (or a higher min_chars) or more is also run through
+`prose_check --kind chat`; findings are appended to the re-check reason when the hook blocks
+anyway, and never block on their own. HUNDREDX_CHAT_CHECK=off turns that off; manual and off
+modes skip it too.
+
 It never loops: with stop_hook_active (any Stop hook already blocked this stop) it lets
-the stop through. It reads only the tail of the transcript and the prompt file, writes
-nothing and runs no subprocess. Fails open on any error, because a Stop hook that
+the stop through. It reads only the tail of the transcript, the prompt file and
+scripts/prose_check.py, writes nothing and runs no subprocess. Fails open on any error, because a Stop hook that
 crashes would wedge every session.
 
 Mode: env HUNDREDX_RECHECK (auto|manual|off) overrides ~/.config/100x/recheck.json
@@ -26,6 +31,10 @@ sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 MODES = ("auto", "manual", "off")
 DEFAULT_MODE = "auto"
 DEFAULT_MIN_CHARS = 1500
+# A floor: lowering min_chars must not start linting short chat; raising it raises this too.
+CHAT_MIN_CHARS = 1500
+CHAT_MAX_CHARS = 20000  # keeps the lint well inside the hook timeout
+MAX_CHAT_FINDINGS = 5
 # The agents whose edits ship as code; reviewer and mapper reports already get a second
 # pass from the main session. allowed() matches these bare or plugin-prefixed.
 DEFAULT_SUBAGENTS = frozenset({"backend-engineer", "frontend-engineer", "mobile-engineer"})
@@ -218,6 +227,22 @@ def allowed(subagents, agent_type):
     return agent_type in subagents or agent_type.split(":")[-1] in subagents
 
 
+def chat_findings(text, min_chars):
+    """Writing problems in a long chat answer, as report lines; [] on any error."""
+    if len(text.strip()) < max(CHAT_MIN_CHARS, min_chars) \
+            or os.environ.get("HUNDREDX_CHAT_CHECK", "").strip().lower() == "off":
+        return []
+    try:
+        from prose_check import check_text
+        found = check_text(text[:CHAT_MAX_CHARS], kind="chat")
+        lines = [f"- [{f['rule']}] line {f['line']}: {f['message']}" for f in found]
+    except Exception:  # fail-open: an advisory lint must not cost the re-check or the stop
+        return []
+    if len(lines) > MAX_CHAT_FINDINGS:
+        lines[MAX_CHAT_FINDINGS:] = [f"- (+{len(lines) - MAX_CHAT_FINDINGS} more)"]
+    return lines
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -239,19 +264,22 @@ def main():
     if path is None:
         return {}
     turn, asked = current_turn(path, keep)
-    if asked:
-        return {}
     edited, final, ran = scan(turn)
-    if ran:
-        return {}
     # The transcript is written asynchronously and can lag the turn's last message; the
     # host passes that message directly, so it decides the length and Re-check: tests.
     last = payload.get("last_assistant_message")
     if isinstance(last, str) and last.strip():
         final = last
-    if not (edited or len(final.strip()) >= min_chars) or DONE_LINE.search(final):
-        return {}
-    reason = prompt_text()
+    wanted = not (asked or ran or DONE_LINE.search(final)) \
+        and (edited or len(final.strip()) >= min_chars)
+    parts = [prompt_text()] if wanted else []
+    # Findings only ride on a block the re-check already makes: they never add one.
+    found = chat_findings(final, min_chars) \
+        if wanted and payload.get("hook_event_name") != "SubagentStop" else []
+    if found:
+        parts.append("Writing check on your answer (docs/WRITING.md): fix what is right, "
+                     "ignore what is wrong.\n" + "\n".join(found))
+    reason = "\n\n".join(p for p in parts if p)
     return {"decision": "block", "reason": reason} if reason else {}
 
 
