@@ -105,6 +105,16 @@
         ]
       },
       {
+        "matcher": "^mcp__.*__(publish_version|publish_files|edit_version)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/artifact_gate.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "Agent|Task",
         "hooks": [
           {

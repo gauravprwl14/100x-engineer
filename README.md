@@ -11,13 +11,13 @@ block "done" without evidence.
 | 1 | [How a request flows](#how-a-request-flows) | what happens between typing a request and "done" |
 | 2 | [Start here](#start-here) | install from GitHub, update, and the one command to type |
 | 3 | [Agents](#agents) | the 11 specialists, and which of them write code |
-| 4 | [Skills by phase](#skills-by-phase) | the 52 skills, grouped by when they fire |
+| 4 | [Skills by phase](#skills-by-phase) | the 53 skills, grouped by when they fire |
 | 5 | [Gates by phase](#gates-by-phase) | the check that blocks each phase, and how |
 | 6 | [Built-in defaults](#built-in-defaults) | what is applied without asking, what is asked, with three examples |
 | 7 | [Where records go](#where-records-go) | the records root and its layout |
 | 8 | [The commit gate](#the-commit-gate) | modes, signed receipts and their limit, the hooks |
 | 9 | [Does it actually work?](#does-it-actually-work) | the measured numbers, and the claim it does **not** make |
-| 10 | [Tools](#tools) | the 65 command-line tools, grouped |
+| 10 | [Tools](#tools) | the 66 command-line tools, grouped |
 | 11 | [Honest limitations](#honest-limitations) | what it misses, measured not guessed |
 | 12 | [Research](#research) | the evidence every skill cites |
 | 13 | [Migrating from 0.1](#migrating-from-01) | the new install id, renamed skills and changed commands |
@@ -85,7 +85,7 @@ questions come back through their reports. Full contract: `docs/OPERATING-MODEL.
 
 ## Skills by phase
 
-**52 skills**. The phase map and every trigger are generated into
+**53 skills**. The phase map and every trigger are generated into
 [`skills/INDEX.md`](skills/INDEX.md) by `100x check_index --gen-collections`.
 
 | phase | count | skills |
@@ -95,7 +95,7 @@ questions come back through their reports. Full contract: `docs/OPERATING-MODEL.
 | 2 while writing | 20 | accessibility, app-security, code-craft, data-lifecycle, dependency-vetting, design-craft, diagramming, distributed-correctness, frontend-architecture, language-verification, legacy-change, minimal-diff, mobile-release-safety, observability-design, performance-budgets, qa-strategy, stack-reviewer, test-design, ui-baseline, web-vitals |
 | 3 before shipping | 8 | diff-review, pr-description, pr-review, recheck, release-rollout, review-gates, security-baseline, verification-gate |
 | 4 when broken | 2 | bug-fix, root-cause-analysis |
-| 5 understanding | 3 | codebase-comprehension, explain, explain-sync |
+| 5 understanding | 4 | artifact-craft, codebase-comprehension, explain, explain-sync |
 | 6 meta | 8 | agent-instructions, project-learning, prompt-bench, session-alias, session-find, untrusted-agent-config, work-doctor, workspace |
 
 Plus 11 stack reviewers in [`reviewers/`](reviewers/INDEX.md): NestJS, Next.js/React,
@@ -197,6 +197,7 @@ has its own. A `.claude/verification-receipt.json` left by 0.1 is ignored, with 
 | `Stop` hook | in block mode, stops the turn ending once if there are changes and no matching receipt |
 | `SessionStart` hook | adds six lines naming `/100x:100x` and `100x list`, so the router stays reachable when many skills are installed |
 | `PostToolUse` hook (Write, Edit, MultiEdit) | after a `.md` write, adds a warning (never blocks) when a long multi-section file has no `## Contents`, or its folder's `INDEX.md` is missing or does not list it (OPERATING-MODEL §9) |
+| `PreToolUse` hook (MCP `publish_version`, `publish_files`, `edit_version`) | adds `artifact_check` warnings about the page to the context (never blocks, makes no permission decision) |
 | an internal hook error, or no `python3` | **fails open**: no decision, the gate goes quiet |
 
 **Signing has a limit.** Receipts are HMAC-signed with a key in `~/.config/100x/`, so a
@@ -238,7 +239,7 @@ measures that, and "100x" is a name, not a claim.
 
 ## Tools
 
-**65 tools**, each run as `100x <tool>`. Python standard library and git only; the `pr-review`
+**66 tools**, each run as `100x <tool>`. Python standard library and git only; the `pr-review`
 skill's own steps also call `gh` (`decisions/ADR-0002-gh-cli-for-pr-review-confined-to-skill-steps.md`).
 `100x list` prints the ones for your project; `100x list --all` adds the 6 maintainer tools,
 which check this plugin itself rather than your code. Every tool runs by name either way.
@@ -252,6 +253,7 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | design and diagrams | `design_theme`, `design_drift`, `diagram_from_code`, `check_diagrams` |
 | understand and learn | `repo_map`, `flow`, `code_ref`, `explain_sync`, `stack_audit`, `rca`, `bug_ledger`, `learn`, `check_claims`, `session_find`, `session_alias` |
 | writing (`docs/WRITING.md`, the `pr-description` skill) | `prose_check`, `pr_images`, `decision_brief_check` |
+| pages and artifacts (the `artifact-craft` skill) | `artifact_check` |
 | PR review (the `pr-review` skill) | `pr_review`, `pr_review_gate`, `pr_snapshot`, `pr_suggest` |
 | prompt evaluation (the `prompt-bench` skill) | `prompt_bench` |
 | agent configuration and workspaces | `check_agents_md`, `audit_agent_config`, `workspace` |
@@ -261,7 +263,7 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | maintainer only (`100x list --all`) | `agents_lint`, `lint_skills`, `pushback`, `run_evals`, `safety_audit`, `skill_triggers` |
 
 ```bash
-bash tests/run_all.sh    # 73 test suites, the seeded-defect evals and the lints
+bash tests/run_all.sh    # 75 test suites, the seeded-defect evals and the lints
 ```
 
 How the diff checkers behave, whichever one runs:
