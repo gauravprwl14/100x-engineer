@@ -1,9 +1,9 @@
 ---
 name: bug-fix
 description: >
-  Fix a bug, crash, regression, wrong output or failing test: reproduce first, commit the
-  failing test, fix the narrowest thing, grep for sibling bugs. Not for an unexplained outage (→
-  root-cause-analysis).
+  Fix a bug, crash, regression, wrong output or failing test, or triage a report before naming a
+  cause: reproduce first, commit the failing test, fix the narrowest thing, grep for siblings.
+  Not for an unexplained outage (→ root-cause-analysis).
 ---
 
 # Bug fix
@@ -20,7 +20,8 @@ that loop, applied to any bug, not just fuzzer-found ones.
 ## Trigger
 
 **Fire when:** a crash, a wrong output, a regression, or a failing test needs to be
-fixed. The change is corrective, not additive.
+fixed, or a report is being triaged and you are about to say whose bug it is or what
+caused it. The change is corrective, not additive.
 
 **Do not fire when:** you are writing new behavior (`feature-planning` instead), or
 the cause is already root-caused by a completed `root-cause-analysis` record — then
@@ -142,9 +143,10 @@ This skill rejects:
   single most demoralizing outcome of a bug-fix pass.
 
 **Honest limitations:**
-- `bug_ledger.py` checks that each ledger line is filled, never that it is true, and its
-  cause-claim words are a heuristic that misses a paraphrase. It is advisory until a hook
-  runs it; nothing here makes anyone fill the ledger.
+- `bug_ledger.py` checks that each ledger line is filled, never that it is true. Its
+  cause-claim and gap words are English and a heuristic: a paraphrase or another language
+  passes, and a gap sentence anywhere in a paragraph clears that whole paragraph. It is
+  advisory until a hook runs it; nothing here makes anyone fill the ledger.
 - Nothing here proves the test asserts the *right* thing — only that it existed,
   failed before the fix, and passes after. A weak assertion (loose equality, no
   error-message check) passes trivially; that is `bloat_check.py`'s assertionless-test

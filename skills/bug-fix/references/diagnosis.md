@@ -8,7 +8,7 @@ against a second signal is a guess. Fill the ledger below while you diagnose, an
 
 ## The ledger
 
-`bug_ledger.py new` prints it. Six lines, each filled or given a reason it cannot be.
+`bug_ledger.py new` prints it. Six lines, each filled or given a reason it cannot be. Paste the filled ledger into the issue or PR thread: the tool stores nothing, it only reads the file you give it.
 
 ```
 Symptom:        <who / where / exact words / the repro path from the ticket>
@@ -48,4 +48,4 @@ Each class needs a real case; add one only with the issue that showed it.
 | Class | Looks like | Check |
 |---|---|---|
 | Filter after slice | A list is empty or short although matching items exist. The server takes a fixed-size slice of a larger set, an upstream filter then drops items, and the client treats any page shorter than the page size as the last one. An empty first page ends the list. | Simulate every page against the real set size. Read the client's end-of-list rule. Prefer an explicit "has more" from the server over inferring it from page length. Case: issue #43. |
-| Healthy status, wrong body | Every log line says 200 and the user sees nothing. A middleware can change the status after the app logged it, and a 304 hides the body. | Compare the response size per call with the size of a known empty response; confirm the empty size with a unit test. Case: issue #43. |
+| Healthy status, wrong body | Every app log line says 200 and the user sees nothing. In the session behind issue #43 the app log said 200 where the platform request log showed 304 for the same calls; why was not investigated. A 304 carries no body, so the status alone cannot tell you what the user got. | Compare the response size per call with the size of a known empty response; confirm the empty size with a unit test. Case: issue #43. |
