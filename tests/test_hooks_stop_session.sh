@@ -91,6 +91,11 @@ mkdir -p "$OTHER/nopolicy/sub"; (cd "$OTHER/nopolicy" && git init -q)
   && ok "repo without a policy: one warn-only line" || bad "repo without a policy: one warn-only line"
 ctx "$OTHER" | grep -q "no verification policy" && bad "not a repo: no warn-only line" \
   || ok "not a repo: no warn-only line"
+ctx "$R" | grep -q "define terms at first use.*Pages and explanations" \
+  && grep -q "^## Pages and explanations" "$ROOT/docs/WRITING.md" \
+  && ok "SessionStart points at the reader-first section" \
+  || bad "SessionStart points at the reader-first section"
+
 printf 'garbage' | python3 "$SESSION" >/dev/null 2>&1 && ok "SessionStart tolerates any stdin" \
   || bad "SessionStart tolerates any stdin"
 

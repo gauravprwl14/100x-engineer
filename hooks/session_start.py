@@ -55,8 +55,9 @@ def main(payload=None):
         "`100x verified` in repositories that configure .claude/verification-policy.json.",
         "Generated docs: summary first, Contents table on long files, INDEX.md for "
         "multi-file output — see OPERATING-MODEL §9.",
-        "Chat answers: the first sentence is the answer, not a heading; keep paragraphs "
-        "to 3 lines — see docs/WRITING.md.",
+        "Chat answers: the first sentence is the answer; paragraphs 3 lines. Explaining: "
+        "define terms at first use, give one concrete example, end with the ask and the "
+        "limits — docs/WRITING.md, Pages and explanations.",
         "Choosing how to build: when a task has more than one standard approach, use what "
         "the project already has (an existing mechanism, a deploy note, a stated constraint) "
         "and the smallest option that fits; in the final message, say what you chose, the "
