@@ -1,0 +1,6 @@
+- Symptom: The page is slow for one tenant.
+- **Reproduced:** not attempted because production data is needed and is not reachable from here
+- Layers: client traced, server not traced
+- Second signal: tracing spans show 4 s in the upstream call; cannot show which query
+- Disproof tried: a local run with the same page size is fast, so our slicing is not the cause
+- Confidence: medium. Blind spots: the upstream's database plan.

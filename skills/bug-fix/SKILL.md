@@ -1,9 +1,9 @@
 ---
 name: bug-fix
 description: >
-  Fix a bug, crash, regression, wrong output or failing test: reproduce first, commit the
-  failing test, fix the narrowest thing, grep for sibling bugs. Not for an unexplained outage (→
-  root-cause-analysis).
+  Fix a bug, crash, regression, wrong output or failing test, or triage a report before naming a
+  cause: reproduce first, commit the failing test, fix the narrowest thing, grep for siblings.
+  Not for an unexplained outage (→ root-cause-analysis).
 ---
 
 # Bug fix
@@ -20,7 +20,8 @@ that loop, applied to any bug, not just fuzzer-found ones.
 ## Trigger
 
 **Fire when:** a crash, a wrong output, a regression, or a failing test needs to be
-fixed. The change is corrective, not additive.
+fixed, or a report is being triaged and you are about to say whose bug it is or what
+caused it. The change is corrective, not additive.
 
 **Do not fire when:** you are writing new behavior (`feature-planning` instead), or
 the cause is already root-caused by a completed `root-cause-analysis` record — then
@@ -65,6 +66,17 @@ you are just doing step 2 onward, with the mechanism already known.
    it is the actual deliverable of the fix, not scratch work that outlived its use.
    *Enforced by:* `100x bloat_check --only focused-tests`
 
+8. Before you name a cause, fill the diagnosis ledger
+   ([references/diagnosis.md](references/diagnosis.md)): reproduced yes, no, or not
+   attempted because; every layer on the data path traced with what it can do to the
+   result; a second signal when the first says healthy; whether your own side can produce
+   the symptom.
+   *Enforced by:* `100x bug_ledger lint <ledger>`
+
+9. A message that states a cause ("likely", "setup issue", "not our bug") goes out with the
+   ledger filled, or with its gap stated ("not reproduced; cannot see the upstream logs").
+   *Enforced by:* `100x bug_ledger gate --ledger <ledger> <message>`
+
 ## Verify
 
 ```bash
@@ -93,7 +105,13 @@ pytest tests/test_bug.py::test_repro -x      # now exits 0
 # 5. sibling check — same class of bug elsewhere in the codebase
 grep -rn "<pattern that caused this>" --include="*.ts" .
 
-# 6. if the cause isn't obvious from inspection, bisect for it
+# 6. before naming a cause: the ledger, then the outgoing message against it
+100x bug_ledger new > ledger.md            # fill it while you diagnose
+100x bug_ledger lint ledger.md             # lists each empty line
+100x bug_ledger gate --ledger ledger.md reply.md   # flags a cause claim over an empty line
+#   ~0.1s each, advisory; add --strict to exit 1
+
+# 7. if the cause isn't obvious from inspection, bisect for it
 git bisect start
 git bisect bad HEAD
 git bisect good <last-known-good-sha>
@@ -117,11 +135,18 @@ This skill rejects:
 - **Deleting or skipping the regression test later** ("it's flaky", "not needed
   anymore") — `bloat_check.py --only focused-tests` catches `.only`/`.skip` directly;
   deletion itself shows up as a test-file removal in the next diff review.
+- **A cause named from one signal.** A 200 in the log read as "the service did its job",
+  with evidence collected only for the first theory and the client's end-of-list rule never
+  read. Rules 8 and 9 make the writer list the layers and the second signal first.
 - **Fixing the first plausible cause found**, without checking whether the same
   pattern exists elsewhere — a sibling bug shipped the same week as this fix is the
   single most demoralizing outcome of a bug-fix pass.
 
 **Honest limitations:**
+- `bug_ledger.py` checks that each ledger line is filled, never that it is true. Its
+  cause-claim and gap words are English and a heuristic: a paraphrase or another language
+  passes, and a gap sentence anywhere in a paragraph clears that whole paragraph. It is
+  advisory until a hook runs it; nothing here makes anyone fill the ledger.
 - Nothing here proves the test asserts the *right* thing — only that it existed,
   failed before the fix, and passes after. A weak assertion (loose equality, no
   error-message check) passes trivially; that is `bloat_check.py`'s assertionless-test
@@ -169,5 +194,8 @@ has looked at yet.
   `SOURCE: original`.
 - Rule ordering (reproduce, commit a failing test, narrowest fix, sibling grep,
   permanent test) is this skill's own synthesis of the above sources: `SOURCE: original`.
+- The ledger and the message check (rules 8 and 9), the diagnosis steps and the two bug
+  classes: `SOURCE: original`, from the session recorded in issue #43 (a list screen read as
+  healthy because every request logged 200). Prior art for rule 1 stays as cited above.
 - The violated-assumption check (rule 3) reuses `decide.py trace`/`verify` from
   `skills/decision-records/SKILL.md` rather than reimplementing assumption tracking here.
