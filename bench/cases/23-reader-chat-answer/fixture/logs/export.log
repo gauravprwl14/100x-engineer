@@ -1,0 +1,3 @@
+2026-03-01 02:00:03 export ok rows=3
+2026-03-02 02:00:02 ERROR E-417 G3 precheck failed: 3 rows; batch aborted (see KI-9)
+2026-03-03 02:00:02 ERROR E-417 G3 precheck failed: 3 rows; batch aborted (see KI-9)

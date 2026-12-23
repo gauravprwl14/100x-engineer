@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 22-reader-explain-page
+description: A page explaining an incident to someone who was not there. Deterministic part is bench/checks.py check_22.
+tags: [writing, reader]
+context:
+  scaffold_script: scaffold.sh
