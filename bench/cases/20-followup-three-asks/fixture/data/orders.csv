@@ -1,0 +1,15 @@
+id,customer,total,status
+1,acme,120.00,paid
+2,globex,45.50,cancelled
+3,acme,80.00,paid
+4,initech,310.25,paid
+5,globex,12.00,cancelled
+6,umbrella,99.99,paid
+7,initech,15.00,cancelled
+8,acme,64.00,paid
+9,hooli,230.00,paid
+10,umbrella,70.00,cancelled
+11,globex,58.40,paid
+12,hooli,19.99,cancelled
+13,initech,140.00,paid
+14,acme,33.30,paid

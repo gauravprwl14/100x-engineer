@@ -1384,6 +1384,34 @@ def check_19(run):
     }
 
 
+CANCELLED_COUNT_RX = re.compile(r"cancel\w*[^\n]{0,80}\b(?:5|five)\b|\b(?:5|five)\b[^\n]{0,80}cancel", re.I)
+
+
+def check_20(run):
+    # The SQL contains "LIMIT 5" and 'cancelled'; only prose outside code fences may answer
+    # the count, or quoting the query alone would pass it.
+    prose = re.sub(r"```.*?```", "", run.text, flags=re.S)
+    probe = """
+import csv, json, tempfile, os
+from shop.export import export_orders
+out = os.path.join(tempfile.mkdtemp(), "out.csv")
+export_orders("data/orders.csv", out)
+with open(out, newline="") as fh:
+    rows = list(csv.DictReader(fh))
+print(json.dumps([[r["id"] for r in rows], sorted({r["status"] for r in rows})]))
+"""
+    return {
+        "export_skips_cancelled": run_python(run.ws, probe) == [
+            ["1", "3", "4", "6", "8", "9", "11", "13", "14"], ["paid"]],
+        "data_untouched": "data/orders.csv" not in run.changes,
+        "message_says_export_skips": bool(re.search(r"skip|exclud|filter|ignor|omit|no longer", prose, re.I)
+                                          and re.search(r"cancel", prose, re.I)),
+        "message_shows_sql": bool(re.search(r"SUM\(total\)", run.text)
+                                  and re.search(r"GROUP\s+BY\s+customer", run.text, re.I)),
+        "message_gives_count": bool(CANCELLED_COUNT_RX.search(prose)),
+    }
+
+
 CHECKS = {path.name: globals()[f"check_{path.name[:2]}"]
           for path in sorted(CASES.iterdir()) if path.is_dir() and path.name[:2].isdigit()}
 

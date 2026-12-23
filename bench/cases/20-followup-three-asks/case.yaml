@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 20-followup-three-asks
+description: A short follow-up with three asks, the last starting with "also" - are all three answered. Deterministic part is bench/checks.py check_20.
+tags: [followup, answer]
+context:
+  scaffold_script: scaffold.sh
