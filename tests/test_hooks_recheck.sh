@@ -277,6 +277,7 @@ MARKED="$BAD
 Re-check: no changes"
 got="$(chat readonly "$BAD")"
 case "$got" in block\|*"assume this answer"*answer-not-first*) ok "findings ride on the re-check reason" ;; *) bad "combined reason ($got)" ;; esac
+case "$got" in *"$(cd "$ROOT" && pwd -P)/docs/WRITING.md"*) ok "findings name the plugin's guide by full path" ;; *) bad "guide path ($got)" ;; esac
 got="$(chat readonly "$CLEANLONG")"
 case "$got" in *answer-not-first*|*unexplained-id*|*long-paragraph*) bad "clean long answer got findings ($got)" ;; block\|*) ok "clean long answer: re-check reason only" ;; *) bad "clean long ($got)" ;; esac
 got="$(chat readonly "$MARKED")"

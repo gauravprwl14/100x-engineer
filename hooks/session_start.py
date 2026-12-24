@@ -57,7 +57,7 @@ def main(payload=None):
         "multi-file output — see OPERATING-MODEL §9.",
         "Chat answers: the first sentence is the answer; paragraphs 3 lines; replies and "
         "comments stay short. Only for a page or a requested explanation, follow "
-        "docs/WRITING.md, Pages and explanations.",
+        f"{root}/docs/WRITING.md, Pages and explanations.",
         "Choosing how to build: when a task has more than one standard approach, use what "
         "the project already has (an existing mechanism, a deploy note, a stated constraint) "
         "and the smallest option that fits; in the final message, say what you chose, the "

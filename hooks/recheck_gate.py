@@ -277,7 +277,8 @@ def main():
     found = chat_findings(final, min_chars) \
         if wanted and payload.get("hook_event_name") != "SubagentStop" else []
     if found:
-        parts.append("Writing check on your answer (docs/WRITING.md): fix what is right, "
+        guide = pathlib.Path(__file__).resolve().parent.parent / "docs" / "WRITING.md"
+        parts.append(f"Writing check on your answer ({guide}): fix what is right, "
                      "ignore what is wrong.\n" + "\n".join(found))
     reason = "\n\n".join(p for p in parts if p)
     return {"decision": "block", "reason": reason} if reason else {}
