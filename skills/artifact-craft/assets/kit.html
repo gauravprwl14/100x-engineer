@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artifact parts kit</title>
+<style>
+:root{--bg:#fbfaf7;--card:#fff;--ink:#1d2329;--muted:#56616b;--line:#d9d5cc;--accent:#14604a;--tint:#e6f1ec;--focus:#b35c00}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14181b;--card:#1c2226;--ink:#e8e6e1;--muted:#a3adb5;--line:#333c43;--accent:#6fcbab;--tint:#1b302a;--focus:#ffb454}}
+:root[data-theme=dark]{--bg:#14181b;--card:#1c2226;--ink:#e8e6e1;--muted:#a3adb5;--line:#333c43;--accent:#6fcbab;--tint:#1b302a;--focus:#ffb454}
+*{box-sizing:border-box}
+html{scroll-padding-top:4.5rem}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}.step,.tile{transition:background-color .2s,border-color .2s}}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,sans-serif;overflow-wrap:break-word}
+main{max-width:46rem;margin:0 auto;padding:1rem}
+h1{font-size:1.6rem;line-height:1.25}h2{font-size:1.2rem;margin-top:2.5rem}h3{font-size:1rem;margin:0 0 .25rem}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.answer{background:var(--tint);border-left:4px solid var(--accent);border-radius:6px;padding:.75rem 1rem;font-size:1.1rem}
+.tiles,.pair{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));padding:0;list-style:none}
+.tile,.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.75rem 1rem}
+.tile strong{display:block;font-size:1.8rem;font-variant-numeric:tabular-nums}
+.tile span,.note{color:var(--muted);font-size:.9rem}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav ul{display:flex;gap:1rem;overflow-x:auto;max-width:46rem;margin:0 auto;padding:.75rem 1rem;list-style:none;white-space:nowrap}
+.controls{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:.5rem 1rem;min-height:2.75rem;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.pill{display:inline-block;font-size:.75rem;font-weight:600;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:0 .5rem;margin-left:.35rem}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:.35rem .45rem;font-size:.85rem;text-align:left;vertical-align:top}
+.steps{padding-left:1.5rem}.step{border:1px solid transparent;border-radius:6px;padding:.35rem .6rem}
+.step[aria-current=step]{border-color:var(--accent);background:var(--tint)}
+summary{cursor:pointer;padding:.5rem 0;font-weight:600}
+.term{position:relative;display:inline-block}
+.term button{border:0;border-bottom:1px dashed var(--accent);border-radius:0;background:none;padding:0;min-height:0}
+.term dfn{font-style:normal}
+.term [role=tooltip]{position:absolute;left:0;top:100%;z-index:3;width:14rem;max-width:70vw;background:var(--ink);color:var(--bg);border-radius:6px;padding:.5rem .75rem;font-size:.85rem;display:none}
+.term:hover [role=tooltip],.term:focus-within [role=tooltip]{display:block}
+.term.closed [role=tooltip]{display:none}
+.js-only{display:none}.js .js-only{display:flex}
+[hidden]{display:none!important}
+@media print{nav,.controls{display:none!important}[data-panel][hidden]{display:block!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><ul>
+<li><a href="#numbers">Numbers</a></li>
+<li><a href="#options">Options</a></li>
+<li><a href="#walk">One case</a></li>
+<li><a href="#change">Before and after</a></li>
+<li><a href="#predict">Predict</a></li>
+</ul></nav>
+<main>
+<h1>Why refunds arrive late</h1>
+<!-- answer block: the verdict, in the reader's words, before anything else -->
+<p class="answer">Refunds are late because one worker handles them all. Add workers on the existing <span class="term"><button type="button" aria-describedby="tip-queue"><dfn>queue</dfn></button><span role="tooltip" id="tip-queue">A waiting line of jobs, handled in the order they arrived.</span></span>. All figures here are invented sample data.</p>
+
+<h2 id="numbers">Key numbers</h2>
+<ul class="tiles">
+<li class="tile"><strong>9 min</strong><span>longest wait today</span></li>
+<li class="tile"><strong>1</strong><span>worker on refunds</span></li>
+<li class="tile"><strong>40 s</strong><span>to send one refund</span></li>
+</ul>
+
+<h2 id="options">Options</h2>
+<div data-switch="option">
+<div class="controls js-only" role="group" aria-label="Show option">
+<button type="button" data-show="a" aria-pressed="true">A. More workers <span class="pill">Recommended</span></button>
+<button type="button" data-show="b" aria-pressed="false">B. Faster sending</button>
+</div>
+<div class="panel" data-panel="a"><h3>A. More workers <span class="pill">Recommended</span></h3><p>Run four workers. No new parts, and it can be undone by setting the number back to one.</p></div>
+<div class="panel" data-panel="b"><h3>B. Faster sending</h3><p>Send refunds in batches. Faster per refund, but a failed batch is harder to retry.</p></div>
+</div>
+<div class="scroll"><table>
+<caption class="note">Both options at a glance</caption>
+<tr><th scope="col">Option</th><th scope="col">For</th><th scope="col">Against</th></tr>
+<tr><th scope="row">A (Recommended)</th><td>Small, reversible</td><td>Uses more connections</td></tr>
+<tr><th scope="row">B</th><td>Batches, fewer calls</td><td>Harder retries</td></tr>
+</table></div>
+
+<h2 id="walk">One case: order 1042</h2>
+<div data-stepper>
+<ol class="steps" tabindex="0" aria-label="Steps for order 1042">
+<li class="step">09:00, the buyer asks for a refund on order 1042.</li>
+<li class="step">The job joins the line behind 13 others.</li>
+<li class="step">The single worker reaches it at about 09:09.</li>
+<li class="step">The money is sent 40 seconds later.</li>
+</ol>
+<div class="controls js-only">
+<button type="button" data-step="-1">Previous step</button>
+<button type="button" data-step="1">Next step</button>
+<span class="note" aria-live="polite"></span>
+</div>
+</div>
+
+<h2 id="change">Before and after</h2>
+<div data-switch="view">
+<div class="controls js-only" role="group" aria-label="Show view">
+<button type="button" data-show="all" aria-pressed="true">Both</button>
+<button type="button" data-show="before" aria-pressed="false">Before</button>
+<button type="button" data-show="after" aria-pressed="false">After</button>
+</div>
+<div class="pair">
+<div class="panel" data-panel="before"><h3>Before</h3><p>14 jobs, 1 worker: the last waits about 9 minutes.</p></div>
+<div class="panel" data-panel="after"><h3>After</h3><p>14 jobs, 4 workers: the last waits about 2 minutes.</p></div>
+</div>
+</div>
+
+<h2 id="predict">Predict, then check</h2>
+<p>With eight workers, is the longest wait half of the four-worker wait?</p>
+<details class="panel"><summary>I have my guess, show the answer</summary>
+<p>Not quite. With 14 jobs and 8 workers the last job waits one round, 40 seconds, down from 2 minutes. Waits fall in whole rounds.</p></details>
+</main>
+<script>
+document.documentElement.classList.add('js');
+document.querySelectorAll('[data-switch]').forEach(function (box) {
+  var buttons = box.querySelectorAll('[data-show]');
+  function show(id) {
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.show === id)); });
+    box.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = id !== 'all' && p.dataset.panel !== id; });
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.show); }); });
+  show(box.querySelector('[aria-pressed=true]').dataset.show);
+});
+document.querySelectorAll('[data-stepper]').forEach(function (box) {
+  var steps = box.querySelectorAll('.step'), moves = box.querySelectorAll('[data-step]');
+  var status = box.querySelector('[aria-live]'), at = 0;
+  function go(to) {
+    at = Math.max(0, Math.min(steps.length - 1, to));
+    steps.forEach(function (s, i) { if (i === at) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current'); });
+    status.textContent = 'Step ' + (at + 1) + ' of ' + steps.length;
+    moves[0].disabled = at === 0;
+    moves[1].disabled = at === steps.length - 1;
+  }
+  moves.forEach(function (b) { b.addEventListener('click', function () { go(at + Number(b.dataset.step)); }); });
+  box.querySelector('.steps').addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'ArrowLeft') go(at - 1); else return;
+    e.preventDefault();
+  });
+  go(0);
+});
+var terms = document.querySelectorAll('.term');
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') terms.forEach(function (t) { t.classList.add('closed'); });
+});
+terms.forEach(function (t) {
+  var tip = t.querySelector('[role=tooltip]');
+  function place() {
+    tip.style.left = '0px';
+    var over = tip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (over > 0) tip.style.left = -over + 'px';
+  }
+  ['focusin', 'mouseenter'].forEach(function (n) { t.addEventListener(n, place); });
+  ['focusout', 'mouseleave'].forEach(function (n) { t.addEventListener(n, function () { t.classList.remove('closed'); }); });
+});
+</script>
+</body>
+</html>

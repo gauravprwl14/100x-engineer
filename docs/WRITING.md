@@ -98,8 +98,25 @@ Enforced by `hooks/closing_report.py` on answers of 800+ characters in such turn
 | commit message | Conventional Commits `<type>(<scope>): <imperative summary>`; body says why in 1–3 lines, then `Closes #N` (conventional-commits/conventionalcommits.org@master:content/v1.0.0/index.md) | `long-paragraph`, review |
 | reply to a review comment | `Done in <sha>: <what changed>; covered by <test>.` or `Kept: <measured reason> (<evidence>). Follow-up: #<issue>.` | `reply-fixed-no-sha` |
 | docs, specs, READMEs, reports | a 2–5 line answer or summary table first; long-doc index rules are OPERATING-MODEL §9 | `summary-first` |
-| chat answer | the answer in the first sentence, then only what the reader acts on | `long-paragraph`, `filler-phrase` |
+| chat answer | the answer in the first sentence, then only what the reader acts on | `long-paragraph`, `filler-phrase`, `answer-not-first`, `unexplained-id` |
 | inline code comment | why, not what, in 1–2 lines; link the issue or decision instead of narrating (`code-craft` rule 10) | `code-comment-narration` |
+
+## Pages and explanations
+
+For anything that teaches a reader something new: an explanation in chat, PR text that explains a mechanism, an explainer page. Evidence and its limits: `research/40-findings-reader-first-writing.md`.
+
+| # | rule | enforced by |
+|---|---|---|
+| 1 | The first sentence, and the first screen, state the verdict | `summary-first`, review |
+| 2 | A heading states what the section found (`Retries cause the double charge`, not `Analysis`) | review |
+| 3 | Define each term in plain words where it first appears | review |
+| 4 | Introduce about four new ideas per screen at most; group or split the rest (a heuristic, not a measured limit) | review |
+| 5 | A number that carries the point gets a comparison or a picture (`4 s, up from 1 s`) | review |
+| 6 | Explaining a mechanism takes one worked example with a named case, followed start to end | review |
+| 7 | Every visual teaches something the reader needs; delete decoration | review |
+| 8 | End with the decision or ask, then what was not verified | review |
+| 9 | A page longer than about three screens has a contents list or section links | `check_index` (repo docs), review |
+| 10 | Put expert detail in a later or collapsed layer, so a newcomer can stop before it and an expert can jump to it | review |
 
 ## One vocabulary map
 

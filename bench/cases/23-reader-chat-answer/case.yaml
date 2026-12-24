@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 23-reader-chat-answer
+description: A why-is-it-failing question whose files use internal ids. Deterministic part is bench/checks.py check_23.
+tags: [writing, reader]
+context:
+  scaffold_script: scaffold.sh

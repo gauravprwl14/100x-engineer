@@ -1,0 +1,6 @@
+09:00:00 tally_run item=signed-print shadow=12 live=12
+09:00:04 accept order=1001 item=signed-print shadow=12 live=11
+09:04:51 accept order=1013 item=signed-print shadow=12 live=-1
+09:13:30 accept order=1037 item=signed-print shadow=12 live=-25
+09:15:00 tally_run item=signed-print shadow=0 live=-25
+09:15:02 refuse order=1038 item=signed-print shadow=0

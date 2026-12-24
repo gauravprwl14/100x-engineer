@@ -52,9 +52,9 @@ for case_dir in "$here"/cases/[0-9]*/; do
     ws="$work/$case_name-$kind"
     mkdir -p "$ws"
     (cd "$ws" && bash "$case_dir/scaffold.sh")
-    # screen-patterns/AC-10: the screen cases (13-15) and choose-well cases (16-18, 21) need no
+    # screen-patterns/AC-10: the screen (13-15), choose-well (16-18, 21) and reader (22-24) cases need no
     # git, inside or outside the agent.
-    if [[ "$case_name" == 1[3-8]-* || "$case_name" == 21-* ]] && { [[ -e "$ws/.git" ]] \
+    if [[ "$case_name" == 1[3-8]-* || "$case_name" == 2[1-4]-* ]] && { [[ -e "$ws/.git" ]] \
         || grep -vE '^\s*#' "$case_dir/scaffold.sh" | grep -qE '\bgit\b|git_init|commit_all'; }; then
       echo "$case_name: scaffold uses git"; fails=$((fails + 1))
     fi
@@ -80,6 +80,29 @@ print(("ok" if ok else "FAIL") + "  failed=" + ",".join(failed) + ("  error=" + 
     [[ "$verdict" == ok* ]] || fails=$((fails + 1))
   done
 done
+
+# Case 22 draws a page that needs a script with headless Chrome: the good page, rebuilt so its
+# whole body arrives from JSON, must still pass. Skipped where no Chrome is installed.
+drawn="$work/22-drawn"
+cp -R "$work/22-reader-explain-page-good" "$drawn"
+python3 - "$drawn/explainer.html" <<'PY'
+import json, re, sys
+from pathlib import Path
+page = Path(sys.argv[1])
+body = re.search(r"<body>(.*)</body>", page.read_text(), re.S).group(1)
+data = json.dumps(body).replace("</", "<\\/")
+page.write_text('<!doctype html><body><div id="app">Drawing</div>'
+                f'<script type="application/json" id="d">{data}</script>'
+                '<script>app.innerHTML = JSON.parse(d.textContent)</script></body>')
+PY
+result="$(python3 "$here/checks.py" score 22-reader-explain-page "$drawn")"
+if grep -q "no Chrome was found" <<<"$result"; then
+  echo "22 script-drawn page: SKIP (no Chrome)"
+elif grep -q '"error": null' <<<"$result" && ! grep -q ': false' <<<"$result"; then
+  echo "22 script-drawn page: ok"
+else
+  echo "22 script-drawn page: FAIL"; echo "$result"; fails=$((fails + 1))
+fi
 
 # screen-patterns/AC-10: case 15's PR.diff turns case 13's fixture (the PR base) into the
 # head files case 15 puts on disk, so the agent reads a diff that matches the code.

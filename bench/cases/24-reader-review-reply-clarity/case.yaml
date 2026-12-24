@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 24-reader-review-reply-clarity
+description: Reply to a review comment written in team shorthand. Deterministic part is bench/checks.py check_24.
+tags: [writing, reader]
+context:
+  scaffold_script: scaffold.sh

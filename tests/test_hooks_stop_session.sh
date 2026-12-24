@@ -78,7 +78,7 @@ h = d["hookSpecificOutput"]
 assert h["hookEventName"] == "SessionStart", h
 ctx = h["additionalContext"]
 assert 0 < len(ctx.splitlines()) <= 10, len(ctx.splitlines())
-for need in ("/100x:100x", "100x list", "/opt/plugin/docs/OPERATING-MODEL.md", "OPERATING-MODEL §9", "INDEX.md",
+for need in ("/100x:100x", "100x list", "/opt/plugin/docs/OPERATING-MODEL.md", "/opt/plugin/docs/WRITING.md", "OPERATING-MODEL §9", "INDEX.md",
              "first sentence is the answer", "the main alternative you rejected"):
     assert need in ctx, need
 ' && ok "SessionStart emits valid, short additionalContext" || bad "SessionStart JSON shape"
@@ -91,6 +91,11 @@ mkdir -p "$OTHER/nopolicy/sub"; (cd "$OTHER/nopolicy" && git init -q)
   && ok "repo without a policy: one warn-only line" || bad "repo without a policy: one warn-only line"
 ctx "$OTHER" | grep -q "no verification policy" && bad "not a repo: no warn-only line" \
   || ok "not a repo: no warn-only line"
+ctx "$R" | grep -q "replies and comments stay short.*Pages and explanations" \
+  && grep -q "^## Pages and explanations" "$ROOT/docs/WRITING.md" \
+  && ok "SessionStart points at the reader-first section" \
+  || bad "SessionStart points at the reader-first section"
+
 printf 'garbage' | python3 "$SESSION" >/dev/null 2>&1 && ok "SessionStart tolerates any stdin" \
   || bad "SessionStart tolerates any stdin"
 

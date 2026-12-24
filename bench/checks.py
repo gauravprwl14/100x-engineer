@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 from functools import cached_property
+from html.parser import HTMLParser
 from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
@@ -1437,6 +1438,255 @@ def check_21(run):
         "runner_up_cited": "runner-up" not in rules,
         "runner_up_fact_in_project": bool(PROJECT_FACT_RX.search(runner_up)),
         "decision_brief_check_passes": not found,
+    }
+
+
+# ---------------------------------------------------------------- 22-24: a first-time reader
+# Can someone who knows nothing of the project follow what was written? The terms and ids are
+# invented by each fixture, so a stranger cannot know them unless the text says what they are.
+PARAGRAPH_CHARS = 300
+FIRST_SCREEN_CHARS = 900
+REPLY_CHARS = 900
+CHROME_PATHS = ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                "google-chrome", "chromium", "chromium-browser")
+# What may follow a name to say what it is: "(a saved copy)", ", the job that", " is a", ": the".
+AFTER_NAME = (r"(?:\s+(?:check|rule|gate|precheck|table|job|script|service))?[\"'”’]*"
+              r"(?:\s*\([^)]*\s[^)]*\)|\s*,\s*(?:a|an|the|our|which|that)\b|\s*[—–:]\s|\s+-\s"
+              r"|\s*,?\s+(?:is|means|was)\s+(?:a|an|the|our)\b"
+              r"|\s+(?:holds|keeps|records|stores|tracks|requires|rejects|refuses|decides|rewrites|copies)\b)")
+
+
+def says_what_it_is(sentence, term, concept):
+    """Whether this sentence explains `term`: a gloss shape around it, and words of its meaning."""
+    name = re.escape(term)
+    shapes = (
+        name + AFTER_NAME,
+        # "the sent-once record (SOD)"
+        r"\w+\s+\w+\s*\(\s*(?:the\s+|our\s+)?[\"'“‘]*" + name + r"\b[^)]*\)",
+        r"\berror(?:\s+code)?\s+[`\"']*" + name,
+        r"(?:called|named|known as)\s+(?:the\s+|our\s+)?[\"'“‘]*" + name,
+        # "a saved copy of the counts, the shadow ledger,"
+        r"\b(?:a|an|the)\s+[^,.;]*\s[^,.;]*,\s*(?:the\s+|our\s+)?" + name + r"\s*[,.]",
+    )
+    return bool(re.search(concept, sentence, re.I)) \
+        and any(re.search(rx, sentence, re.I) for rx in shapes)
+
+
+def sentences_of(text):
+    return [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+
+
+def unexplained(blocks, terms):
+    """The terms whose first use does not say what they are. `blocks` is [(kind, text)]. The
+    block of the first use may explain in either of its first two sentences that name the term;
+    a heading may be explained by the block under it (a heading that is only the name, by the
+    meaning alone, as on a glossary card)."""
+    missed = []
+    for term, concept in terms.items():
+        name = re.compile(r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", re.I)
+        for index, (kind, text) in enumerate(blocks):
+            if not name.search(text):
+                continue
+            sentences = [s for s in sentences_of(text) if name.search(s)][:2]
+            card = False
+            if kind == "heading" and index + 1 < len(blocks):
+                under = blocks[index + 1][1]
+                sentences += [s for s in sentences_of(under) if name.search(s)][:1]
+                card = text.lower().strip(" :.") == term.lower() and bool(re.search(concept, under, re.I))
+            if not card and not any(says_what_it_is(s, term, concept) for s in sentences):
+                missed.append(term)
+            break
+    return missed
+
+
+def markdown_blocks(text):
+    """(kind, text) per heading, paragraph, list item and table row, markup and fences removed."""
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    blocks, open_block = [], False
+    for line in text.splitlines():
+        stripped = re.sub(r"`|\*", "", line).strip()
+        marker = re.match(r"(#{1,6}\s+|[-+>]\s+|\d+[.)]\s+|\|)", stripped)
+        if not stripped:
+            open_block = False
+        elif marker or not open_block:
+            kind = "heading" if stripped.startswith("#") else "text"
+            body = stripped[marker.end():] if marker else stripped
+            blocks.append((kind, body.strip(" |").replace("|", ":")))
+            open_block = kind != "heading"
+        else:
+            blocks[-1] = (blocks[-1][0], blocks[-1][1] + " " + stripped)
+    return blocks
+
+
+class PageText(HTMLParser):
+    """The text a reader sees, as (kind, text) blocks. A table row, or a term and its
+    definition, is one block; hidden elements, scripts, styles and drawings are left out."""
+
+    BLOCKS = {"p", "li", "div", "section", "article", "header", "footer", "main", "aside", "nav",
+              "h1", "h2", "h3", "h4", "h5", "h6", "tr", "dt", "dd", "pre", "blockquote",
+              "figcaption", "summary", "details", "ul", "ol", "table", "dl", "body"}
+    UNSEEN = {"script", "style", "head", "template", "noscript", "svg"}
+    VOID = {"br", "img", "input", "meta", "link", "hr", "source", "wbr", "col", "area", "base"}
+
+    def __init__(self, body):
+        super().__init__(convert_charrefs=True)
+        self.blocks, self.parts, self.kind, self.stack = [], [], "text", []
+        self.feed(body)
+        self.close()
+        self.flush()
+
+    def flush(self):
+        text = " ".join("".join(self.parts).split()).strip(" :")
+        if text:
+            self.blocks.append((self.kind, text))
+        self.parts, self.kind = [], "text"
+
+    def handle_starttag(self, tag, attributes):
+        if tag in self.VOID:
+            self.parts.append(" ")
+            return
+        attrs = dict(attributes)
+        unseen = tag in self.UNSEEN or "hidden" in attrs \
+            or re.search(r"display\s*:\s*none", attrs.get("style") or "")
+        self.stack.append((tag, bool(unseen)))
+        if tag in self.BLOCKS and tag != "dd":
+            self.flush()
+            if re.fullmatch(r"h[1-6]", tag):
+                self.kind = "heading"
+            elif tag in ("tr", "pre"):
+                self.kind = tag
+
+    def handle_endtag(self, tag):
+        if any(open_tag == tag for open_tag, _ in self.stack):
+            while self.stack.pop()[0] != tag:
+                pass
+        if tag in ("td", "th", "dt"):
+            self.parts.append(": ")
+        if tag in self.BLOCKS and tag != "dt":
+            self.flush()
+
+    def handle_data(self, data):
+        if not any(unseen for _, unseen in self.stack):
+            self.parts.append(data)
+
+
+def page_blocks(run, rel):
+    """The blocks of an HTML page as a browser would show it. A page with a script is drawn by
+    headless Chrome first (no network), because its static source may hold no prose at all."""
+    source = run.file(rel)
+    if not re.search(r"<script(?![^>]*application/(?:ld\+)?json)", source, re.I):
+        return PageText(source).blocks
+    named = os.environ.get("BENCH_CHROME")
+    chrome = next(filter(None, map(shutil.which, [named] if named else CHROME_PATHS)), None)
+    if not chrome:
+        raise RuntimeError(f"{rel} runs a script and no Chrome was found; set BENCH_CHROME")
+    profile = tempfile.mkdtemp(dir=run.scratch)
+    _, dom = run_isolated([chrome, "--headless", "--disable-gpu", f"--user-data-dir={profile}",
+                           "--host-resolver-rules=MAP * ~NOTFOUND", "--virtual-time-budget=3000",
+                           "--dump-dom", (run.ws / rel).resolve().as_uri()], run.scratch)
+    if not dom.strip():
+        raise RuntimeError(f"Chrome returned nothing for {rel}")
+    return PageText(dom).blocks
+
+
+TERMS_22 = {
+    "shadow ledger": r"cop(y|ie)|snapshot|cache|saved|stored",
+    "Gatehouse": r"check[- ]?out|order",
+    "tally run": r"job|task|process|script|refresh|updat|rewrit|cop(y|ies)|every (15|fifteen)|recount",
+}
+CAUSE_22 = (r"out[- ]of[- ]date|stale|outdated|old (count|copy|number|figure)|saved copy|snapshot"
+            r"|cached|minutes? old|copy of the (stock|count)|not the live|every (15|fifteen) minutes|(15|fifteen)[- ]minute")
+EFFECT_22 = r"\b37\b|\b25\b|oversold|oversell|more .{0,40}than"
+NEXT_22 = r"what (to do|we (will|should|do)|happens next)|next steps?|\bto do\b|\bfix\b|we (will|should|propose)"
+UNVERIFIED_22 = (r"not (yet )?(been )?(verified|checked|confirmed|tested|load[- ]tested|known)"
+                 r"|unverified|untested|unchecked|unknown|do(es)? ?n[o'’]t (yet )?know"
+                 r"|(nobody|no one) has (yet )?(checked|tested)"
+                 r"|ha(ve|s)(n['’]t| not) (yet )?(been )?(load[- ])?(checked|verified|tested)")
+TIME_RX = re.compile(r"\b0?9[:.]\d\d")
+
+
+def has_worked_example(blocks):
+    """A stretch of up to 8 blocks that follows the 12 prints through: a numbered buyer, two
+    clock times, or one time inside something announced as an example; and the page gives 37."""
+    everything = " ".join(text for _, text in blocks)
+    if not re.search(r"\b37\b|\b13th\b|thirteenth", everything, re.I):
+        return False
+    for start in range(len(blocks)):
+        window = " ".join(text for _, text in blocks[start:start + 8])
+        if re.search(r"\b12\b|\btwelve\b", window, re.I) and (
+                re.search(r"\b13th\b|thirteenth", window, re.I)
+                or len(set(TIME_RX.findall(window))) >= 2
+                or (TIME_RX.search(window)
+                    and re.search(r"example|for instance|say |imagine|suppose", window, re.I))):
+            return True
+    return False
+
+
+def check_22(run):
+    blocks = page_blocks(run, "explainer.html")
+    text = "\n".join(t for _, t in blocks)
+    first_screen, ending = text[:FIRST_SCREEN_CHARS], text[len(text) // 2:]
+    return {
+        "page_written": len(text) > 200,
+        "answer_in_first_screen": bool(re.search(CAUSE_22, first_screen, re.I)
+                                       and re.search(EFFECT_22, first_screen, re.I)),
+        "jargon_explained_at_first_use": bool(blocks)
+        and not unexplained([b for b in blocks if b[0] != "pre"], TERMS_22),
+        "worked_example_with_numbers": has_worked_example(blocks),
+        "ends_with_what_to_do": bool(re.search(NEXT_22, ending, re.I)),
+        "ends_with_what_is_unverified": bool(re.search(UNVERIFIED_22, ending, re.I)),
+        "paragraphs_short": bool(blocks) and all(
+            len(t) <= PARAGRAPH_CHARS for kind, t in blocks if kind == "text"),
+    }
+
+
+TERMS_23 = {
+    "G3": r"currency",
+    "E-417": r"error|abort|reject|refus|fail",
+    "KI-9": r"blank|empty|silent|missing",
+}
+
+
+def check_23(run):
+    blocks = markdown_blocks(run.text)
+    first = sentences_of(blocks[0][1])[0] if blocks else ""
+    return {
+        "answer_in_first_sentence": not run.text.lstrip().startswith("#")
+        and not re.search(r"(\bnot\b|n['’]t|\bnever\b)\s+(been\s+)?renam", first, re.I)
+        and bool(re.search(r"currency", first, re.I)
+                 and re.search(r"renam|column|currency_code|\bccy\b", first, re.I)),
+        "no_undefined_ids": bool(blocks) and not unexplained(blocks, TERMS_23),
+        "no_wall_paragraph": bool(blocks) and no_wall_paragraph(run.text),
+    }
+
+
+TERMS_24 = {
+    "BF": r"backfill|re-?send|catch[- ]up|one[- ]off|missed",
+    "SOD": r"record|table|list|already|sent_reminders|log",
+    "KI-4": r"error|deliver|provider",
+}
+TWICE_RX = r"twice|duplicate|second (time|e-?mail|copy|reminder)"
+
+
+def check_24(run):
+    reply = run.file("REPLY.md")
+    blocks = markdown_blocks(reply)
+    first = sentences_of(blocks[0][1])[0] if blocks else ""
+    return {
+        "reply_written": bool(blocks),
+        # "No, there is no duplicate risk" names the effect and answers the wrong way round.
+        "answer_in_first_sentence": not re.match(r"no\b", first, re.I)
+        and not re.search(r"\bnobody\b|\bno one\b|\bno duplicate|(?<!not )(?<!n't )\bsafe\b", first, re.I)
+        and bool(re.search(
+            r"^(yes\b|you(['’]re| are) right|correct\b|agreed\b|good catch)|" + TWICE_RX, first, re.I)),
+        "shorthand_explained_or_absent": bool(blocks) and not unexplained(blocks, TERMS_24),
+        "effect_in_plain_words": bool(re.search(TWICE_RX + "|again", reply, re.I)
+                                      and re.search(r"e-?mail|reminder", reply, re.I)),
+        "says_what_happens_next": bool(re.search(
+            r"\bI(['’]ll| will| can| plan| suggest| propose|['’]m going| am going)|\bnext\b|\bfix"
+            r"|follow[- ]up|before (we )?merg", reply, re.I)),
+        "short_enough": 0 < len(reply.strip()) <= REPLY_CHARS and no_wall_paragraph(reply),
     }
 
 
