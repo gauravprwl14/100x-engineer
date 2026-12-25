@@ -17,7 +17,7 @@ block "done" without evidence.
 | 7 | [Where records go](#where-records-go) | the records root and its layout |
 | 8 | [The commit gate](#the-commit-gate) | modes, signed receipts and their limit, the hooks |
 | 9 | [Does it actually work?](#does-it-actually-work) | the measured numbers, and the claim it does **not** make |
-| 10 | [Tools](#tools) | the 66 command-line tools, grouped |
+| 10 | [Tools](#tools) | the 67 command-line tools, grouped |
 | 11 | [Honest limitations](#honest-limitations) | what it misses, measured not guessed |
 | 12 | [Research](#research) | the evidence every skill cites |
 | 13 | [Migrating from 0.1](#migrating-from-01) | the new install id, renamed skills and changed commands |
