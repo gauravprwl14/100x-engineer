@@ -35,10 +35,10 @@
 | 2 while writing | [test-design](test-design/SKILL.md) | Writing unit or integration tests for new or changed code — which cases: boundary values, equivalence classes, pairwise inputs, state transitions, neg | 247 |
 | 2 while writing | [ui-baseline](ui-baseline/SKILL.md) | Page, screen, form, dashboard, table or layout: responsive to 320px, looks good on mobile, loading/empty/error states, touch targets, design tokens, f | 198 |
 | 2 while writing | [web-vitals](web-vitals/SKILL.md) | Core Web Vitals — LCP, INP, CLS: hero images, web fonts, client JS and hydration, use client boundaries, lab vs field data. Not for backend latency (→ | 209 |
-| 3 before shipping | [diff-review](diff-review/SKILL.md) | Review a diff, PR or pull request — your own changes before you push, or a teammate's or agent's before you approve: authz gaps, races, speculative ab | 192 |
+| 3 before shipping | [diff-review](diff-review/SKILL.md) | Review a diff, PR or pull request — your own changes before you push, or a teammate's or agent's before you approve: authz gaps, races, speculative ab | 197 |
 | 3 before shipping | [pr-description](pr-description/SKILL.md) | PR description, pull request body, commit message or review reply: summary table, root cause, a diagram when logic changes, before/after images for UI | 177 |
 | 3 before shipping | [pr-review](pr-review/SKILL.md) | PR comments to post on GitHub or GitHub Enterprise: a PR URL becomes SHA-pinned, paste-ready comments and questions you adjust, then post as a draft o | 201 |
-| 3 before shipping | [recheck](recheck/SKILL.md) | Re-check, double-check or "are you sure" on Claude's own just-given answer or edit in this session: assume a mistake, name 3 likely faults, verify eac | 138 |
+| 3 before shipping | [recheck](recheck/SKILL.md) | Re-check, double-check or "are you sure" on Claude's own just-given answer or edit in this session: assume a mistake, name 3 likely faults, verify eac | 140 |
 | 3 before shipping | [release-rollout](release-rollout/SKILL.md) | Production deploy, rollout or release: feature flags, kill switches, canary, roll out gradually, rollback plan and triggers, migration ordering, smoke | 156 |
 | 3 before shipping | [review-gates](review-gates/SKILL.md) | PR templates, CODEOWNERS, merge queues, required checks, sign-off/DCO, AI-authored PR policy: merge machinery CI can verify, not checkbox ceremony. No | 187 |
 | 3 before shipping | [security-baseline](security-baseline/SKILL.md) | Repo security posture: SECURITY.md, dependabot or Renovate, CodeQL/Semgrep scanning, GitHub Actions pinning, vulnerability reports, persona authz test | 177 |
@@ -56,6 +56,6 @@
 | 6 meta | [session-find](session-find/SKILL.md) | Which past Claude Code session built, reviewed or explained a feature (a tagging module, a PR, a spec): search ~/.claude and ~/.cc-1 session transcrip | 96 |
 | 6 meta | [untrusted-agent-config](untrusted-agent-config/SKILL.md) | Third party repo, fork, plugin or MCP server: audit its CLAUDE.md, AGENTS.md, hooks and .mcp.json as untrusted config before you run an agent in it. N | 135 |
 | 6 meta | [work-doctor](work-doctor/SKILL.md) | Session brief not showing, wrong workstream, "is my work record backed up", "work doctor", "why didn't the hold block the push", after switching lapto | 118 |
-| 6 meta | [workspace](workspace/SKILL.md) | Multi-repo workspace, parent directory across sibling repositories, R&D spikes, worktrees, playbooks and reviews: scaffold or audit root AGENTS.md rou | 180 |
+| 6 meta | [workspace](workspace/SKILL.md) | Multi-repo workspace, parent directory across sibling repositories, R&D spikes, worktrees, playbooks and reviews: scaffold or audit root AGENTS.md rou | 189 |
 
 Phase order is the order work moves through them; see `docs/PLAYBOOK.md` for the command sequence per task.
