@@ -188,6 +188,15 @@ out="$(hook "$TMP/outside-wt" "gh pr create")"; [ "$(printf '%s' "$out" | decisi
 out="$(status "$TMP/outside-excl")"; has "a worktree of an excluded repo is excluded" "$out" "nothing required: off"
 cfg "$W" '{"small_lines": 10, "large_lines": 200}'
 
+echo "--- a stale local main"
+mkrepo "$W/stale"
+( cd "$W/stale" && git checkout -q main && A="$(git rev-parse HEAD)" && lines src/util.ts 300 && g commit -qam "main moved" \
+  && git update-ref refs/remotes/origin/main main && git checkout -q -b feat9 \
+  && git branch -qf main "$A" && lines src/tagging_service.ts 15 && g commit -qam small )
+out="$( cd "$W/stale" && python3 "$TOOL" status --base main 2>&1 )"
+has "--base main means origin/main, not a stale local main" "$out" "(light: 15 changed code lines)"
+out="$(hook "$W/stale" "gh pr create --base main --title x")"; has "the hook sizes the PR against origin/main" "$out" "15 changed code lines"
+
 echo "--- wiring"
 python3 - "$ROOT" <<'PY' && ok "hooks.json wires pre_pr_gate.py on Bash" || bad "hooks.json does not wire pre_pr_gate.py"
 import json, sys

@@ -311,6 +311,17 @@ def docs_candidates(root, files, cfg):
 
 # ---------------------------------------------------------------- record
 
+def resolve_pr_base(root, base):
+    """The ref the PR merges into. A bare name given to `gh pr create --base` means the
+    remote's branch, and the local branch of that name is often behind it, so
+    `origin/<name>` is tried first."""
+    if base and not base.startswith("origin/"):
+        remote = f"origin/{base}"
+        if _git(root, "rev-parse", "--verify", "-q", remote + "^{commit}"):
+            return remote
+    return pr_scope.resolve_base(str(root), base)
+
+
 def _head(root):
     out = _git(root, "rev-parse", "HEAD")
     return out.strip() if out else None
@@ -361,7 +372,7 @@ def evaluate(root, base=None):
         return {"state": "config-error", "message": str(e)}
     if cfg is None or cfg["mode"] == "off":
         return {"state": "off", "config": [str(u) for u in used]}
-    base_ref = pr_scope.resolve_base(str(root), base)
+    base_ref = resolve_pr_base(root, base)
     head = _head(root)
     if not base_ref or not head:
         return {"state": "no-base", "config": [str(u) for u in used],
@@ -457,7 +468,7 @@ def record(root, base, reviewed, docs_reason):
                         f"or give --docs-reason \"…\" for why they still hold")
     if problems:
         return 1, "not recorded:\n" + "\n".join(f"  - {p}" for p in problems)
-    base_ref = res["base"] if "base" in res else pr_scope.resolve_base(str(root), base)
+    base_ref = res["base"] if "base" in res else resolve_pr_base(root, base)
     data = {"version": RECORD_VERSION, "head": res["head"], "base": base_ref,
             "fork": res["fork"],
             "tier": res["tier"], "lines": res.get("lines"),
@@ -515,7 +526,7 @@ def main(argv=None):
                 cfg = load_config(root)[0] or cfg
             except ConfigError:
                 pass
-            base_ref = pr_scope.resolve_base(root, a.base)
+            base_ref = resolve_pr_base(root, a.base)
             files = numstat(root, base_ref) if base_ref else None
             res["docs"] = docs_candidates(root, files or {}, cfg)
         for d in res["docs"]:
