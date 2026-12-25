@@ -90,6 +90,7 @@ them, with a warning that says how to settle it.
 | `pr_snapshot.py` | exported head/base trees, `.diff`, `PINS.md` | `--dest` | scope: one directory; the clone only receives `git fetch` (objects and remote refs), never a checkout |
 | `pr_suggest.py` | `suggestion-checks.json`; with `--write`, `review.json` | the PR folder given | work copy in `tempfile.TemporaryDirectory()`; `--cmd` runs as argv, no shell |
 | `pre_pr.py record` | one JSON record | `100x/pre-pr-record.json` in the worktree's git directory, never the working tree | temp file then atomic replace, `O_NOFOLLOW`, a symlinked `100x/` or file is refused (`receipts.receipt_path`) |
+| `session_digest.py` (`render`, `seen --mark`) | `<YYYY-MM-DD>/<slug>.{json,md,html,card.html}`, `INDEX.md`, `index.html`, `seen.json` (plus optional `--html-out`) | `~/.config/100x/sessions/` (or `$HUNDREDX_SESSIONS_DIR` / `--store`), never a repository | `--dry-run`, schema validation, HTML/SVG escaping, temp file then atomic replace; `schema`, `seen` (without `--mark`) and `list` are read-only |
 | `workspace.py init` | `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/INDEX.md`, `research/INDEX.md`, `.gitignore`, `.100x.json` | the workspace folder given | `--dry-run`, refuses `$HOME` and `/`, never overwrites existing files, written via `safe_write_text`; `check`, `status` and `locate` are read-only |
 | everything else | nothing | — | read-only |
 
