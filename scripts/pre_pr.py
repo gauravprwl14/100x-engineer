@@ -30,7 +30,8 @@ in a shared parent must not decide what your agent skips. Keys (all optional):
     {"schema": 1, "mode": "block" | "off", "small_lines": 30, "large_lines": 400,
      "risky": ["**/migrations/**"], "docs": ["**/*.md", "docs/**"], "exclude": ["vendor"]}
 
-`*` stays inside one folder, `**` crosses folders. `risky` adds up across files, so a repo
+`*` stays inside one folder, `**` crosses folders, `?` is one character; braces and
+brackets are plain text. `risky` adds up across files, so a repo
 can add paths but never drop the workspace's; `docs` and `exclude` replace.
 `exclude` names child repos, relative to the folder holding the file, that the file does
 not apply to (third-party clones, another organisation's repos); it is not inherited.

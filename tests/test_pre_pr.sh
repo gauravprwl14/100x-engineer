@@ -201,6 +201,7 @@ echo "--- review findings on this gate"
 cfg "$W" '{"small_lines": 10, "large_lines": 200}'
 APOS="$(printf 'gh pr create --base main --title t --body "$(cat <<'"'"'EOF'"'"'\nIt'"'"'s done\nEOF\n)"')"
 out="$(hook "$H" "$APOS")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "an apostrophe in a heredoc body does not hide gh pr create" || bad "apostrophe bypass: $out"
+out="$(hook "$H" "gh pr new --title x")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "gh pr new, gh's alias for create, is denied" || bad "gh pr new passed: $out"
 out="$(hook "$H" "gh pr create --base mian --title x")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "a base that names no branch is sized against the default base" || bad "typo base passed: $out"
 out="$(hook "$H" 'gh pr create --base "$BASE" --title x')"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "an unresolved \$BASE does not switch the gate off" || bad "\$BASE passed: $out"
 out="$(hook "$H" 'gh pr create --title "x -B HEAD"')"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "-B inside a quoted title is not read as a base" || bad "quoted -B read as a base: $out"

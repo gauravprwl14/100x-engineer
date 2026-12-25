@@ -23,7 +23,8 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))      # last, so it is first: scripts/ holds a verify_fingerprint shim
 
 SKIP_TOKEN = re.compile(r"\[skip-pre-pr\]")
-MAYBE_PR_CREATE = re.compile(r"\bpr\b.*\bcreate\b", re.S)
+MAYBE_PR_CREATE = re.compile(r"\bpr\b.*\b(?:create|new)\b", re.S)
+PR_NEW = re.compile(r"\bpr(\s+)new\b")   # `gh pr new` is gh's own alias for `gh pr create`
 BASE_FLAG = re.compile(r"(?:^|\s)(?:--base[= ]|-B[= ]?)['\"]?([^\s'\";|&)]+)")
 GH_WORDS = re.compile(r"\bgh\b.*\bpr\s+create\b", re.S)
 # Text that cannot hold a flag of ours: a heredoc body and any quoted string with a space
@@ -72,6 +73,7 @@ def decide(cmd, cwd):
         return {}
     import require_verification as rv
     import pre_pr
+    cmd = PR_NEW.sub(r"pr\1create", cmd)
     base = BASE_FLAG.search(PROSE.sub(" ", cmd))
     base = base.group(1) if base else None
     skip = bool(SKIP_TOKEN.search(cmd))

@@ -116,4 +116,8 @@ Easy: one settings file turns the rule on for a whole workspace, thresholds are 
 | A rebase or `commit --amend` after `record` changes HEAD | the gate asks again for the same work, though no code changed | accepted, not planned | run `record` again after the rebase |
 | `gh pr create` run from a script, a Makefile target, an alias, or an MCP tool that opens PRs is not seen | not gated | accepted, not planned | a hook on the MCP tool name would cover that route; not written |
 | Line counts treat a renamed file, a lockfile, a binary and a submodule bump as plain lines or as zero | such a PR is sized too high or too low | accepted until it bites | a per-workspace `ignore` key |
+| Glob patterns understand `*`, `**` and `?` only; `{a,b}` and `[x]` match literally | such a pattern in `risky` or `docs` silently matches nothing | accepted, documented in `pre_pr.py` | none |
+| A risky file that also matches a `docs` glob counts as documentation | for example a `docs/**` file listed under `risky` is not treated as risky | accepted until it bites | list risky paths outside the docs globs |
+| Only the first 200 changed files are searched for docs that name them | a very large PR can miss a stale doc | accepted, not planned | the model's own check at the full tier |
+| The permission check refuses a group-writable settings file | on a machine whose default umask is 002 a new settings file is refused, with a visible message, and the gate fails open | accepted | `chmod 644 .100x-pre-pr.json`; `.100x-done.json` has the same rule |
 | stmninc is not enabled yet | those repos behave as before | accepted for now | enable last, after the user approves |
