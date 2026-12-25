@@ -84,9 +84,9 @@ agents that write code limits that.
    does not add scope: a checklist arm that invited additions made answers 32% longer.
    *Enforced by:* review
 
-4. Output the final answer only, plus one line `Re-check: <what changed>` or
-   `Re-check: no changes — verified <what> (<file:line or command>)`. No "changes vs v1" section; graders marked
-   process sections down, and the line is what tells the hook the pass already ran.
+4. Output the final answer only. When the user typed the command, add one line
+   `Re-check: <what changed>` or `Re-check: no changes`; after the automatic pass add nothing, because
+   the reader never saw the first answer. No "changes vs v1" section; graders marked process sections down.
    *Enforced by:* `hooks/recheck_gate.py` (a `Re-check:` line suppresses the block)
 
 5. One re-check per turn. A second pass found the defects; a third was never measured, and a
