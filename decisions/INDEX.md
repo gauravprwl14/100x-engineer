@@ -1,6 +1,6 @@
 # Decision index
 
-23 decision(s). Regenerate with `python3 scripts/decide.py index`.
+24 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -27,6 +27,7 @@
 | [ADR-0021](ADR-0021-autonomy-is-an-autopilot-skill-the-user-calls-making-the-main-session-a-manager-that-logs-every-decision-against-a-rule-id.md) | autonomy is an autopilot skill the user calls, making the main session a manager that logs every decision against a rule id | accepted | 2026-12-20 | /100x:autopilot skill: the main session is the manager, decisions logged against rule ids | 3 | autopilot | `skills/autopilot/**, scripts/autopilot.py, scripts/data/autopilot_rules.json` |
 | [ADR-0022](ADR-0022-per-user-data-lives-in-one-100x-home-resolved-by-one-function.md) | per-user data lives in one 100x home resolved by one function | accepted | 2026-12-22 | One home, ~/.config/100x, moved by HUNDREDX_HOME, resolved by _paths.user_path and guarded by a test | 2 | storage | `scripts/_paths.py, tests/test_one_home.sh` |
 | [ADR-0023](ADR-0023-autopilot-audit-requires-steps-by-size-and-condition-and-only-real-evidence-clears-them.md) | autopilot audit requires steps by size and condition, and only real evidence clears them | accepted | 2026-12-22 | An after-the-fact audit of the run's own window, with reasoned skips and condition flags | 2 | autopilot | `scripts/autopilot.py, scripts/data/autopilot_steps.json, skills/autopilot/SKILL.md` |
+| [ADR-0024](ADR-0024-the-pre-pr-review-and-docs-work-is-asked-for-at-gh-pr-create-by-a-hook-sized-to-the-diff-and-set-per-workspace-not-per-commit-and-not-by-a-rule-alone.md) | the pre-PR review and docs work is asked for at gh pr create by a hook sized to the diff and set per workspace, not per commit and not by a rule alone | accepted | 2026-12-25 | A PreToolUse hook on gh pr create, sized to the diff, settings per workspace, record per commit | 3 | pre-pr | `hooks/pre_pr_gate.py, scripts/pre_pr.py, hooks/hooks.json` |
 
 ## How to use this
 

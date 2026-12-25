@@ -15,7 +15,7 @@ A Claude Code plugin. `skills/` holds SKILL.md files; `agents/` the specialist
 subagents; `scripts/` and `hooks/` the tools those skills invoke; `tests/` their
 regression suites; `research/` the evidence every claim is sourced from.
 
-Current size: **53 skills**, **11 agents**, **66 tools** (`100x list --all`), **75 test suites**
+Current size: **53 skills**, **11 agents**, **67 tools** (`100x list --all`), **76 test suites**
 (`tests/test_*.sh`). `tests/test_docs_claims.sh` fails when these drift.
 
 ## Prove-it command
@@ -54,6 +54,7 @@ it is the repo top level. In a user's project it defaults to `docs/engineering`.
 | design drift | `design_drift.py <root>/specs/<n>/spec.md <dir>` | blocks |
 | assumptions | `decide.py verify && decide.py drift` | blocks |
 | scoped review | `review_scope.py --base origin/main` | questions must be answered |
+| pre-PR | the `gh pr create` hook, `pre_pr.py status` | with a `.100x-pre-pr.json` in the repo or a folder above it: the diff's size decides skip, docs check, or review plus docs check; blocks until `pre_pr.py record` |
 | commit | the `PreToolUse` gate requires a fresh, signed receipt | blocks |
 | index | `check_index.py` + `check_index.py --gen-collections` + `--gen-terms` | blocks |
 
