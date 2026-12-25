@@ -162,15 +162,15 @@ def load_policy(root, git_args=()):
 
 # ---------------------------------------------------------------- receipts
 
-def receipt_path(root, git_args=()):
-    """The receipt's absolute path in the per-worktree git directory.
+def receipt_path(root, git_args=(), rel=RECEIPT_GIT_PATH):
+    """The receipt's absolute path in the per-worktree git directory (`rel` names
+    another file kept there the same safe way, such as the pre-PR record).
 
     Raises GateError when git cannot name it, or when the `100x/` directory or the
     receipt is a symlink, or `100x/` does not sit directly in the resolved git
     directory: any of those could redirect a write or substitute a receipt.
     """
-    out = _git(["rev-parse", "--absolute-git-dir", "--git-path", RECEIPT_GIT_PATH],
-               root, git_args)
+    out = _git(["rev-parse", "--absolute-git-dir", "--git-path", rel], root, git_args)
     lines = (out or "").splitlines()
     if len(lines) != 2:
         raise GateError(f"cannot locate the git directory of {root} for the receipt")

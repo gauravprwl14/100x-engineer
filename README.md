@@ -17,7 +17,7 @@ block "done" without evidence.
 | 7 | [Where records go](#where-records-go) | the records root and its layout |
 | 8 | [The commit gate](#the-commit-gate) | modes, signed receipts and their limit, the hooks |
 | 9 | [Does it actually work?](#does-it-actually-work) | the measured numbers, and the claim it does **not** make |
-| 10 | [Tools](#tools) | the 66 command-line tools, grouped |
+| 10 | [Tools](#tools) | the 67 command-line tools, grouped |
 | 11 | [Honest limitations](#honest-limitations) | what it misses, measured not guessed |
 | 12 | [Research](#research) | the evidence every skill cites |
 | 13 | [Migrating from 0.1](#migrating-from-01) | the new install id, renamed skills and changed commands |
@@ -194,6 +194,7 @@ has its own. A `.claude/verification-receipt.json` left by 0.1 is ignored, with 
 | `git commit … && git push` in one command | the push is denied; commit, then push |
 | `git push origin other-branch`, or a `remote.<name>.push` refspec that makes the refs sent unknown | denied: each ref sent must be HEAD, and HEAD's tree the verified content |
 | `[skip-verify]` in the commit message | a human is asked to approve; the agent cannot approve its own bypass |
+| `PreToolUse` hook on `gh pr create` (`pre_pr_gate.py`) | only where a `.100x-pre-pr.json` exists in the repo or a folder above it (none means off): denies once with the review and docs work the diff's size calls for (skip, docs check, or review plus docs check), until `100x pre_pr record`. A workspace sets it once; a repo overrides keys. `[skip-pre-pr]` asks a human; `HUNDREDX_PRE_PR=off` turns it off |
 | `Stop` hook | in block mode, stops the turn ending once if there are changes and no matching receipt |
 | `SessionStart` hook | adds six lines naming `/100x:100x` and `100x list`, so the router stays reachable when many skills are installed |
 | `PostToolUse` hook (Write, Edit, MultiEdit) | after a `.md` write, adds a warning (never blocks) when a long multi-section file has no `## Contents`, or its folder's `INDEX.md` is missing or does not list it (OPERATING-MODEL §9) |
@@ -239,7 +240,7 @@ measures that, and "100x" is a name, not a claim.
 
 ## Tools
 
-**66 tools**, each run as `100x <tool>`. Python standard library and git only; the `pr-review`
+**67 tools**, each run as `100x <tool>`. Python standard library and git only; the `pr-review`
 skill's own steps also call `gh` (`decisions/ADR-0002-gh-cli-for-pr-review-confined-to-skill-steps.md`).
 `100x list` prints the ones for your project; `100x list --all` adds the 6 maintainer tools,
 which check this plugin itself rather than your code. Every tool runs by name either way.
@@ -248,7 +249,7 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 |---|---|
 | plan and trace | `prd`, `plan_feature`, `baseline`, `decide`, `testplan`, `ledger`, `check_index` |
 | orchestrate | `plan_dag`, `agent_report`, `done`, `autopilot`, `brief_check` |
-| verify | `verified`, `verify_fingerprint`, `audit_ci_gates` |
+| verify | `verified`, `verify_fingerprint`, `audit_ci_gates`, `pre_pr` |
 | diff checks | `bloat_check`, `craft_check`, `design_slop_check`, `fails_without_fix`, `pr_scope`, `schema_check`, `perf_check`, `test_design_check`, `a11y_check`, `ui_baseline_check`, `appsec_check`, `fe_layers_check`, `vet_dep`, `review_scope` |
 | design and diagrams | `design_theme`, `design_drift`, `diagram_from_code`, `check_diagrams` |
 | understand and learn | `repo_map`, `flow`, `code_ref`, `explain_sync`, `stack_audit`, `rca`, `bug_ledger`, `learn`, `check_claims`, `session_find`, `session_alias` |
@@ -263,7 +264,7 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | maintainer only (`100x list --all`) | `agents_lint`, `lint_skills`, `pushback`, `run_evals`, `safety_audit`, `skill_triggers` |
 
 ```bash
-bash tests/run_all.sh    # 75 test suites, the seeded-defect evals and the lints
+bash tests/run_all.sh    # 76 test suites, the seeded-defect evals and the lints
 ```
 
 How the diff checkers behave, whichever one runs:

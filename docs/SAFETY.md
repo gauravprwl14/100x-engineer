@@ -89,6 +89,7 @@ them, with a warning that says how to settle it.
 | `pr_review.py` (`init`, `render`, `feature`, `merge`, `mark-posted`, `index`, `context --refresh`) | `CONTEXT.md`, `INDEX.md`, `_meta/*` (created only when missing), rendered review files, `review.json` | the review root `CR` resolved by `pr_review out-dir`: by default `<parent of the clone>/code-review/<repo>/`, else `~/.config/100x/pr-review/reviews/…` — outside the reviewed repo, so the records-root containment above does not apply | scope: the folder it is pointed at; `init` never overwrites; `context --refresh` rewrites only the `<!-- auto -->` blocks |
 | `pr_snapshot.py` | exported head/base trees, `.diff`, `PINS.md` | `--dest` | scope: one directory; the clone only receives `git fetch` (objects and remote refs), never a checkout |
 | `pr_suggest.py` | `suggestion-checks.json`; with `--write`, `review.json` | the PR folder given | work copy in `tempfile.TemporaryDirectory()`; `--cmd` runs as argv, no shell |
+| `pre_pr.py record` | one JSON record | `100x/pre-pr-record.json` in the worktree's git directory, never the working tree | temp file then atomic replace, `O_NOFOLLOW`, a symlinked `100x/` or file is refused (`receipts.receipt_path`) |
 | `workspace.py init` | `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/INDEX.md`, `research/INDEX.md`, `.gitignore`, `.100x.json` | the workspace folder given | `--dry-run`, refuses `$HOME` and `/`, never overwrites existing files, written via `safe_write_text`; `check`, `status` and `locate` are read-only |
 | everything else | nothing | — | read-only |
 
@@ -170,12 +171,13 @@ cannot make the record writers write outside the project.
 
 ## The hooks
 
-Nine hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
+Ten hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
 `${CLAUDE_PLUGIN_ROOT}/hooks/`.
 
 | hook | event | what it can do |
 |---|---|---|
 | `require_verification.py` | `PreToolUse` (Bash) | `deny`, `ask`, or nothing; never `allow` |
+| `pre_pr_gate.py` | `PreToolUse` (Bash) | `deny`, `ask`, or a note; never `allow`; does nothing unless a `.100x-pre-pr.json` is found at or above the repository; fails open on any error, and on an invalid settings file with a visible message; reads git and the settings file, writes nothing |
 | `stop_gate.py` | `Stop` | block ending a turn once; never twice in a row |
 | `recheck_gate.py` | `Stop`, `SubagentStop` (engineer agents by default) | block ending a substantive turn (a file edit, or a final answer of 1500+ chars) once, with the re-check prompt from `skills/recheck/references/recheck-prompt.md` as the reason; on `SubagentStop` only for the backend/frontend/mobile engineer agents unless `subagents` is set to `off`, `all` or a list; skipped under `stop_hook_active`, `HUNDREDX_RECHECK=manual\|off` or `~/.config/100x/recheck.json`; reads the transcript's last 2 MB (a subagent's own file when it has one), its `.meta.json`, and that file, writes nothing, runs no subprocess |
 | `closing_report.py` | `Stop` | block ending a turn once when it delegated work (Agent, Task, Workflow, a `*delegate_task` tool; an Agent or Task call to a research-only agent such as Explore or Plan does not count) or was woken by a task notification and its final answer is 800+ chars without the four parts of `docs/WRITING.md`'s closing report; reads the transcript tail (further back, up to 20 MB, when the turn started before it) and that file, writes nothing; `HUNDREDX_CLOSING_REPORT=off` turns it off |

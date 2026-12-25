@@ -31,6 +31,11 @@ merge machinery (PR templates, CODEOWNERS, required checks — `review-gates`); 
 alone (`stack-reviewer` first, then back here); understanding unfamiliar code with no review
 pending (`codebase-comprehension`).
 
+**Asked for automatically.** Where a `.100x-pre-pr.json` is found at or above the repo, the
+`gh pr create` hook denies once and names this review when the diff is large or touches a risky
+path (`full` tier), then waits for `100x pre_pr record --reviewed "…"`. Fix what you find in the
+code you changed and ask before touching anything else.
+
 ## The questions nothing else answers
 
 | id | question | why no tool catches it |
