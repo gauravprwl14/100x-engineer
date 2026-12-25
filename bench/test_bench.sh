@@ -183,6 +183,12 @@ else
   echo "compare.py: FAIL"; fails=$((fails + 1))
 fi
 
+if python3 "$here/replay/replay.py" selftest | tee "$fake/replay.txt" | grep -q FAIL || ! grep -q '^ok' "$fake/replay.txt"; then
+  grep FAIL "$fake/replay.txt"; echo "replay graders: FAIL"; fails=$((fails + 1))
+else
+  echo "replay graders: ok"
+fi
+
 if [[ $fails -gt 0 ]]; then
   echo "test_bench: $fails failure(s)"
   exit 1
