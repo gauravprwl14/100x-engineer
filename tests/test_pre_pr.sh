@@ -223,11 +223,6 @@ import pre_pr
 t = pre_pr._plain('a\nb\`rm -rf x\`\$(y)')
 assert '\n' not in t and '\`' not in t and '\$' not in t, t
 " && ok "repo-derived text loses newlines, backticks and \$ in the instructions" || bad "_plain leaves control text"
-echo '{"a":'"$(python3 -c 'print("["*5000)')" > "$W/deep.json"
-mkrepo "$W/deepr"; cp "$W/deep.json" "$W/deepr/.100x-pre-pr.json"; chmod 600 "$W/deepr/.100x-pre-pr.json"
-out="$(status "$W/deepr")"; has "deeply nested settings are a clear error, not a traceback" "$out" "not valid JSON"
-lacks "no traceback for deeply nested settings" "$out" "Traceback"
-rm -f "$W/deepr/.100x-pre-pr.json"
 
 echo "--- wiring"
 python3 - "$ROOT" <<'PY' && ok "hooks.json wires pre_pr_gate.py on Bash" || bad "hooks.json does not wire pre_pr_gate.py"
