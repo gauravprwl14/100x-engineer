@@ -30,7 +30,8 @@ in a shared parent must not decide what your agent skips. Keys (all optional):
     {"schema": 1, "mode": "block" | "off", "small_lines": 30, "large_lines": 400,
      "risky": ["**/migrations/**"], "docs": ["**/*.md", "docs/**"], "exclude": ["vendor"]}
 
-`*` stays inside one folder, `**` crosses folders. Lists replace, they do not append.
+`*` stays inside one folder, `**` crosses folders. `risky` adds up across files, so a repo
+can add paths but never drop the workspace's; `docs` and `exclude` replace.
 `exclude` names child repos, relative to the folder holding the file, that the file does
 not apply to (third-party clones, another organisation's repos); it is not inherited.
 A linked worktree made outside the workspace still finds the workspace's file, by way of
@@ -53,7 +54,7 @@ touch it. A tool finds candidates; whether a doc is now false is the agent's jud
 Exit codes: 0 ok, 1 work required or refused, 2 usage or an invalid settings file.
 Python stdlib only.
 """
-import argparse, datetime, difflib, json, os, pathlib, re, stat, subprocess, sys
+import argparse, datetime, difflib, json, os, pathlib, re, shlex, stat, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -69,13 +70,14 @@ KEYS = ("schema", "mode", "small_lines", "large_lines", "risky", "docs", "exclud
 MODES = ("block", "off")
 DEFAULT_SMALL_LINES = 30
 DEFAULT_LARGE_LINES = 400
-DEFAULT_DOCS = ["**/*.md", "**/*.mdx", "**/*.rst", "**/*.txt", "docs/**"]
+DEFAULT_DOCS = ["**/*.md", "**/*.mdx", "**/*.rst", "docs/**"]
 DEFAULTS = {"mode": "block", "small_lines": DEFAULT_SMALL_LINES,
             "large_lines": DEFAULT_LARGE_LINES, "risky": [], "docs": DEFAULT_DOCS}
 RECORD_REL = "100x/pre-pr-record.json"
 RECORD_VERSION = 1
 SIBLING_DOCS = ("README.md", "AGENTS.md", "CLAUDE.md")
 MAX_PATTERNS = 200          # changed files searched for in docs, per git grep call
+MAX_WILDCARDS = 6
 MIN_STEM = 8                # a file name shorter than this is too generic to match a doc
 GENERIC_STEMS = {"constants", "settings", "helpers", "services", "template", "snapshot"}
 MAX_SHOWN = 12
@@ -157,6 +159,11 @@ def _validate(data, path):
         if k in data and not (isinstance(data[k], list) and
                               all(isinstance(x, str) and x for x in data[k])):
             raise ConfigError(f"{path}: {k} must be a list of non-empty glob strings")
+        for pat in data.get(k, []):
+            if len(re.findall(r"\*+", pat)) > MAX_WILDCARDS or len(pat) > 200:
+                raise ConfigError(f"{path}: {k} pattern {pat[:40]!r} has more than "
+                                  f"{MAX_WILDCARDS} wildcards or is over 200 characters; "
+                                  f"a pattern that long can take minutes to match")
 
 
 def main_checkout(root):
@@ -206,12 +213,14 @@ def load_config(root):
     for path, repo in reversed(find_config_files(root)):
         try:
             data = json.loads(_read_trusted(path))
-        except ValueError as e:
+        except (ValueError, RecursionError) as e:
             raise ConfigError(f"{path}: not valid JSON ({e})")
         _validate(data, path)
         if _excluded(path, repo, data.get("exclude", [])):
             continue
+        risky = merged["risky"] + [r for r in data.get("risky", []) if r not in merged["risky"]]
         merged.update({k: v for k, v in data.items() if k not in ("schema", "exclude")})
+        merged["risky"] = risky
         used.append(path)
     if not used:
         return None, []
@@ -338,7 +347,7 @@ def read_record(root):
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with os.fdopen(fd, "rb") as f:
             data = json.loads(f.read().decode("utf-8"))
-    except (GateError, OSError, ValueError):
+    except (GateError, OSError, ValueError, RecursionError):
         return None
     ok = isinstance(data, dict) and data.get("version") == RECORD_VERSION \
         and isinstance(data.get("head"), str) and isinstance(data.get("fork"), str)
@@ -372,7 +381,9 @@ def evaluate(root, base=None):
         return {"state": "config-error", "message": str(e)}
     if cfg is None or cfg["mode"] == "off":
         return {"state": "off", "config": [str(u) for u in used]}
-    base_ref = resolve_pr_base(root, base)
+    # An explicit base that names no branch here (`$BASE`, a typo) must not switch the
+    # gate off: size against the default base instead.
+    base_ref = resolve_pr_base(root, base) or (resolve_pr_base(root, None) if base else None)
     head = _head(root)
     if not base_ref or not head:
         return {"state": "no-base", "config": [str(u) for u in used],
@@ -383,7 +394,7 @@ def evaluate(root, base=None):
     # The PR is the commits after the fork point, so a record answers for the same fork
     # point whatever the base is called: `main` and `origin/main` are the same PR.
     fork = (_git(root, "merge-base", base_ref, head) or "").strip()
-    if rec and fork and rec.get("fork") == fork:
+    if rec and rec.get("fork") == fork:
         if rec["head"] == head:
             return {"state": "recorded", "base": base_ref, "tier": rec.get("tier"),
                     "config": [str(u) for u in used]}
@@ -408,21 +419,27 @@ def _short(sha):
     return sha[:7] if sha else "?"
 
 
+def _plain(text):
+    """Text from the repo (file names, a base) shown in a message: no control characters
+    or backticks, so a hostile name cannot add a line or a command to the instructions."""
+    return re.sub(r"[\x00-\x1f\x7f`$]", "?", str(text))
+
+
 def instructions(res):
     """The plain-words list of what to do, for the person or agent that must do it."""
     since = f" since your last record at {_short(res['since'])}" if res.get("since") else ""
     steps, n = [], 1
     if res["tier"] == "full":
         steps.append(f"{n}. Review your own diff: run the `diff-review` skill in own-diff "
-                     f"mode (`100x review_scope --base {res['base']}`), answer every "
+                     f"mode (`100x review_scope --base {shlex.quote(res['base'])}`), answer every "
                      f"question, fix what it finds in code you changed, commit the fixes "
                      f"and re-run the repo's tests. Ask before touching code outside "
                      f"your diff.")
         n += 1
     if res["docs"]:
         shown = res["docs"][:MAX_SHOWN]
-        lines = [f"     - {d['doc']}  ({'; '.join(d['why'])}: "
-                 f"{', '.join(d['files'][:2])}{'…' if len(d['files']) > 2 else ''})"
+        lines = [f"     - {_plain(d['doc'])}  ({_plain('; '.join(d['why']))}: "
+                 f"{_plain(', '.join(d['files'][:2]))}{'…' if len(d['files']) > 2 else ''})"
                  for d in shown]
         more = len(res["docs"]) - len(shown)
         steps.append(f"{n}. Docs this PR did not touch but may now be wrong"
@@ -431,14 +448,14 @@ def instructions(res):
                      "Update the ones that are now false and commit; for the rest, give "
                      "the reason they stay correct.")
         n += 1
-    cmd = f"100x pre_pr record --base {res['base']}"
+    cmd = f"100x pre_pr record --base {shlex.quote(res['base'])}"
     if res["tier"] == "full":
         cmd += ' --reviewed "<what you reviewed and what you fixed>"'
     if res["docs"]:
         cmd += ' --docs-reason "<why the untouched docs still hold>"'
     steps.append(f"{n}. Record it (commit everything first; the record is for HEAD): "
                  f"`{cmd}`")
-    head = (f"pre-PR check required ({res['tier']}: {res['why']}{since}). "
+    head = (f"pre-PR check required ({res['tier']}: {_plain(res['why'])}{since}). "
             f"Settings: {res['config'][0] if res['config'] else 'none'}.")
     return head, "\n".join(steps)
 

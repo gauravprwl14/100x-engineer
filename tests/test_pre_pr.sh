@@ -197,6 +197,38 @@ out="$( cd "$W/stale" && python3 "$TOOL" status --base main 2>&1 )"
 has "--base main means origin/main, not a stale local main" "$out" "(light: 15 changed code lines)"
 out="$(hook "$W/stale" "gh pr create --base main --title x")"; has "the hook sizes the PR against origin/main" "$out" "15 changed code lines"
 
+echo "--- review findings on this gate"
+cfg "$W" '{"small_lines": 10, "large_lines": 200}'
+APOS="$(printf 'gh pr create --base main --title t --body "$(cat <<'"'"'EOF'"'"'\nIt'"'"'s done\nEOF\n)"')"
+out="$(hook "$H" "$APOS")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "an apostrophe in a heredoc body does not hide gh pr create" || bad "apostrophe bypass: $out"
+out="$(hook "$H" "gh pr create --base mian --title x")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "a base that names no branch is sized against the default base" || bad "typo base passed: $out"
+out="$(hook "$H" 'gh pr create --base "$BASE" --title x')"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "an unresolved \$BASE does not switch the gate off" || bad "\$BASE passed: $out"
+out="$(hook "$H" 'gh pr create --title "x -B HEAD"')"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "-B inside a quoted title is not read as a base" || bad "quoted -B read as a base: $out"
+mkrepo "$W/req"; ( cd "$W/req" && for i in $(seq 1 300); do echo "pkg$i==1.0"; done > requirements.txt && g add -A && g commit -qm deps )
+out="$(status "$W/req")"; lacks "a 300-line requirements.txt is not documentation" "$out" "only documentation"
+mkrepo "$W/orph"; ( cd "$W/orph" && git checkout -q --orphan unrelated && git rm -rqf . && mkdir -p src && lines src/util.ts 60 && g add -A && g commit -qm orphan )
+( cd "$W/orph" && python3 "$TOOL" record --base main --reviewed "read it" --docs-reason "none apply" >/dev/null 2>&1 )
+out="$(status "$W/orph")"; has "a branch with no merge-base can be recorded and then passes" "$out" "nothing required: recorded"
+mkdir -p "$W/co"; cfg "$W/co" '{"risky": ["**/migrations/**"], "small_lines": 10, "large_lines": 200}'
+mkrepo "$W/co/own"; cfg "$W/co/own" '{"risky": ["src/payments/**"]}'
+( cd "$W/co/own" && mkdir -p db/migrations && echo x > db/migrations/1.sql && g add -A && g commit -qm m )
+out="$(status "$W/co/own")"; has "a repo's risky paths add to the workspace's, not replace them" "$out" "full: touches a risky path (db/migrations/1.sql)"
+cfg "$W/co" '{"risky": ["**/migrations/**"], "small_lines": 10, "large_lines": 200}'; rm -f "$W/co/own/.100x-pre-pr.json"
+mkdir -p "$W/wild"; mkrepo "$W/wild/r"; cfg "$W/wild" "{\"risky\": [\"$(printf '*a%.0s' 1 2 3 4 5 6 7 8 9 10)*b\"]}"
+out="$(status "$W/wild/r")"; has "a pattern with many wildcards is refused, not run" "$out" "wildcards"
+code "a refused pattern exits 2" "$(status_code "$W/wild/r")" 2
+python3 -c "
+import sys; sys.path.insert(0, '$ROOT/scripts'); sys.path.insert(0, '$ROOT/hooks')
+import pre_pr
+t = pre_pr._plain('a\nb\`rm -rf x\`\$(y)')
+assert '\n' not in t and '\`' not in t and '\$' not in t, t
+" && ok "repo-derived text loses newlines, backticks and \$ in the instructions" || bad "_plain leaves control text"
+echo '{"a":'"$(python3 -c 'print("["*5000)')" > "$W/deep.json"
+mkrepo "$W/deepr"; cp "$W/deep.json" "$W/deepr/.100x-pre-pr.json"; chmod 600 "$W/deepr/.100x-pre-pr.json"
+out="$(status "$W/deepr")"; has "deeply nested settings are a clear error, not a traceback" "$out" "not valid JSON"
+lacks "no traceback for deeply nested settings" "$out" "Traceback"
+rm -f "$W/deepr/.100x-pre-pr.json"
+
 echo "--- wiring"
 python3 - "$ROOT" <<'PY' && ok "hooks.json wires pre_pr_gate.py on Bash" || bad "hooks.json does not wire pre_pr_gate.py"
 import json, sys

@@ -25,6 +25,11 @@ sys.path.insert(0, str(HERE))      # last, so it is first: scripts/ holds a veri
 SKIP_TOKEN = re.compile(r"\[skip-pre-pr\]")
 MAYBE_PR_CREATE = re.compile(r"\bpr\b.*\bcreate\b", re.S)
 BASE_FLAG = re.compile(r"(?:^|\s)(?:--base[= ]|-B[= ]?)['\"]?([^\s'\";|&)]+)")
+GH_WORDS = re.compile(r"\bgh\b.*\bpr\s+create\b", re.S)
+# Text that cannot hold a flag of ours: a heredoc body and any quoted string with a space
+# in it (a title or body). `--base "main"` has no space, so it is still read.
+PROSE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\s*$|\"[^\"]*\s[^\"]*\"|'[^']*\s[^']*'",
+                   re.S | re.M)
 GH_PR_CREATE = "gh pr create"
 
 
@@ -46,7 +51,10 @@ def _targets(cmd, cwd, rv):
     try:
         actions = rv.parse_command(cmd, state)
     except ValueError:
-        actions = rv._fallback_actions(cmd, rv.State(cwd, cmd))
+        # Input the parser cannot follow (an apostrophe inside a heredoc body is enough).
+        # A shell may run it anyway, so gate on the plain words, in the folder we are in.
+        root = rv.repo_root(cwd, []) if GH_WORDS.search(cmd) else None
+        return [root] if root else []
     roots, seen = [], set()
     for a in actions:
         if a.label != GH_PR_CREATE:
@@ -64,7 +72,7 @@ def decide(cmd, cwd):
         return {}
     import require_verification as rv
     import pre_pr
-    base = BASE_FLAG.search(cmd)
+    base = BASE_FLAG.search(PROSE.sub(" ", cmd))
     base = base.group(1) if base else None
     skip = bool(SKIP_TOKEN.search(cmd))
     messages = []

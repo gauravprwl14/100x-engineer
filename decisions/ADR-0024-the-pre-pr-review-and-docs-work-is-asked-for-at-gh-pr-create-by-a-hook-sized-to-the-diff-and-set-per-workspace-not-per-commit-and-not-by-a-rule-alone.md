@@ -110,4 +110,10 @@ Easy: one settings file turns the rule on for a whole workspace, thresholds are 
 | Docs drift matches names and sibling READMEs only | a doc that describes behaviour without naming the file is missed | accepted, not planned | the model's own check at the full tier |
 | The record is declared, not proven | an agent can record without reviewing | accepted, not planned | the reviewed text is stored for audit |
 | Only `gh pr create` run through Claude Code's Bash tool is seen | a PR opened in the web UI or by `gh api` is not gated | accepted, not planned | none |
+| `risky` adds up across settings files; `docs` and `exclude` replace | a repo can add risky paths but not drop its workspace's; a repo that wants fewer docs lists them again | accepted, chosen after review | none |
+| A repo's own `.100x-pre-pr.json` is trusted because you own it | `{"mode":"off"}` in a cloned repo you own switches the gate off for that repo, silently | accepted, not planned | `exclude` and the owner check are the controls; a repo you do not trust should not be in the workspace |
+| Pattern length and wildcard count are capped (6 wildcards, 200 characters) | a longer pattern is refused with a message instead of risking a regex that takes minutes | accepted | none |
+| A rebase or `commit --amend` after `record` changes HEAD | the gate asks again for the same work, though no code changed | accepted, not planned | run `record` again after the rebase |
+| `gh pr create` run from a script, a Makefile target, an alias, or an MCP tool that opens PRs is not seen | not gated | accepted, not planned | a hook on the MCP tool name would cover that route; not written |
+| Line counts treat a renamed file, a lockfile, a binary and a submodule bump as plain lines or as zero | such a PR is sized too high or too low | accepted until it bites | a per-workspace `ignore` key |
 | stmninc is not enabled yet | those repos behave as before | accepted for now | enable last, after the user approves |
