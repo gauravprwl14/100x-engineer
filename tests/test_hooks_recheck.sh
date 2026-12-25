@@ -111,6 +111,11 @@ assert got == want, (got, want)
 assert got.startswith("Before you finish: assume this answer still has at least one mistake."), got
 assert got.splitlines()[-1].startswith('"Re-check: <what changed>"'), got
 PY
+long_reason() { # long_reason <words>: the block reason for an edit turn whose answer has that many words
+  python3 -c 'import json,sys; print(json.dumps({"transcript_path": sys.argv[1], "last_assistant_message": "word " * int(sys.argv[2])}))' \
+    "$TMP/edit.jsonl" "$1" | python3 "$HOOK" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("reason",""))'; }
+long_reason 200 | grep -q "That answer ran 200 words" && ok "a long answer is told its length" || bad "long answer gets its length"
+long_reason 120 | grep -q "That answer ran" && bad "an answer at the limit gets no length line" || ok "an answer at the limit gets no length line"
 got="$(cd "$TMP" && env -u CLAUDE_PLUGIN_ROOT python3 "$HOOK" <<<'{"transcript_path":"'"$TMP/edit.jsonl"'"}' \
        | python3 -c 'import json,sys; print(json.load(sys.stdin).get("decision"))')"
 [ "$got" = "block" ] && ok "no CLAUDE_PLUGIN_ROOT: prompt found beside the script" || bad "fallback prompt location (got=$got)"
