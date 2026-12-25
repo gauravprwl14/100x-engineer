@@ -146,6 +146,8 @@ out="$(hook "$H" "bash -c 'gh pr create --fill'")"; [ "$(printf '%s' "$out" | de
 for c in "gh pr view 3" "gh pr list" "git commit -m x" "git push origin feat" "gh pr merge 3" "echo gh pr create" "gh issue create --title x"; do
   out="$(hook "$H" "$c")"; [ "$(printf '%s' "$out" | decision)" = none ] && ok "silent for: $c" || bad "acted on: $c => $out"
 done
+out="$(hook "$H" "git commit -m 'document the pr create flow'")"; [ "$(printf '%s' "$out" | decision)" = none ] && ok "a commit message that says pr create is not a PR" || bad "commit message treated as a PR: $out"
+out="$(hook "$H" "git push origin feat && echo pr create later")"; [ "$(printf '%s' "$out" | decision)" = none ] && ok "a push that mentions pr create is not a PR" || bad "push treated as a PR: $out"
 out="$(hook "$H" "gh pr create --title x [skip-pre-pr]")"; [ "$(printf '%s' "$out" | decision)" = ask ] && ok "[skip-pre-pr] asks a human" || bad "skip token: $out"
 out="$(HUNDREDX_PRE_PR=off hook "$H" "gh pr create --title x")"; [ "$(printf '%s' "$out" | decision)" = none ] && ok "HUNDREDX_PRE_PR=off passes" || bad "env off ignored"
 cfg "$W" '{"small_linez": 1}'
@@ -156,6 +158,17 @@ out="$(printf '{"tool_name":"Write","tool_input":{"command":"gh pr create"}}' | 
 out="$(printf 'not json' | python3 "$HOOK")"; rc=$?; [ "$out" = "{}" ] && code "garbage input fails open" "$rc" 0 || bad "garbage: $out"
 mkrepo "$W/nobase"; ( cd "$W/nobase" && git update-ref -d refs/remotes/origin/main && git branch -qm main trunk 2>/dev/null; lines src/util.ts 80; g commit -qam x )
 out="$(hook "$W/nobase" "gh pr create")"; has "no base to compare is a visible note, not a block" "$out" "no base branch"
+
+echo "--- tier edges (small 10, large 200)"
+cfg "$W" '{"small_lines": 10, "large_lines": 200}'
+edge() { # edge <name> <lines> <expected text>
+  mkrepo "$W/edge-$1"; ( cd "$W/edge-$1" && lines src/util.ts "$2" && g commit -qam e )
+  out="$(status "$W/edge-$1")"; has "$2 code lines: $3" "$out" "$3"
+}
+edge a 9 "nothing required: skip"
+edge b 10 "(light: 10 changed code lines)"
+edge c 199 "(light: 199 changed code lines)"
+edge d 200 "full: 200 changed code lines"
 
 echo "--- exclude and linked worktrees"
 cfg "$W" '{"small_lines": 10, "large_lines": 200, "exclude": ["third", "company/**"]}'
