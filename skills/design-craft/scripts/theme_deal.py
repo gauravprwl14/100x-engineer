@@ -69,11 +69,14 @@ def parse_oklch(text):
 
 
 def _resolve_workspace_root():
-    r = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        capture_output=True,
-        text=True,
-    )
+    try:
+        r = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+        )
+    except OSError:   # git not installed: behave as outside a repository
+        return pathlib.Path.cwd().resolve(), False
     if r.returncode == 0 and r.stdout.strip():
         return pathlib.Path(r.stdout.strip()).resolve(), True
     return pathlib.Path.cwd().resolve(), False
@@ -295,7 +298,8 @@ def cmd_resolve(args, catalog):
     if not t or args.surface not in t.get("surfaces", []):
         sys.stderr.write(f"design_theme: no valid default for surface '{args.surface}' in the catalog\n")
         return 2
-    print(f"source: default\ntheme: {t['id']}\nNo DESIGN.md found from {cwd} up to {stop}; "
+    where = "the git root" if _in_git else "this folder only (not inside a git repository)"
+    print(f"source: default\ntheme: {t['id']}\nNo DESIGN.md found from {cwd} up to {stop} ({where}); "
           f"using the {args.surface} default. A DESIGN.md written later overrides it.\n")
     print(render_design_md(t))
     return 0

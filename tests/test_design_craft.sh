@@ -43,6 +43,17 @@ mkdir -p "$TMP/nodesign/src/deep" "$TMP/hasdesign/src/deep" && printf '# DESIGN.
   && grep -q '^source: project' "$TMP/out" && ! grep -q 'crisp-saas-light' "$TMP/out" \
   && ok "design_theme resolve prefers a DESIGN.md found in a parent folder" \
   || bad "design_theme resolve project override"
+# a DESIGN.md outside the project (a non-git parent, or above the git root) must not win
+mkdir -p "$TMP/strayA/b" && printf '# stray\n' >"$TMP/strayA/DESIGN.md"
+( cd "$TMP/strayA/b" && "$ROOT/bin/100x" design_theme resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && grep -q 'not inside a git repository' "$TMP/out" \
+  && ok "design_theme resolve ignores a DESIGN.md in a parent folder outside git" || bad "resolve non-git parent"
+mkdir -p "$TMP/strayB/repo/sub" && printf '# stray\n' >"$TMP/strayB/DESIGN.md" && git -C "$TMP/strayB/repo" init -q
+( cd "$TMP/strayB/repo/sub" && "$ROOT/bin/100x" design_theme resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && ok "design_theme resolve ignores a DESIGN.md above the git root" || bad "resolve above git root"
+( cd "$TMP/nodesign" && PATH=/nonexistent /usr/bin/python3 "$ROOT/scripts/design_theme.py" resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && ! grep -q Traceback "$TMP/out" \
+  && ok "design_theme resolve works with git missing" || bad "resolve without git"
 python3 - "$ROOT/skills/design-craft/themes/catalog.json" "$TMP/badcat.json" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1])); c["defaults"]["web-app"] = "ios-crisp-light"; json.dump(c, open(sys.argv[2], "w"))
