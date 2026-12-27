@@ -53,7 +53,10 @@ Pick the single matching surface before writing markup and read **only** that re
    (or when no `DESIGN.md` exists), deal 3 non-slop OKLCH candidates from our 21-theme catalog via
    `100x design_theme deal`, choose one, run the Mode C originality check in `references/patterns.md`
    (borrow `<=1` major system per source; define one ownable signature move), and write `DESIGN.md`
-   + `:root` tokens before building screens. Never start from raw Tailwind defaults.
+   + `:root` tokens before building screens. Never start from raw Tailwind defaults. Short on
+   time or no brand yet: `100x design_theme resolve --surface <surface>` uses the project's
+   `DESIGN.md` if one exists, else a verified modern default for that surface (a project file
+   always wins; the default is a floor, not a brand).
    *Enforced by:* `100x design_theme deal --surface <surface> --domain <domain>` and
    `100x design_slop_check --only slop-token-drift-hex-sprawl`
 

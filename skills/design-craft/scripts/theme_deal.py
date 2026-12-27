@@ -276,6 +276,31 @@ def cmd_show(args, catalog):
     return 0
 
 
+def cmd_resolve(args, catalog):
+    """Which design contract applies: the project's own DESIGN.md, else the surface default."""
+    base, _in_git = _resolve_workspace_root()
+    cwd = pathlib.Path.cwd().resolve()
+    stop = base if base == cwd or base in cwd.parents else cwd
+    here = cwd
+    while True:
+        cand = here / "DESIGN.md"
+        if cand.is_file():
+            print(f"source: project\npath: {cand}\nThe project's DESIGN.md wins; the default theme is not used.")
+            return 0
+        if here == stop or here.parent == here:
+            break
+        here = here.parent
+    tid = catalog.get("defaults", {}).get(args.surface)
+    t = find_theme(catalog, tid) if tid else None
+    if not t or args.surface not in t.get("surfaces", []):
+        sys.stderr.write(f"design_theme: no valid default for surface '{args.surface}' in the catalog\n")
+        return 2
+    print(f"source: default\ntheme: {t['id']}\nNo DESIGN.md found from {cwd} up to {stop}; "
+          f"using the {args.surface} default. A DESIGN.md written later overrides it.\n")
+    print(render_design_md(t))
+    return 0
+
+
 def render_tokens_css(t):
     p = t["palette"]
     ty = t["typography"]
@@ -443,6 +468,11 @@ def cmd_verify(args, catalog):
         oklch = parse_oklch(p["accent"].get("oklch", ""))
         if oklch and oklch[1] > 0.05 and 265.0 <= oklch[2] <= 315.0:
             failures.append(f"{tid}: purple/indigo AI-slop accent hue {oklch[2]:.1f}deg")
+    by_id = {t.get("id"): t for t in themes}
+    for surface in VALID_SURFACES:
+        tid = catalog.get("defaults", {}).get(surface)
+        if tid not in by_id or surface not in by_id[tid].get("surfaces", []):
+            failures.append(f"defaults.{surface}: {tid!r} is not a catalog theme built for that surface")
     report = {
         "theme_count": len(themes),
         "passed": len(failures) == 0,
@@ -488,6 +518,9 @@ def main(argv=None):
     p_init.add_argument("--dry-run", action="store_true", help="Preview target paths without writing")
     p_init.add_argument("--force", action="store_true")
 
+    p_res = sub.add_parser("resolve", help="Use the project's DESIGN.md if there is one, else the surface default")
+    p_res.add_argument("--surface", choices=VALID_SURFACES, required=True)
+
     p_ver = sub.add_parser("verify", help="Verify WCAG contrast and anti-slop invariants for all themes")
     p_ver.add_argument("--json", action="store_true")
 
@@ -498,6 +531,7 @@ def main(argv=None):
         "deal": cmd_deal,
         "show": cmd_show,
         "init": cmd_init,
+        "resolve": cmd_resolve,
         "verify": cmd_verify,
     }[args.cmd](args, catalog)
 

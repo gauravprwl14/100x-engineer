@@ -44,8 +44,10 @@ better".
 ## Rules
 
 1. Read the design contract before writing UI. Use its colours, type scale, spacing and radius;
-   invent no hex value or size outside it. With no `DESIGN.md`, run `100x design_theme deal`
-   and write one (a page of tokens) before building screens.
+   invent no hex value or size outside it. Run `100x design_theme resolve --surface <surface>`:
+   it names the project's `DESIGN.md` if there is one, else prints the verified default for
+   that surface, which you build against until the project supplies its own. For a distinct
+   brand, `100x design_theme deal` and write a `DESIGN.md`.
    *Enforced by:* `100x design_slop_check --only slop-token-drift-hex-sprawl` (advisory: it
    reports hex sprawl and exits 0)
 
@@ -122,8 +124,9 @@ colour fix and keep it for new screens and flows.
 ## Setup (once per project)
 
 1. `DESIGN.md` in the repo root: colour tokens (primary, background, surface, border, text,
-   danger), font family and weights, spacing scale, radius. `100x design_theme deal` proposes
-   three; or ask the agent to extract it from `tailwind.config` or the CSS variables.
+   danger), font family and weights, spacing scale, radius. Optional: with none, rule 1 falls
+   back to the default for the surface. `100x design_theme deal` proposes three; or ask the
+   agent to extract it from `tailwind.config` or the CSS variables.
 2. Mention `ui-guardrail` in the project's `CLAUDE.md` or `AGENTS.md` so it fires on frontend work.
 3. Connect a component source MCP and a browser MCP. This skill does not edit MCP settings;
    that is the owner's call.
