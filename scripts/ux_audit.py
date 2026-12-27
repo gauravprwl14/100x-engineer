@@ -94,7 +94,14 @@ class FragmentScan(HTMLParser):
             elif k == "style" and CSS_BAD.search(v):
                 self.bad.append("style attribute has an @import, a backslash escape, url() or expression")
 
+    def handle_comment(self, data):
+        self.bad.append("comments, CDATA and declarations are not allowed")
+
+    handle_decl = handle_pi = unknown_decl = handle_comment
+
     def handle_data(self, data):
+        if "<" in data:
+            self.bad.append("a stray < in text (an unterminated tag?)")
         if self._style:
             if CSS_BAD.search(data):
                 self.bad.append("<style> has an @import, a backslash escape, external url() or expression")
@@ -144,6 +151,17 @@ def slug_ok(v):
 
 # ---------------------------------------------------------------- evidence
 
+def inside(repo, rel):
+    """The resolved file under repo, or None: no absolute path, no .., no symlink out, no NUL."""
+    if not isinstance(rel, str) or "\x00" in rel:
+        return None
+    try:
+        tgt = (repo / rel).resolve()
+    except (OSError, ValueError):
+        return None
+    return tgt if repo.resolve() in tgt.parents and tgt.is_file() else None
+
+
 def check_ref(ref, repo, p, where, quote=None):
     """A code ref `path:line` or `path:start-end` must name real lines of a real file."""
     m = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", ref or "")
@@ -152,12 +170,9 @@ def check_ref(ref, repo, p, where, quote=None):
         return False
     rel, a = m.group(1), int(m.group(2))
     b = int(m.group(3) or a)
-    target = (repo / rel).resolve()
-    if repo.resolve() not in target.parents:
-        p.err(where, f"{rel} resolves outside the repository")
-        return False
-    if not target.is_file():
-        p.err(where, f"{rel} does not exist")
+    target = inside(repo, rel)
+    if target is None:
+        p.err(where, f"{rel} does not exist, or resolves outside the repository")
         return False
     lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
     if a < 1 or b < a or b > len(lines):
@@ -197,8 +212,8 @@ def check_evidence(items, repo, audit_dir, p, where):
             else:
                 good = check_ref(ref, repo, p, w, e.get("quote"))
         elif kind == "render":
-            tgt = (audit_dir / ref).resolve()
-            if audit_dir.resolve() not in tgt.parents or not tgt.is_file():
+            tgt = inside(audit_dir, ref)
+            if tgt is None:
                 p.err(w, f"render evidence {ref!r} is not a file inside the audit folder")
                 good = False
         elif kind == "tool" and not is_str(e.get("quote")):
@@ -240,16 +255,16 @@ def check_map(d, repo, p):
             p.err(w, "name is required")
         if not (is_str(s.get("route")) or is_str(s.get("file"))):
             p.err(w, "a screen needs a route or a file")
-        if is_str(s.get("file")) and not (repo / s["file"]).is_file():
-            p.err(w, f"file {s['file']} does not exist")
+        if is_str(s.get("file")) and inside(repo, s["file"]) is None:
+            p.err(w, f"file {s['file']} does not exist in the repository")
     shared = m.get("shared", [])
     for i, c in enumerate(shared if isinstance(shared, list) else []):
         w = f"map.json shared[{i}]"
         if not isinstance(c, dict) or not slug_ok(c.get("id")) or not is_str(c.get("file")):
             p.err(w, "needs id and file")
             continue
-        if not (repo / c["file"]).is_file():
-            p.err(w, f"file {c['file']} does not exist")
+        if inside(repo, c["file"]) is None:
+            p.err(w, f"file {c['file']} does not exist in the repository")
         for u in c.get("used_by", []):
             if u not in ids:
                 p.err(w, f"used_by names unknown screen {u}")
@@ -280,7 +295,7 @@ def check_map(d, repo, p):
 def mermaid(m):
     out = ["flowchart LR"]
     for s in m["screens"]:
-        out.append(f'    {s["id"].replace("-", "_")}["{s["name"].replace(chr(34), "")}"]')
+        out.append(f'    {s["id"].replace("-", "_")}["{" ".join(s["name"].replace(chr(34), "").split())}"]')
     seen = set()
     for f in m["flows"]:
         for a, b in zip(f["steps"], f["steps"][1:]):
@@ -539,12 +554,16 @@ def check_fragment(h, where, screen_ids, p):
         p.err(where, "html fragment is empty")
         return {}, []
     scan = FragmentScan()
+    if re.search(r"<[^>]*\Z", h):
+        p.err(where, "fragment ends inside a tag (the page would close it differently)")
     try:
         scan.feed(h)
         scan.close()
     except Exception as e:   # fail-open here would let unparsed markup through; refuse instead
         p.err(where, f"fragment does not parse ({e})")
         return {}, []
+    if re.search(r"<[!?]", h):
+        scan.bad.append("comments, CDATA and declarations are not allowed")
     for b in dict.fromkeys(scan.bad):
         p.err(where, b)
     a = scan.attrs
@@ -582,7 +601,7 @@ def check_preview(d, repo, p, report):
         if not isinstance(s, dict) or not slug_ok(s.get("id")) or not is_str(s.get("title")):
             p.err(w, "needs a slug id and a title")
             continue
-        if not (is_str(s.get("before_source")) and (repo / s["before_source"]).is_file()):
+        if inside(repo, s.get("before_source")) is None:
             p.err(w, "before_source must be the real file the Before was rebuilt from")
         fx = s.get("fix_ids")
         if not (isinstance(fx, list) and fx and all(isinstance(x, str) for x in fx)):
@@ -592,8 +611,8 @@ def check_preview(d, repo, p, report):
                 if x not in fixes:
                     p.err(w, f"{x} is not a fix in report.json")
         got_b, before_text = check_fragment(s.get("before_html"), w + ".before_html", ids, p)
-        src = repo / s["before_source"] if is_str(s.get("before_source")) else None
-        if src and src.is_file() and before_text and not any(
+        src = inside(repo, s.get("before_source"))
+        if src and before_text and not any(
                 x in src.read_text(encoding="utf-8", errors="replace") for x in before_text if len(x) >= 3):
             p.warn(w, "no visible text of before_html appears in before_source: rebuilt from the real screen? "
                       "(strings that live in a translation file are fine)")
@@ -623,12 +642,13 @@ def js_json(obj):
 def build_preview(data, report):
     shell = (pathlib.Path(__file__).resolve().parent / "data" / "ux_preview_shell.html").read_text(encoding="utf-8")
     payload = {"title": data["title"], "screens": data["screens"],
+               "allow": {"tags": sorted(ALLOWED_TAGS), "attrs": sorted(ALLOWED_ATTRS)},
                "fixes": {k: {"title": v} for k, v in (report or {}).get("fixes", {}).items()}}
     code = re.search(r"<script>(.*?)</script>", shell, re.S).group(1)
     csp = ("default-src 'none'; script-src 'sha256-%s'; style-src 'unsafe-inline'; img-src data:; "
            "base-uri 'none'; form-action 'none'" % base64.b64encode(hashlib.sha256(code.encode("utf-8")).digest()).decode())
-    return (shell.replace("__CSP__", csp).replace("__DATA__", js_json(payload))
-            .replace("__TITLE__", html.escape(data["title"])))
+    vals = {"CSP": csp, "DATA": js_json(payload), "TITLE": html.escape(data["title"], quote=True)}
+    return re.sub(r"__(CSP|DATA|TITLE)__", lambda m: vals[m.group(1)], shell)
 
 
 # ---------------------------------------------------------------- commands
@@ -745,8 +765,9 @@ def cmd_preview(args):
     if p.errors or data is None:
         return finish(p) or 1
     out = pathlib.Path(args.out) if args.out else d / "ux-redesign-preview.html"
-    inside = d.resolve() in out.resolve().parents
-    if out.suffix != ".html" or (out.exists() and not inside):
+    real = out.resolve()
+    under = d.resolve() in real.parents
+    if out.is_symlink() or real.suffix != ".html" or (real.exists() and not under):
         print(f"ux_audit: --out must be a new .html file (or any .html inside {d}); "
               f"refusing to overwrite {out}", file=sys.stderr)
         return 2

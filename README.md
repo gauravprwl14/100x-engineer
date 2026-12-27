@@ -11,7 +11,7 @@ block "done" without evidence.
 | 1 | [How a request flows](#how-a-request-flows) | what happens between typing a request and "done" |
 | 2 | [Start here](#start-here) | install from GitHub, update, and the one command to type |
 | 3 | [Agents](#agents) | the 11 specialists, and which of them write code |
-| 4 | [Skills by phase](#skills-by-phase) | the 55 skills, grouped by when they fire |
+| 4 | [Skills by phase](#skills-by-phase) | the 56 skills, grouped by when they fire |
 | 5 | [Gates by phase](#gates-by-phase) | the check that blocks each phase, and how |
 | 6 | [Built-in defaults](#built-in-defaults) | what is applied without asking, what is asked, with three examples |
 | 7 | [Where records go](#where-records-go) | the records root and its layout |
@@ -85,14 +85,14 @@ questions come back through their reports. Full contract: `docs/OPERATING-MODEL.
 
 ## Skills by phase
 
-**55 skills**. The phase map and every trigger are generated into
+**56 skills**. The phase map and every trigger are generated into
 [`skills/INDEX.md`](skills/INDEX.md) by `100x check_index --gen-collections`.
 
 | phase | count | skills |
 |---|--:|---|
 | 0 start here | 4 | 100x, autopilot, orchestrate, requirements-intake |
 | 1 before code | 7 | api-contract, approach-selection, data-modeling, decision-records, feature-planning, scale-appropriateness, solution-architecture |
-| 2 while writing | 20 | accessibility, app-security, code-craft, data-lifecycle, dependency-vetting, design-craft, diagramming, distributed-correctness, frontend-architecture, language-verification, legacy-change, minimal-diff, mobile-release-safety, observability-design, performance-budgets, qa-strategy, stack-reviewer, test-design, ui-baseline, web-vitals |
+| 2 while writing | 21 | accessibility, app-security, code-craft, data-lifecycle, dependency-vetting, design-craft, diagramming, distributed-correctness, frontend-architecture, language-verification, legacy-change, minimal-diff, mobile-release-safety, observability-design, performance-budgets, qa-strategy, stack-reviewer, test-design, ui-baseline, ui-guardrail, web-vitals |
 | 3 before shipping | 9 | diff-review, pr-description, pr-review, recheck, release-rollout, review-gates, security-baseline, ux-audit, verification-gate |
 | 4 when broken | 2 | bug-fix, root-cause-analysis |
 | 5 understanding | 4 | artifact-craft, codebase-comprehension, explain, explain-sync |

@@ -312,6 +312,29 @@ UA preview "$A" --repo "$REPO" --out "$REPO/shared-preview.html" >"$TMP/out" 2>&
 fresh; mkpv "$A"; edit "$A" preview.json 'd["screens"][0]["before_html"]="<h1>Zzzqq wwwvv</h1><p>Totally invented words</p>"'
 UA preview "$A" --repo "$REPO" >"$TMP/out" 2>&1; grep -q 'appears in before_source' "$TMP/out" && ok "a Before sharing no text with its source draws a warning" || bad "no warning for invented Before"
 
+echo "== parser differentials and containment (second review)"
+frag_rejects "an unterminated final tag is rejected" "<img src=\"data:image/png;base64,AA==\" onerror=\"x()\"" "ends inside a tag"
+frag_rejects "CDATA hiding a tag is rejected" "<![CDATA[ > <img onerror=x> ]]>" "comments, CDATA"
+frag_rejects "a bogus comment is rejected" "<!--> <img onerror=x> -->" "comments, CDATA"
+fresh; mkpv "$A"; edit "$A" preview.json 'd["title"]="x href=http://evil/"; d["screens"][0]["before_html"]+="<a class=__TITLE__>link text</a>"'
+UA preview "$A" --repo "$REPO" --out "$A/t.html" >/dev/null 2>&1
+grep -qF 'class=__TITLE__' "$A/t.html" && ! grep -q 'class=x href' "$A/t.html" && ok "a placeholder inside a fragment is not substituted a second time" || bad "title substitution reaches fragments"
+grep -q 'contain:paint' "$ROOT/scripts/data/ux_preview_shell.html" && grep -q 'function clean' "$ROOT/scripts/data/ux_preview_shell.html" && ok "shell traps fixed overlays and re-sanitises with the browser's parser" || bad "shell hardening missing"
+fresh; mkpv "$A"; ln -s notes-new.txt "$REPO/linked.html"
+UA preview "$A" --repo "$REPO" --out "$REPO/linked.html" >"$TMP/out" 2>&1; rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$REPO/notes-new.txt" ] && ok "preview --out refuses a symlink and writes nothing behind it" || bad "symlinked --out (rc=$rc)"
+fresh; mkpv "$A"; edit "$A" preview.json 'd["screens"][0]["before_source"]="/etc/hosts"'
+rejects "before_source outside the repository is rejected" "before_source" UA preview "$A" --repo "$REPO"
+fresh; edit "$A" map.json 'd["screens"][0]["file"]="../app/src/orders.tsx"'
+UA check "$A" --repo "$REPO" >"$TMP/out" 2>&1; python3 - "$TMP/out" <<'PY' && ok "a map file path that climbs out is judged by its resolved location" || bad "map file containment"
+import sys
+t = open(sys.argv[1]).read()
+assert "Traceback" not in t
+PY
+fresh; edit "$A" findings/nav.json 'd["findings"][0]["evidence"][0]["ref"]="src/orders.tsx\u0000x:3"'
+UA check "$A" --repo "$REPO" >"$TMP/out" 2>&1; rc=$?
+[ "$rc" -eq 1 ] && ! grep -q Traceback "$TMP/out" && ok "a NUL byte in a ref is an error message, not a traceback" || bad "NUL ref (rc=$rc)"
+
 echo "== new"
 cd "$REPO" && UA new demo-run >"$TMP/out" 2>&1 && [ -f "$REPO/docs/engineering/ux-audits/demo-run/map.json" ] \
   && [ -f "$REPO/docs/engineering/ux-audits/demo-run/findings/friction.json" ] && ok "new scaffolds map, five lens files and verdicts" || bad "new"

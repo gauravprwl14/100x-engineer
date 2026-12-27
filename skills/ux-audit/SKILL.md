@@ -84,16 +84,18 @@ flowchart TD
    *Enforced by:* `bash "$(100x root)/tests/test_ux_audit.sh"`
 
 7. The preview is allowlisted static markup plus the shell's `data-*` hooks (no script, handler,
-   external URL, svg or iframe), and the built page carries a CSP that blocks inline handlers
-   and any load outside `data:` even if a fragment slipped through. It has all four After
+   external URL, svg or iframe). The Python check is a first filter; the controls that hold are
+   the CSP (blocks inline handlers and any load outside `data:`) and the shell re-parsing every
+   fragment with the browser's own parser and dropping what the allowlist does not name. It has all four After
    states, every pin anchored to an element that exists, and each Before names the real file it
    was rebuilt from.
    *Enforced by:* `100x ux_audit preview <dir>`; that the Before matches the real screen is
    review (a warning fires when none of its text appears in the named file)
 
 8. No production source changes until the user picks fixes from the numbered list. The audit
-   writes only under the audit folder; `preview --out` may create a new `.html` file and
-   nothing else, and `new` refuses an existing audit.
+   writes only under the audit folder; `preview --out` may create a new `.html` file anywhere in
+   the repository (never through a symlink, never over an existing file) and nothing else, and
+   `new` refuses an existing audit.
    *Enforced by:* `100x ux_audit preview --out` and `new` (exit 2); writes also go through
    `_paths.safe_write_text`, which refuses a path outside the repository
 

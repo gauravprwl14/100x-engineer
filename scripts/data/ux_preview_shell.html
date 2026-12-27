@@ -35,6 +35,7 @@ h1{font-size:1.25rem;margin:0}
 .frame{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .frame[data-view=before]{border-color:var(--bad)}
 .frame[data-view=after]{border-color:var(--good)}
+.frame #stage{display:block;contain:paint;isolation:isolate}
 .frame-h{display:flex;justify-content:space-between;padding:6px 12px;font-size:.8rem;color:var(--muted);border-bottom:1px solid var(--line)}
 aside{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 16px}
 aside h2{font-size:1rem;margin:0 0 8px}
@@ -124,12 +125,13 @@ function selectTab(t,on){
     root.querySelectorAll("[data-tab-panel]").forEach(function(p){var k=p.getAttribute("data-tab-panel");if(k.split("/")[0]===g)p.hidden=(k!==key)})}
 }
 root.addEventListener("click",function(e){
+  if(e.target.closest("a,form"))e.preventDefault();
   if(st.view==="before")return;
   var t=e.target.closest("[data-goto],[data-tab],[data-drawer-open],[data-drawer-close]");if(!t)return;
   e.preventDefault();
   if(t.hasAttribute("data-goto"))return go(t.getAttribute("data-goto"));
   if(t.hasAttribute("data-tab"))selectTab(t,true);
-  else if(t.hasAttribute("data-drawer-open")){var d=root.querySelector('[data-drawer="'+t.getAttribute("data-drawer-open")+'"]');if(d)d.hidden=false}
+  else if(t.hasAttribute("data-drawer-open")){var d=root.querySelector('[data-drawer="'+CSS.escape(t.getAttribute("data-drawer-open"))+'"]');if(d)d.hidden=false}
   else{var o=t.closest("[data-drawer]");if(o)o.hidden=true}
   drawPins();
 });
@@ -141,7 +143,7 @@ function drawPins(){
   (s.pins||[]).forEach(function(p){
     if(p.side!==st.view)return;n++;
     if(st.view==="after"&&st.state!=="default")return;
-    var el=root.querySelector('[data-pin="'+p.target+'"]');if(!el||el.offsetParent===null&&!el.getClientRects().length)return;
+    var el=root.querySelector('[data-pin="'+CSS.escape(p.target)+'"]');if(!el||el.offsetParent===null&&!el.getClientRects().length)return;
     var r=el.getBoundingClientRect(),b=btn(String(n),{"aria-label":"Annotation "+n+": "+p.note,title:p.note});
     b.className="pin "+p.side;b.style.left=(r.right-br.left)+"px";b.style.top=(r.top-br.top)+"px";box.appendChild(b)});
 }
@@ -153,8 +155,25 @@ function notes(){
     b.className="n "+p.side;b.textContent=String(n);t.textContent=p.note;li.appendChild(b);li.appendChild(t);ol.appendChild(li)});
   if(!n){var li=document.createElement("li");li.className="empty-note";li.textContent=st.pins?"No annotations on this version.":"Annotation pins are off.";ol.appendChild(li)}
 }
+function walk(n){
+  Array.prototype.slice.call(n.childNodes).forEach(function(c){
+    if(c.nodeType===3)return;
+    if(c.nodeType!==1){c.remove();return}
+    var tag=c.tagName.toLowerCase();
+    if(DATA.allow.tags.indexOf(tag)<0){c.remove();return}
+    if(tag==="style"&&/@import|\\|expression|behavior|url\(\s*(?!["']?\s*data:image\/)/i.test(c.textContent)){c.remove();return}
+    Array.prototype.slice.call(c.attributes).forEach(function(a){
+      var k=a.name.toLowerCase(),v=a.value,ok=k.indexOf("data-")===0||k.indexOf("aria-")===0||DATA.allow.attrs.indexOf(k)>=0;
+      if(k.indexOf("on")===0)ok=false;
+      if(k==="href"&&!(v===""||v.charAt(0)==="#"))ok=false;
+      if(k==="src"&&v.toLowerCase().indexOf("data:image/")!==0)ok=false;
+      if(k==="style"&&/@import|\\|expression|behavior|url\(\s*(?!["']?\s*data:image\/)/i.test(v))ok=false;
+      if(!ok)c.removeAttribute(a.name)});
+    walk(c)})
+}
+function clean(html){var t=document.createElement("template");t.innerHTML=html;walk(t.content);return t.innerHTML}
 function render(){
-  var s=screen(),html=st.view==="before"?s.before_html:s.after[st.state];
+  var s=screen(),html=clean(st.view==="before"?s.before_html:s.after[st.state]);
   root.innerHTML="<style>"+BASE+"</style><div class=\"m-root\">"+html+"</div>";
   initInteractive();
   document.querySelectorAll("#screenTabs .tab").forEach(function(b){var on=b.getAttribute("data-screen")===st.screen;b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1});
