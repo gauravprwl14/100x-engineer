@@ -9,7 +9,7 @@
   "decided_by": "claude",
   "tags": ["ux-audit"],
   "affects": ["skills/ui-guardrail/**"],
-  "commit": "cfb2d65",
+  "commit": "368b972",
   "assumptions": [
     {
       "id": "A1",

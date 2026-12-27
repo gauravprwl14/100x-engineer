@@ -9,7 +9,7 @@
   "decided_by": "claude",
   "tags": ["ux-audit"],
   "affects": ["skills/ux-audit/**", "scripts/ux_audit.py", "scripts/data/ux_preview_shell.html"],
-  "commit": "cfb2d65",
+  "commit": "368b972",
   "assumptions": [
     {
       "id": "A1",
