@@ -72,6 +72,7 @@ SCOPED_WRITERS = {
     "pr_snapshot.py": "--dest only (exported trees, diffs, PINS.md); the clone gets only git fetch",
     "session_alias.py": "the alias store only: session-aliases.json in the home folder (an old ~/.claude store until moved), or --store",
     "session_digest.py": "digests (<YYYY-MM-DD>/<slug>.{md,html,card.html,json}), INDEX.md, index.html, and seen.json under ~/.config/100x/sessions (or HUNDREDX_SESSIONS_DIR / --store), plus optional --html-out",
+    "ux_audit.py": "<root>/ux-audits/<slug>/ (new; scaffold), report.json and report.md (score), ux-redesign-preview.html or --out (preview); all through _paths.safe_write_text, never outside the repository",
     "retro.py": "marks.jsonl and baseline.json under ~/.config/100x/retro (or HUNDREDX_RETRO_DIR), "
                 "and the report to --out; each refused inside a git repository",
     "pr_images.py": "paths it is given: the upload folder (--stage, default pr-images-upload/ "
