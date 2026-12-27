@@ -15,8 +15,9 @@ Schemas and the lens briefs are in skills/ux-audit/references/.
 
 <dir> holds map.json, findings/{nav,stranger,minimalist,standards,friction}.json , verdicts.json (the Defender) and preview.json.
 
-Exit codes: 0 clean; 1 findings (invalid input, a refused verdict, or --fail-under tripped);
-2 unreadable input, a path that escapes the repository, or not a git repository.
+Exit codes: 0 clean; 1 findings (invalid or missing input, an evidence ref that escapes the
+repository, a refused verdict, or --fail-under tripped); 2 a missing <dir>, an existing audit for
+`new`, a bad slug, a write that would escape the repository, or not a git repository.
 Python 3.9+ standard library and git only.
 """
 import argparse
@@ -25,6 +26,7 @@ import hashlib
 import html
 from html.parser import HTMLParser
 import json
+import os
 import pathlib
 import re
 import sys
@@ -42,6 +44,8 @@ HALF_DENSITY = 2.0       # penalty points per audited screen that halves a 10 to
 CATASTROPHE_CAP = 4.0    # an area holding a severity-4 finding cannot score above this
 PROVISIONAL_BELOW = 0.8  # share of the map's screens that must be audited for a firm score
 MAX_PREVIEW_SCREENS = 5
+PREVIEW_NAME = "ux-redesign-preview.html"
+QUOTE_WINDOW = 3         # lines either side of a cited range in which a code quote may appear
 STATES = ("default", "empty", "loading", "error")
 
 NIELSEN = re.compile(r"^Nielsen H(10|[1-9])\b")
@@ -61,7 +65,6 @@ ALLOWED_ATTRS = frozenset(
     "alt checked class colspan cols dir disabled for height hidden href id lang max maxlength min "
     "name open placeholder readonly required role rows rowspan selected src step style tabindex "
     "title type value width".split())
-VOID_TAGS = frozenset("br hr img input".split())
 CSS_BAD = re.compile(r"@import|\\|expression\s*\(|behavior\s*:|url\(\s*(?![\"']?\s*data:image/)", re.I)
 
 
@@ -179,9 +182,9 @@ def check_ref(ref, repo, p, where, quote=None):
         p.err(where, f"{rel} has {len(lines)} lines; {a}-{b} is not among them")
         return False
     if quote:
-        window = "\n".join(lines[max(0, a - 4):b + 3])
+        window = "\n".join(lines[max(0, a - 1 - QUOTE_WINDOW):b + QUOTE_WINDOW])
         if re.sub(r"\s+", " ", quote).strip() not in re.sub(r"\s+", " ", window):
-            p.err(where, f"quote not found within 3 lines of {rel}:{a}")
+            p.err(where, f"quote not found within {QUOTE_WINDOW} lines of {rel}:{a}")
             return False
     return True
 
@@ -216,9 +219,21 @@ def check_evidence(items, repo, audit_dir, p, where):
             if tgt is None:
                 p.err(w, f"render evidence {ref!r} is not a file inside the audit folder")
                 good = False
-        elif kind == "tool" and not is_str(e.get("quote")):
-            p.err(w, "tool evidence needs the tool's output in quote")
-            good = False
+            elif tgt.suffix == ".json":
+                p.err(w, "render evidence cannot be one of the audit's own JSON files; "
+                         "cite a screenshot or DOM dump")
+                good = False
+        elif kind == "tool":
+            if not is_str(e.get("quote")):
+                p.err(w, "tool evidence needs the tool's output in quote")
+                good = False
+            elif grade == "verified":
+                tgt = inside(audit_dir, ref)
+                text = tgt.read_text(encoding="utf-8", errors="replace") if tgt and tgt.suffix != ".json" else ""
+                if re.sub(r"\s+", " ", e["quote"]).strip() not in re.sub(r"\s+", " ", text):
+                    p.err(w, "verified tool evidence must cite the saved output file in the audit "
+                             "folder (not a .json) and its quote must appear there; otherwise grade it inferred")
+                    good = False
         if good and grade == "verified":
             ok_grade = True
     return ok_grade
@@ -253,6 +268,8 @@ def check_map(d, repo, p):
         ids.add(s["id"])
         if not is_str(s.get("name")):
             p.err(w, "name is required")
+        if "audited" in s and not isinstance(s["audited"], bool):
+            p.err(w, "audited must be true or false")
         if not (is_str(s.get("route")) or is_str(s.get("file"))):
             p.err(w, "a screen needs a route or a file")
         if is_str(s.get("file")) and inside(repo, s["file"]) is None:
@@ -370,11 +387,13 @@ def load_findings(d, m, repo, p):
                   "an empty file is indistinguishable from a lens that did not look")
         for i, f in enumerate(data["findings"]):
             w = f"findings/{lens}.json[{i}]"
+            before = len(p.errors)
             check_finding(f, lens, m, repo, d, p, w)
-            if isinstance(f, dict):
-                if f.get("id") in ids:
-                    p.err(w, f"duplicate id {f.get('id')}")
-                ids.add(f.get("id"))
+            if isinstance(f, dict) and isinstance(f.get("id"), str):
+                if f["id"] in ids:
+                    p.err(w, f"duplicate id {f['id']}")
+                ids.add(f["id"])
+            if len(p.errors) == before:   # an invalid finding is reported, never scored or ruled on
                 out.append(dict(f, lens=lens, area=f.get("area", LENSES[lens][1])))
     return out
 
@@ -487,7 +506,7 @@ def scorecard(ranked, screens_total, screens_audited):
                     "by_severity": {str(s): sum(1 for f in fs if f["severity"] == s) for s in (4, 3, 2, 1)},
                     "verified_share": round(ver / len(fs), 2) if fs else None}
     vals = [v["score"] for v in areas.values()]
-    return {"areas": areas, "overall": round(sum(vals) / len(vals), 1), "worst": min(vals),
+    return {"areas": areas, "overall": round(sum(vals) / len(vals), 1),
             "coverage": round(cov, 2), "provisional": cov < PROVISIONAL_BELOW}
 
 
@@ -531,7 +550,7 @@ def render_report(m, card, ranked, defended, rejected):
     L += ["", "## Not exercised", "",
           "- Scores come from the findings that were reported; a lens that did not look, or screens outside the "
           "audited set, are not in them.",
-          "- `verified` evidence means the cited file and lines exist and match the quote, or a tool printed it; "
+          "- `verified` evidence means the cited file and lines exist and match the quote, or the saved output of a tool contains it; "
           "it does not mean the screen was rendered on a device."]
     body = "\n".join(L)
     if body.count("\n") > 150:
@@ -593,6 +612,8 @@ def check_preview(d, repo, p, report):
     if len(screens) < 3:
         p.warn("preview.json", "fewer than 3 screens: confirm nothing else deserves a redesign")
     ids = {s.get("id") for s in screens if isinstance(s, dict)}
+    if len(ids) != sum(1 for s in screens if isinstance(s, dict)):
+        p.err("preview.json", "two screens share an id; ids must be unique")
     fixes = set(report["fixes"]) if report else None
     if fixes is None:
         p.warn("preview.json", "no report.json yet: fix_ids are not cross-checked (run `score` first)")
@@ -664,7 +685,7 @@ def context(args):
 
 
 def audit_dir(args):
-    d = pathlib.Path(args.dir)
+    d = pathlib.Path(os.path.abspath(args.dir))
     if not d.is_dir():
         print(f"ux_audit: {d} is not a directory (run `ux_audit new <slug>`)", file=sys.stderr)
         sys.exit(2)
@@ -704,7 +725,7 @@ def cmd_new(args):
 def cmd_map(args):
     p = Problems()
     m = check_map(audit_dir(args), context(args), p)
-    if m and args.mermaid:
+    if m and not p.errors and args.mermaid:
         print(mermaid(m))
     return finish(p)
 
@@ -735,7 +756,7 @@ def cmd_score(args):
         return finish(p)
     ranked, defended, rejected = resolve(findings, verdicts)
     screens = m["screens"]
-    audited = sum(1 for s in screens if s.get("audited", True))
+    audited = sum(1 for s in screens if s.get("audited", True) is True)
     card = scorecard(ranked, len(screens), audited)
     report = {"schema": 1, "app": m["app"], "scorecard": card,
               "fixes": {f["fix"]: f["title"] for f in ranked},
@@ -764,12 +785,12 @@ def cmd_preview(args):
     data = check_preview(d, repo, p, rep)
     if p.errors or data is None:
         return finish(p) or 1
-    out = pathlib.Path(args.out) if args.out else d / "ux-redesign-preview.html"
+    default = d / PREVIEW_NAME
+    out = pathlib.Path(os.path.abspath(args.out)) if args.out else default
     real = out.resolve()
-    under = d.resolve() in real.parents
-    if out.is_symlink() or real.suffix != ".html" or (real.exists() and not under):
-        print(f"ux_audit: --out must be a new .html file (or any .html inside {d}); "
-              f"refusing to overwrite {out}", file=sys.stderr)
+    if out.is_symlink() or real.suffix != ".html" or (real.exists() and out != default):
+        print(f"ux_audit: --out must be a new .html file; only the default {PREVIEW_NAME} in the audit "
+              f"folder is overwritten when it exists. Refusing {out}", file=sys.stderr)
         return 2
     _paths.safe_write_text(out, build_preview(data, rep), repo, "ux_audit preview")
     rc = finish(p)

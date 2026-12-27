@@ -61,7 +61,7 @@ Chosen.
 
 ## Decision
 
-Add `skills/ui-guardrail/` with eight rules, five of them enforced by existing commands. The deciding factor is that reuse beats a second copy.
+Add `skills/ui-guardrail/` with eight rules, four of them checked by existing commands. The deciding factor is that reuse beats a second copy.
 
 ## Consequences
 

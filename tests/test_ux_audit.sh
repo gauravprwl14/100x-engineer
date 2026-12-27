@@ -335,6 +335,44 @@ fresh; edit "$A" findings/nav.json 'd["findings"][0]["evidence"][0]["ref"]="src/
 UA check "$A" --repo "$REPO" >"$TMP/out" 2>&1; rc=$?
 [ "$rc" -eq 1 ] && ! grep -q Traceback "$TMP/out" && ok "a NUL byte in a ref is an error message, not a traceback" || bad "NUL ref (rc=$rc)"
 
+echo "== third review: paths from a subdirectory, malformed output, self-attested evidence"
+fresh; mkpv "$A"; UA score "$A" --repo "$REPO" >/dev/null 2>&1; printf 'keep me\n' >"$REPO/index.html"; mkdir -p "$REPO/sub"
+(cd "$REPO/sub" && "$BIN" ux_audit preview ../audit/a --out index.html >"$TMP/out" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$(cat "$REPO/index.html")" = "keep me" ] && [ -f "$REPO/sub/index.html" ] && ok "preview --out from a subdirectory writes where it says, not over the root file" || bad "subdir --out (rc=$rc)"
+(cd "$REPO/sub" && "$BIN" ux_audit preview ../audit/a --out ../index.html >"$TMP/out" 2>&1); rc=$?
+[ "$rc" -eq 2 ] && [ "$(cat "$REPO/index.html")" = "keep me" ] && ok "preview --out refuses an existing file the path reaches from a subdirectory" || bad "subdir overwrite (rc=$rc)"
+(cd "$REPO/sub" && "$BIN" ux_audit score ../audit/a >"$TMP/out" 2>&1); [ $? -eq 0 ] && ok "score accepts a relative audit dir from a subdirectory" || bad "subdir score"
+rm -f "$REPO/index.html" "$REPO/sub/index.html"
+fresh; mkpv "$A"; UA score "$A" --repo "$REPO" >/dev/null 2>&1; printf '<p>dump</p>' >"$A/dump.html"
+UA preview "$A" --repo "$REPO" --out "$A/dump.html" >"$TMP/out" 2>&1; rc=$?
+[ "$rc" -eq 2 ] && [ "$(cat "$A/dump.html")" = "<p>dump</p>" ] && ok "preview --out will not replace another .html in the audit folder" || bad "dump overwritten (rc=$rc)"
+UA preview "$A" --repo "$REPO" >/dev/null 2>&1 && UA preview "$A" --repo "$REPO" >"$TMP/out" 2>&1 && ok "the default preview can be rebuilt" || bad "default preview rerun"
+fresh; mkpv "$A"; ln -s ../../fresh-target.html "$A/link.html" 2>/dev/null; UA preview "$A" --repo "$REPO" --out "$A/link.html" >"$TMP/out" 2>&1; rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$REPO/fresh-target.html" ] && ok "a symlink to a new .html is refused and nothing is created behind it" || bad "symlink to html (rc=$rc)"
+for edit_expr in 'del d["findings"][0]["id"]' 'd["findings"][0]["id"]=["NAV-1"]' 'd["findings"][0].pop("severity")'; do
+  fresh; edit "$A" findings/nav.json "$edit_expr"
+  [ "$edit_expr" = 'd["findings"][0].pop("severity")' ] && edit "$A" verdicts.json '[x.update({"verdict":"downgrade","severity":1}) for x in d["verdicts"] if x["id"]=="NAV-1"]'
+  UA check "$A" --repo "$REPO" >"$TMP/out" 2>&1; rc=$?
+  [ "$rc" -eq 1 ] && ! grep -q Traceback "$TMP/out" && ok "malformed finding ($edit_expr) is an error message, not a traceback" || bad "traceback for $edit_expr (rc=$rc)"
+done
+fresh; edit "$A" map.json 'del d["screens"][0]["name"]'
+UA map "$A" --mermaid --repo "$REPO" >"$TMP/out" 2>&1; rc=$?
+[ "$rc" -eq 1 ] && ! grep -q Traceback "$TMP/out" && ok "map --mermaid on a map with errors reports them without crashing" || bad "mermaid traceback (rc=$rc)"
+fresh; edit "$A" findings/nav.json 'd["findings"][0]["severity"]=4; d["findings"][0]["evidence"]=[{"kind":"render","ref":"map.json","grade":"verified"}]'
+rejects "render evidence cannot be the audit's own JSON" "own JSON" UA check "$A" --repo "$REPO"
+fresh; edit "$A" findings/nav.json 'd["findings"][0]["severity"]=4; d["findings"][0]["evidence"]=[{"kind":"tool","ref":"tool-output.txt","quote":"invented output","grade":"verified"}]'
+rejects "verified tool evidence needs a saved output file holding the quote" "saved output file" UA check "$A" --repo "$REPO"
+printf 'axe: 1 serious violation: invented output\n' >"$A/tool-output.txt"
+UA check "$A" --repo "$REPO" >"$TMP/out" 2>&1; [ $? -eq 0 ] && ok "verified tool evidence passes when the saved output holds the quote" || bad "tool evidence with file"
+fresh; edit "$A" findings/nav.json 'd["findings"][0]["evidence"][0]["ref"]="src/orders.tsx:1"; d["findings"][0]["evidence"][0]["quote"]="Total"'
+rejects "a quote more than three lines after the cited range is not found" "quote not found" UA check "$A" --repo "$REPO"
+fresh; edit "$A" findings/nav.json 'd["findings"][0]["evidence"][0]["ref"]="src/orders.tsx:1"; d["findings"][0]["evidence"][0]["quote"]="Export"'
+UA check "$A" --repo "$REPO" >"$TMP/out" 2>&1; [ $? -eq 0 ] && ok "a quote exactly three lines after the cited range is found" || bad "quote window edge"
+fresh; edit "$A" map.json 'd["screens"][0]["audited"]="false"'
+rejects "audited must be a boolean" "audited must be true or false" UA map "$A" --repo "$REPO"
+fresh; mkpv "$A"; edit "$A" preview.json 'd["screens"].append(json.loads(json.dumps(d["screens"][0])))'
+rejects "two preview screens sharing an id are rejected" "share an id" UA check "$A" --repo "$REPO"
+
 echo "== new"
 cd "$REPO" && UA new demo-run >"$TMP/out" 2>&1 && [ -f "$REPO/docs/engineering/ux-audits/demo-run/map.json" ] \
   && [ -f "$REPO/docs/engineering/ux-audits/demo-run/findings/friction.json" ] && ok "new scaffolds map, five lens files and verdicts" || bad "new"

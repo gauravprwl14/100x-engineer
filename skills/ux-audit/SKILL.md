@@ -44,7 +44,7 @@ flowchart TD
 | # | step |
 |---|---|
 | 0 | `100x ux_audit new <slug>`. Fill `map.json` from the router, layout shells, menus and shared components (`100x repo_map`, `codebase-comprehension`); other stacks: the navigation graph, storyboards or a crawl. List every screen, every journey a user takes, and where shared parts live. `100x ux_audit map <dir> --mermaid` prints the flow map; show it. More than ~25 screens: mark some `audited: false` and shard by journey, one run per shard |
-| pre | Whole-tree first pass, `E=$(git commit-tree "$(git hash-object -t tree /dev/null)" -m empty </dev/null)` (an empty base commit, so every file counts as changed; it leaves one unreferenced object) then `100x a11y_check --base $E`, `100x ui_baseline_check --base $E`, and `100x design_slop_check --files <ui dir>`. Pass the output to the lenses: they confirm or drop each hit instead of rediscovering it |
+| pre | Whole-tree first pass, `E=$(git commit-tree "$(git hash-object -t tree /dev/null)" -m empty </dev/null)` (an empty base commit, so every file counts as changed; it leaves one unreferenced object) then `100x a11y_check --base $E`, `100x ui_baseline_check --base $E`, and `100x design_slop_check --files <ui dir>`. Drop hits under `ux-audits/` (earlier audits' generated previews) and pass the rest to the lenses: they confirm or drop each hit instead of rediscovering it |
 | 1 | Spawn the five lens agents in one message, each with its brief from `references/lenses.md`, the map, the pre-pass output and nothing else. Each writes only `findings/<lens>.json` |
 | 2 | After all five finish, one Defender agent reads all of them and writes `verdicts.json` (brief in `references/lenses.md`) |
 | 3 | `100x ux_audit check <dir>`: send each error back to the agent that wrote it (two fix rounds), then `100x ux_audit score <dir>` writes `report.md` and `report.json`. Open the report; do not retype it |
@@ -68,8 +68,9 @@ flowchart TD
    *Enforced by:* `100x ux_audit check <dir>` (a missing lens file or an empty one with no
    `none_found_reason` fails); the blindness itself is by spawning, see rule 9
 
-4. The friction lens reports structural wins only, with step counts from the flow map; obvious
-   tips (tooltips, spacing, padding, colour) are refused.
+4. The friction lens reports structural wins only, with step counts it took from the flow map
+   (the check needs whole numbers with fewer steps after than before, so the count is review);
+   obvious tips (tooltips, spacing, padding, colour) are refused.
    *Enforced by:* `100x ux_audit check <dir>`
 
 5. The Defender rules on every finding. It cannot reject a WCAG failure as subjective; a
@@ -94,8 +95,9 @@ flowchart TD
 
 8. No production source changes until the user picks fixes from the numbered list. The audit
    writes only under the audit folder; `preview --out` may create a new `.html` file anywhere in
-   the repository (never through a symlink, never over an existing file) and nothing else, and
-   `new` refuses an existing audit.
+   the repository (never through a symlink, never over an existing file; only the default
+   preview in the audit folder is rewritten on a re-run) and nothing else, and `new` refuses an
+   existing audit.
    *Enforced by:* `100x ux_audit preview --out` and `new` (exit 2); writes also go through
    `_paths.safe_write_text`, which refuses a path outside the repository
 

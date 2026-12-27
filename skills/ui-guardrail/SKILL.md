@@ -46,7 +46,8 @@ better".
 1. Read the design contract before writing UI. Use its colours, type scale, spacing and radius;
    invent no hex value or size outside it. With no `DESIGN.md`, run `100x design_theme deal`
    and write one (a page of tokens) before building screens.
-   *Enforced by:* `100x design_slop_check --only slop-token-drift-hex-sprawl`
+   *Enforced by:* `100x design_slop_check --only slop-token-drift-hex-sprawl` (advisory: it
+   reports hex sprawl and exits 0)
 
 2. Inventory components before creating one: query a connected component source (shadcn,
    Storybook or Figma MCP) if there is one, otherwise list the repo's component folders
@@ -61,7 +62,8 @@ better".
 4. Hard floor, never shipped broken: one visually dominant primary action per view (the rest
    ghost, outline or in a "..." menu); default, loading, empty and error states; WCAG 2.2 AA
    contrast, visible focus and targets of 24x24 CSS px on the web (44x44 touch).
-   *Enforced by:* `100x ui_baseline_check --only fetch-no-states` and `100x a11y_check`
+   *Enforced by:* `100x a11y_check` and `100x ui_baseline_check --only fetch-no-states` (the
+   second is advisory); the one dominant primary action is review
 
 5. Plain-language copy and progressive disclosure: name each button for its outcome ("Create
    invoice", "Save changes"), never "Submit", "Process" or "OK" alone; show no table or field
@@ -74,17 +76,20 @@ better".
    scroll or clipped text, Tab through every control, check that a modal traps focus and closes
    on Escape, and force the loading, empty and error states. A browser MCP (Playwright, Chrome
    DevTools) does this; with none connected, say "not checked in a browser".
-   *Enforced by:* `100x design_slop_check --url http://127.0.0.1:<port>` (overflow, contrast) when
-   Chrome and a dev server run; keyboard and states are review
+   *Enforced by:* `100x design_slop_check --url http://127.0.0.1:<port>` (overflow and contrast,
+   checked at 390 px) when Chrome and a dev server run; 1440 px, keyboard and states are review
 
-7. The builder never reviews itself. Spawn a fresh agent with no build context and the
-   `stranger` and `minimalist` briefs from `skills/ux-audit/references/lenses.md`, pass it the
-   rendered screen and the code, and fix every blocker and major finding before reporting done.
+7. The builder never reviews itself. Spawn a fresh agent with no build context, give it the
+   rendered screen and the code, and ask two things: what is this screen for and what would a
+   first-time user do first (answer from the screen alone, before reading the code), then what
+   could be removed or hidden without losing the job. Fix every finding that blocks the job or
+   confuses a first-time user before reporting done; list the rest.
    *Enforced by:* convention
 
 8. No banned defaults: purple or indigo gradients, glow halos, eyebrow kickers over every
    heading, cards inside cards, helper text that repeats its label, fabricated metrics.
-   *Enforced by:* `100x design_slop_check --base origin/main`
+   *Enforced by:* `100x design_slop_check --base origin/main` (covers the gradient, glow, eyebrow,
+   nested-card and metric tells; repeated helper text is review)
 
 ## Verify
 
@@ -129,7 +134,7 @@ colour fix and keep it for new screens and flows.
   `Nutlope/hallmark@04977e1:skills/hallmark/references/gates.md`.
 - Banned defaults, tokens and viewport checks: `skills/design-craft/SKILL.md`; states and
   targets: `skills/ui-baseline/SKILL.md`; contrast and focus: `skills/accessibility/SKILL.md`.
-- Cold reviewer briefs: `skills/ux-audit/references/lenses.md`.
+- Cold reviewer questions: the stranger and minimalist tests in `skills/ux-audit/references/lenses.md`, shortened for one screen.
 - Hick's law and progressive disclosure: Nielsen Norman Group,
   "Progressive Disclosure" (https://www.nngroup.com/articles/progressive-disclosure/).
 - The four root causes, the step order and the reuse-first inventory rule: `SOURCE: original`.

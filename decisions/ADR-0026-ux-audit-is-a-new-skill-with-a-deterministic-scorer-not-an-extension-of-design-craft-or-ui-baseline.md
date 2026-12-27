@@ -80,4 +80,6 @@ Easy: the same findings always score the same, so a scheduled run gives a trend;
 |-----|--------------------|-----------|-----------|
 | The skill was exercised only on a fixture, not by real lens agents on a real app | Brief wording may need tuning on first use | accepted, first real run is the test | run it on one app and record the result |
 | Computed contrast and focus order need a rendered page; a source-only audit grades them `inferred` | Some WCAG failures are missed | accepted, not planned | render evidence kind exists for screenshots |
+| `<root>/ux-audits/` has no generated INDEX.md or `index` subcommand, so scheduled runs pile up unlisted | Folders are found by listing the directory; slugs carry the date | accepted | add an `index` subcommand when a second audit of one app exists |
+| `verified` tool evidence must cite a saved output file, but the tool itself is not re-run | A faked output file passes `check` | accepted, a reviewer opens the file | re-run cited commands in `check` if abuse is seen |
 | No dedicated `ux-auditor` agent file; lenses run as general-purpose agents with a brief | AP-ROLE-MISSING counts accumulate | accepted | propose an agent if the role is missing in 3 runs |
