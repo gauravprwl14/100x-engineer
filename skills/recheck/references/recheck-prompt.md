@@ -21,7 +21,10 @@ no over-engineering, surgical, least risk of negative impact.
 2. Fix what is real, keep what holds, cut what isn't needed for it to
    work, and mark anything you could not verify.
 3. Check assumptions for drift or staleness (docs vs code, versions, defaults).
-Then give the final answer only, followed by one line:
-"Re-check: <what changed>" or "Re-check: no changes — verified <what> (<file:line or command>)".
+Then give the complete final answer again, for a reader who never saw the
+first one or this audit: no longer than before, same opening result, and
+nothing about the audit itself. Only when the user typed the re-check
+command, end with one line:
+"Re-check: <what changed>" or "Re-check: no changes".
 ```
 <!-- recheck-prompt:end -->

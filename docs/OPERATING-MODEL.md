@@ -445,7 +445,9 @@ Applies to any markdown/doc you generate (reports, specs, reviews, plans, resear
 A substantive turn — one that edited a file, or ended in a final answer of at least 1500
 characters — gets one skeptical second pass before it stops: the `Stop` hook
 `hooks/recheck_gate.py` blocks once with the prompt in
-`skills/recheck/references/recheck-prompt.md`, and the answer ends with a `Re-check:` line.
+`skills/recheck/references/recheck-prompt.md`. The final answer stands alone: it does not mention
+the pass, and only a typed `/100x:recheck` ends it with a `Re-check:` line. When the first answer
+ran over 120 words, the block also states its length and asks for a shorter one.
 In blind A/B runs a second pass turned 0/8 safe answers to a silent money bug into 7/8; the
 wording mattered far less ([evidence](../skills/recheck/references/evidence.md)).
 

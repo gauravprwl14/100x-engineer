@@ -664,6 +664,30 @@
       "reject": [
         "agent-instructions"
       ]
+    },
+    {
+      "prompt": "audit the whole app's UX and give me a health score for every screen",
+      "expect": "ux-audit"
+    },
+    {
+      "prompt": "find the confusing labels, dead-end screens and AI slop across the entire application",
+      "expect": "ux-audit"
+    },
+    {
+      "prompt": "rank what to fix in our app's navigation and copy, with before and after mockups",
+      "expect": "ux-audit"
+    },
+    {
+      "prompt": "before I build the new invoice screen, make sure it reuses our existing components and has loading, empty and error states",
+      "expect": "ui-guardrail"
+    },
+    {
+      "prompt": "have a fresh agent with no context cold-review the screen I just built",
+      "expect": "ui-guardrail"
+    },
+    {
+      "prompt": "sync the explain pages and counts after the latest merges to main",
+      "expect": "explain-sync"
     }
   ]
 }

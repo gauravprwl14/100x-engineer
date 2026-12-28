@@ -1,6 +1,6 @@
 # Decision index
 
-23 decision(s). Regenerate with `python3 scripts/decide.py index`.
+27 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -27,6 +27,10 @@
 | [ADR-0021](ADR-0021-autonomy-is-an-autopilot-skill-the-user-calls-making-the-main-session-a-manager-that-logs-every-decision-against-a-rule-id.md) | autonomy is an autopilot skill the user calls, making the main session a manager that logs every decision against a rule id | accepted | 2026-12-20 | /100x:autopilot skill: the main session is the manager, decisions logged against rule ids | 3 | autopilot | `skills/autopilot/**, scripts/autopilot.py, scripts/data/autopilot_rules.json` |
 | [ADR-0022](ADR-0022-per-user-data-lives-in-one-100x-home-resolved-by-one-function.md) | per-user data lives in one 100x home resolved by one function | accepted | 2026-12-22 | One home, ~/.config/100x, moved by HUNDREDX_HOME, resolved by _paths.user_path and guarded by a test | 2 | storage | `scripts/_paths.py, tests/test_one_home.sh` |
 | [ADR-0023](ADR-0023-autopilot-audit-requires-steps-by-size-and-condition-and-only-real-evidence-clears-them.md) | autopilot audit requires steps by size and condition, and only real evidence clears them | accepted | 2026-12-22 | An after-the-fact audit of the run's own window, with reasoned skips and condition flags | 2 | autopilot | `scripts/autopilot.py, scripts/data/autopilot_steps.json, skills/autopilot/SKILL.md` |
+| [ADR-0024](ADR-0024-the-pre-pr-review-and-docs-work-is-asked-for-at-gh-pr-create-by-a-hook-sized-to-the-diff-and-set-per-workspace-not-per-commit-and-not-by-a-rule-alone.md) | the pre-PR review and docs work is asked for at gh pr create by a hook sized to the diff and set per workspace, not per commit and not by a rule alone | accepted | 2026-12-25 | A PreToolUse hook on gh pr create, sized to the diff, settings per workspace, record per commit | 3 | pre-pr | `hooks/pre_pr_gate.py, scripts/pre_pr.py, hooks/hooks.json` |
+| [ADR-0025](ADR-0025-replay-bench-tests-mined-failures-on-an-isolated-setup-and-automatic-recheck-trims-long-replies-without-a-trailer.md) | Replay bench tests mined failures on an isolated setup and automatic re-check trims long replies without a trailer | accepted | 2026-12-25 | Add a replay bench under bench/replay/ with swappable isolated variants, and fix the two top causes found in hooks/session_start.py and hooks/recheck_gate.py | 4 | bench, hooks, recheck | `bench/replay/**, hooks/session_start.py, hooks/recheck_gate.py, skills/recheck/**` |
+| [ADR-0026](ADR-0026-ux-audit-is-a-new-skill-with-a-deterministic-scorer-not-an-extension-of-design-craft-or-ui-baseline.md) | ux-audit is a new skill with a deterministic scorer, not an extension of design-craft or ui-baseline | accepted | 2026-12-27 | New skill plus a stdlib checker, scorer and preview builder | 2 | ux-audit | `skills/ux-audit/**, scripts/ux_audit.py, scripts/data/ux_preview_shell.html` |
+| [ADR-0027](ADR-0027-ui-guardrail-reuses-design-craft-ui-baseline-and-ux-audit-instead-of-copying-a-pasted-guardrail-skill.md) | ui-guardrail reuses design-craft, ui-baseline and ux-audit instead of copying a pasted guardrail skill | accepted | 2026-12-27 | A thin skill that orders the existing checks and adds only reuse, one primary action, plain copy and a cold review | 1 | ux-audit | `skills/ui-guardrail/**` |
 
 ## How to use this
 

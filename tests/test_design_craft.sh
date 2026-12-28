@@ -30,6 +30,37 @@ run_theme deal --surface mobile-expo --domain fintech --json \
   && ok "design_theme deal matches mobile-expo fintech theme" \
   || bad "design_theme deal mobile-expo failed"
 
+# resolve: the project's DESIGN.md wins; with none, the surface default applies
+mkdir -p "$TMP/nodesign/src/deep" "$TMP/hasdesign/src/deep" && printf '# DESIGN.md\n' >"$TMP/hasdesign/DESIGN.md" && git -C "$TMP/hasdesign" init -q
+( cd "$TMP/nodesign/src/deep" && "$ROOT/bin/100x" design_theme resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && grep -q 'crisp-saas-light' "$TMP/out" \
+  && ok "design_theme resolve falls back to the surface default when no DESIGN.md exists" \
+  || bad "design_theme resolve default"
+( cd "$TMP/nodesign" && "$ROOT/bin/100x" design_theme resolve --surface mobile-expo ) >"$TMP/out" 2>&1 \
+  && grep -q 'ios-crisp-light' "$TMP/out" && ok "design_theme resolve picks a mobile default for a mobile surface" \
+  || bad "design_theme resolve mobile default"
+( cd "$TMP/hasdesign/src/deep" && "$ROOT/bin/100x" design_theme resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: project' "$TMP/out" && ! grep -q 'crisp-saas-light' "$TMP/out" \
+  && ok "design_theme resolve prefers a DESIGN.md found in a parent folder" \
+  || bad "design_theme resolve project override"
+# a DESIGN.md outside the project (a non-git parent, or above the git root) must not win
+mkdir -p "$TMP/strayA/b" && printf '# stray\n' >"$TMP/strayA/DESIGN.md"
+( cd "$TMP/strayA/b" && "$ROOT/bin/100x" design_theme resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && grep -q 'not inside a git repository' "$TMP/out" \
+  && ok "design_theme resolve ignores a DESIGN.md in a parent folder outside git" || bad "resolve non-git parent"
+mkdir -p "$TMP/strayB/repo/sub" && printf '# stray\n' >"$TMP/strayB/DESIGN.md" && git -C "$TMP/strayB/repo" init -q
+( cd "$TMP/strayB/repo/sub" && "$ROOT/bin/100x" design_theme resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && ok "design_theme resolve ignores a DESIGN.md above the git root" || bad "resolve above git root"
+( cd "$TMP/nodesign" && PATH=/nonexistent /usr/bin/python3 "$ROOT/scripts/design_theme.py" resolve --surface web-app ) >"$TMP/out" 2>&1 \
+  && grep -q '^source: default' "$TMP/out" && ! grep -q Traceback "$TMP/out" \
+  && ok "design_theme resolve works with git missing" || bad "resolve without git"
+python3 - "$ROOT/skills/design-craft/themes/catalog.json" "$TMP/badcat.json" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1])); c["defaults"]["web-app"] = "ios-crisp-light"; json.dump(c, open(sys.argv[2], "w"))
+PY
+"$ROOT/bin/100x" design_theme --catalog "$TMP/badcat.json" verify >"$TMP/out" 2>&1; rc=$?
+[ "$rc" -eq 1 ] && grep -q 'defaults.web-app' "$TMP/out" && ok "design_theme verify rejects a default built for another surface" || bad "verify default check (rc=$rc)"
+
 # init inside a clean workspace directory (with --dry-run, real write, escape & symlink refusal)
 mkdir -p "$TMP/proj"
 ( cd "$TMP/proj" && "$ROOT/bin/100x" design_theme init editorial-paper --out DESIGN.md --css tokens.css --dry-run ) >"$TMP/out" 2>&1 \

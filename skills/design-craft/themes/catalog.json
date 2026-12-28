@@ -8,6 +8,12 @@
     ]
   },
   "theme_count": 21,
+  "defaults": {
+    "web-app": "crisp-saas-light",
+    "landing": "crisp-saas-light",
+    "mobile-expo": "ios-crisp-light",
+    "mobile-native": "ios-crisp-light"
+  },
   "themes": [
     {
       "id": "editorial-paper",

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · UX redesign preview</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f6f3;--panel:#fff;--ink:#1b1b19;--muted:#585852;--line:#d6d6cf;--accent:#1c4fd8;--on-accent:#fff;--bad:#b42318;--good:#10733a;--skel:#e6e6e0}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121211;--panel:#1c1c1a;--ink:#ecece7;--muted:#a6a69e;--line:#363632;--accent:#86a8ff;--on-accent:#101010;--bad:#ff8f84;--good:#62d68f;--skel:#2a2a27}}
+:root[data-theme=dark]{--bg:#121211;--panel:#1c1c1a;--ink:#ecece7;--muted:#a6a69e;--line:#363632;--accent:#86a8ff;--on-accent:#101010;--bad:#ff8f84;--good:#62d68f;--skel:#2a2a27}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header,main{max-width:1080px;margin:0 auto;padding:0 16px}
+header{padding-top:16px}
+h1{font-size:1.25rem;margin:0}
+.badge{display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{min-height:44px;padding:8px 14px;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer;white-space:nowrap;color:var(--muted)}
+.tab[aria-selected=true]{border-bottom-color:var(--accent);color:var(--ink);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;padding:6px 14px;border:0;background:var(--panel);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.lbl{color:var(--muted);font-size:.85rem;margin-right:2px}
+.pinsw{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.pinsw input{width:20px;height:20px}
+.meta{color:var(--muted);font-size:.9rem;margin:4px 0 12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;padding-bottom:32px}
+@media (max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}}
+.frame{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.frame[data-view=before]{border-color:var(--bad)}
+.frame[data-view=after]{border-color:var(--good)}
+.frame #stage{display:block;contain:paint;isolation:isolate}
+.frame-h{display:flex;justify-content:space-between;padding:6px 12px;font-size:.8rem;color:var(--muted);border-bottom:1px solid var(--line)}
+aside{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 16px}
+aside h2{font-size:1rem;margin:0 0 8px}
+#notes{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+#notes li{display:grid;grid-template-columns:28px 1fr;gap:8px;font-size:.92rem}
+.n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:.8rem;font-weight:700}
+.n.before{background:var(--bad)}.n.after{background:var(--good)}
+#notes li.empty-note{display:block;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>__TITLE__<span class="badge">Mock preview, not the running app</span></h1>
+  <div class="bar" role="group" aria-label="Preview controls">
+    <span class="lbl">Version</span>
+    <div class="seg" id="viewSeg"><button type="button" data-view="before">Before</button><button type="button" data-view="after">After</button></div>
+    <span class="lbl">State</span>
+    <div class="seg" id="stateSeg"></div>
+    <label class="pinsw"><input type="checkbox" id="pinsToggle" aria-label="Show annotation pins" checked> Show annotation pins</label>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Redesigned screens" id="screenTabs"></div>
+</header>
+<main>
+  <p class="meta" id="meta"></p>
+  <div class="layout">
+    <div class="frame" id="frame" data-view="after">
+      <div class="frame-h"><span id="frameLabel"></span><span id="stateLabel"></span></div>
+      <div id="stage"></div>
+    </div>
+    <aside aria-live="polite"><h2>Why it changed</h2><ol id="notes"></ol></aside>
+  </div>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function(){
+"use strict";
+var DATA=JSON.parse(document.getElementById("data").textContent);
+var STATES=["default","empty","loading","error"];
+var st={screen:DATA.screens[0].id,view:"after",state:"default",pins:true};
+var host=document.getElementById("stage"),root=host.attachShadow({mode:"open"});
+var BASE='*{box-sizing:border-box}:host{display:block}.m-root{position:relative;min-height:440px;overflow:hidden;padding:16px;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--panel)}'
++'h1,h2,h3{margin:0 0 8px;line-height:1.25}h1{font-size:1.4rem}h2{font-size:1.15rem}h3{font-size:1rem}p{margin:0 0 8px}'
++'button,.m-btn{font:inherit;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}'
++'.m-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}'
++'input,select,textarea{font:inherit;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:100%}'
++'label{display:block;font-weight:600;margin-bottom:4px}a{color:var(--accent)}'
++'table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}'
++'.m-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.m-stack{display:grid;gap:12px}.m-muted{color:var(--muted)}'
++'.m-card{border:1px solid var(--line);border-radius:10px;padding:12px}.m-chip{display:inline-block;padding:2px 10px;border:1px solid var(--line);border-radius:999px;font-size:.85rem}'
++'.m-nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:-16px -16px 16px;padding:4px 16px}'
++'.m-nav button{border:0;background:none;border-radius:0;border-bottom:3px solid transparent}.m-nav [aria-current=page]{border-bottom-color:var(--accent);font-weight:600}'
++'.m-skeleton{height:14px;margin:10px 0;border-radius:6px;background:var(--skel);animation:sk 1.2s ease-in-out infinite alternate}'
++'@keyframes sk{from{opacity:.5}to{opacity:1}}@media (prefers-reduced-motion:reduce){.m-skeleton{animation:none}}'
++'.m-error{border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:12px}.m-empty{text-align:center;padding:32px 8px;color:var(--muted)}'
++'.m-drawer{position:absolute;top:0;right:0;bottom:0;width:min(360px,92%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.18);padding:16px;overflow:auto;z-index:5}'
++'[hidden]{display:none!important}[data-tab][aria-selected=true]{border-bottom:3px solid var(--accent);font-weight:600}'
++'.pin{position:absolute;z-index:9;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;color:#fff;font-size:.8rem;font-weight:700;display:grid;place-items:center;transform:translate(-50%,-50%)}'
++'.pin.before{background:var(--bad)}.pin.after{background:var(--good)}';
+function $(id){return document.getElementById(id)}
+function screen(){for(var i=0;i<DATA.screens.length;i++)if(DATA.screens[i].id===st.screen)return DATA.screens[i]}
+function btn(txt,attrs){var b=document.createElement("button");b.type="button";b.textContent=txt;for(var k in attrs)b.setAttribute(k,attrs[k]);return b}
+function buildChrome(){
+  var tabs=$("screenTabs");
+  DATA.screens.forEach(function(s,i){
+    var b=btn(s.title,{role:"tab","data-screen":s.id,id:"tab-"+s.id});b.className="tab";tabs.appendChild(b)});
+  tabs.addEventListener("click",function(e){var b=e.target.closest("[data-screen]");if(b)go(b.getAttribute("data-screen"))});
+  tabs.addEventListener("keydown",function(e){
+    var ids=DATA.screens.map(function(s){return s.id}),i=ids.indexOf(st.screen);
+    if(e.key==="ArrowRight")i=(i+1)%ids.length;else if(e.key==="ArrowLeft")i=(i+ids.length-1)%ids.length;else return;
+    e.preventDefault();go(ids[i]);$("tab-"+ids[i]).focus()});
+  STATES.forEach(function(s){var b=btn(s[0].toUpperCase()+s.slice(1),{"data-state":s});$("stateSeg").appendChild(b)});
+  $("stateSeg").addEventListener("click",function(e){var b=e.target.closest("[data-state]");if(b&&!b.disabled){st.state=b.getAttribute("data-state");render()}});
+  $("viewSeg").addEventListener("click",function(e){var b=e.target.closest("[data-view]");if(b){st.view=b.getAttribute("data-view");render()}});
+  $("pinsToggle").addEventListener("change",function(e){st.pins=e.target.checked;drawPins();notes()});
+  window.addEventListener("resize",drawPins);
+}
+function go(id){st.screen=id;st.state="default";render()}
+function initInteractive(){
+  var groups={};
+  root.querySelectorAll("[data-tab]").forEach(function(t){var g=t.getAttribute("data-tab").split("/")[0];(groups[g]=groups[g]||[]).push(t)});
+  Object.keys(groups).forEach(function(g){groups[g].forEach(function(t,i){t.setAttribute("role","tab");selectTab(t,i===0)})});
+  root.querySelectorAll("[data-drawer]").forEach(function(d){d.hidden=true});
+}
+function selectTab(t,on){
+  var key=t.getAttribute("data-tab");t.setAttribute("aria-selected",on?"true":"false");
+  if(on){var g=key.split("/")[0];root.querySelectorAll("[data-tab]").forEach(function(o){if(o!==t&&o.getAttribute("data-tab").split("/")[0]===g)o.setAttribute("aria-selected","false")});
+    root.querySelectorAll("[data-tab-panel]").forEach(function(p){var k=p.getAttribute("data-tab-panel");if(k.split("/")[0]===g)p.hidden=(k!==key)})}
+}
+root.addEventListener("click",function(e){
+  if(e.target.closest("a,form"))e.preventDefault();
+  if(st.view==="before")return;
+  var t=e.target.closest("[data-goto],[data-tab],[data-drawer-open],[data-drawer-close]");if(!t)return;
+  e.preventDefault();
+  if(t.hasAttribute("data-goto"))return go(t.getAttribute("data-goto"));
+  if(t.hasAttribute("data-tab"))selectTab(t,true);
+  else if(t.hasAttribute("data-drawer-open")){var d=root.querySelector('[data-drawer="'+CSS.escape(t.getAttribute("data-drawer-open"))+'"]');if(d)d.hidden=false}
+  else{var o=t.closest("[data-drawer]");if(o)o.hidden=true}
+  drawPins();
+});
+function drawPins(){
+  root.querySelectorAll(".pin").forEach(function(n){n.remove()});
+  if(!st.pins)return;
+  var s=screen(),box=root.querySelector(".m-root");if(!box)return;
+  var br=box.getBoundingClientRect(),n=0;
+  (s.pins||[]).forEach(function(p){
+    if(p.side!==st.view)return;n++;
+    if(st.view==="after"&&st.state!=="default")return;
+    var el=root.querySelector('[data-pin="'+CSS.escape(p.target)+'"]');if(!el||el.offsetParent===null&&!el.getClientRects().length)return;
+    var r=el.getBoundingClientRect(),b=btn(String(n),{"aria-label":"Annotation "+n+": "+p.note,title:p.note});
+    b.className="pin "+p.side;b.style.left=(r.right-br.left)+"px";b.style.top=(r.top-br.top)+"px";box.appendChild(b)});
+}
+function notes(){
+  var s=screen(),ol=$("notes");ol.textContent="";var n=0;
+  (s.pins||[]).forEach(function(p){
+    if(p.side!==st.view||!st.pins)return;n++;
+    var li=document.createElement("li"),b=document.createElement("span"),t=document.createElement("span");
+    b.className="n "+p.side;b.textContent=String(n);t.textContent=p.note;li.appendChild(b);li.appendChild(t);ol.appendChild(li)});
+  if(!n){var li=document.createElement("li");li.className="empty-note";li.textContent=st.pins?"No annotations on this version.":"Annotation pins are off.";ol.appendChild(li)}
+}
+function walk(n){
+  Array.prototype.slice.call(n.childNodes).forEach(function(c){
+    if(c.nodeType===3)return;
+    if(c.nodeType!==1){c.remove();return}
+    var tag=c.tagName.toLowerCase();
+    if(DATA.allow.tags.indexOf(tag)<0){c.remove();return}
+    if(tag==="style"&&/@import|\\|expression|behavior|url\(\s*(?!["']?\s*data:image\/)/i.test(c.textContent)){c.remove();return}
+    Array.prototype.slice.call(c.attributes).forEach(function(a){
+      var k=a.name.toLowerCase(),v=a.value,ok=k.indexOf("data-")===0||k.indexOf("aria-")===0||DATA.allow.attrs.indexOf(k)>=0;
+      if(k.indexOf("on")===0)ok=false;
+      if(k==="href"&&!(v===""||v.charAt(0)==="#"))ok=false;
+      if(k==="src"&&v.toLowerCase().indexOf("data:image/")!==0)ok=false;
+      if(k==="style"&&/@import|\\|expression|behavior|url\(\s*(?!["']?\s*data:image\/)/i.test(v))ok=false;
+      if(!ok)c.removeAttribute(a.name)});
+    walk(c)})
+}
+function clean(html){var t=document.createElement("template");t.innerHTML=html;walk(t.content);return t.innerHTML}
+function render(){
+  var s=screen(),html=clean(st.view==="before"?s.before_html:s.after[st.state]);
+  root.innerHTML="<style>"+BASE+"</style><div class=\"m-root\">"+html+"</div>";
+  initInteractive();
+  document.querySelectorAll("#screenTabs .tab").forEach(function(b){var on=b.getAttribute("data-screen")===st.screen;b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1});
+  document.querySelectorAll("#viewSeg button").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-view")===st.view?"true":"false")});
+  document.querySelectorAll("#stateSeg button").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-state")===st.state&&st.view==="after"?"true":"false");b.disabled=st.view==="before"});
+  $("frame").setAttribute("data-view",st.view);
+  $("frameLabel").textContent=st.view==="before"?"Before: the screen as it ships today":"After: proposed";
+  $("stateLabel").textContent=st.view==="before"?"":"State: "+st.state;
+  var ids=(s.fix_ids||[]).map(function(f){return DATA.fixes[f]?f+" "+DATA.fixes[f].title:f});
+  $("meta").textContent="Demonstrates "+ids.join("; ")+". Rebuilt from "+s.before_source+".";
+  notes();drawPins();
+}
+buildChrome();render();
+})();
+</script>
+</body>
+</html>

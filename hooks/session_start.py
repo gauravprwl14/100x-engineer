@@ -45,9 +45,8 @@ def main(payload=None):
     plugin_root = str(pathlib.Path(__file__).resolve().parent.parent)
     root = os.environ.get("CLAUDE_PLUGIN_ROOT") or plugin_root
     lines = [
-        "The 100x-engineer plugin is installed.",
-        "Start any engineering task with the `/100x:100x` router skill; it "
-        "picks the skills the task needs.",
+        "The 100x-engineer plugin is installed. Start any engineering task with the "
+        "`/100x:100x` router skill; it picks the skills the task needs.",
         "Plugin tools run as `100x <tool>`; `100x list` shows them. If `100x` is a shell "
         "alias or function on this machine, run `command 100x <tool>` instead.",
         f"Agent protocol and report contract: {root}/docs/OPERATING-MODEL.md",
@@ -55,13 +54,26 @@ def main(payload=None):
         "`100x verified` in repositories that configure .claude/verification-policy.json.",
         "Generated docs: summary first, Contents table on long files, INDEX.md for "
         "multi-file output — see OPERATING-MODEL §9.",
-        "Chat answers: the first sentence is the answer; paragraphs 3 lines; replies and "
-        "comments stay short. Only for a page or a requested explanation, follow "
-        f"{root}/docs/WRITING.md, Pages and explanations.",
+        "Chat answers: the first sentence is the answer (name the specific items, not just a "
+        "count) or what waits on the user; replies and comments stay short, hard cap 100 words "
+        "(140 for several questions) — trim before sending. Then only what the user must do, "
+        "must decide or would be surprised by, and one short line on what was not checked. "
+        "Leave out passed checks, how it was done, already-handled cases and extra advice. "
+        "Status: count of items waiting on the user, each as an action in plain words and "
+        "what happens without it; drop internal task, worker and ticket IDs. Asked for the "
+        "final choice: one option first, the deciding reason, and the concrete symptom that "
+        "would make you switch to the runner-up, no menu. A step the user approved: do it "
+        f"and report it, do not ask again. For a page, follow {root}/docs/WRITING.md, Pages and explanations.",
+        "Explaining how something works: plain-English summary first, then one worked example "
+        "with real numbers from start to end, under 180 words, no raw function/variable names "
+        "or unexplained jargon.",
         "Choosing how to build: when a task has more than one standard approach, use what "
         "the project already has (an existing mechanism, a deploy note, a stated constraint) "
-        "and the smallest option that fits; in the final message, say what you chose, the "
-        "main alternative you rejected, and the project fact that decided it.",
+        "and the smallest option that fits; in the final message, say in one sentence what you "
+        "chose, the main alternative you rejected, and the project fact that decided it. "
+        "Before proposing a new tool, service, model or dependency, list the folders next to "
+        "this repository and read the README of any that could already do it; reuse beats a "
+        "second copy.",
     ]
     cwd = (payload or {}).get("cwd") if isinstance(payload, dict) else None
     if isinstance(cwd, str) and os.path.isdir(cwd):

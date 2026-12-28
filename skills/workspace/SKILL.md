@@ -166,6 +166,15 @@ clone one parent workspace, run `setup`, and get routing, port maps and cross-re
 `org (10+)`: keep personal playbooks in `.local-*/` (gitignored) and shared service
 contracts, port allocations and cross-repo ADRs in the team workspace repo.
 
+## One pre-PR rule for the whole workspace
+
+A `.100x-pre-pr.json` in the workspace folder sets, once, how much review and docs work a PR
+needs, for every repo under it: `small_lines`, `large_lines`, `risky` and `docs` globs, `mode`.
+A repo's own file overrides single keys. Without a file the gate is off. `exclude` (globs relative
+to the file) leaves out child repos that are not yours to gate, such as third-party clones or
+another organisation's repos. The file must be owned by you and not group- or world-writable.
+Detail: `scripts/pre_pr.py` and `hooks/pre_pr_gate.py`.
+
 ## Sources
 
 - Canonical `AGENTS.md` + `CLAUDE.md` `@AGENTS.md` pointer (82% of dual-file repos),

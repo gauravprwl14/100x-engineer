@@ -13,7 +13,8 @@ and after it.
     retro.py mark "decision brief contract" --target O1 --date 2026-12-10
 
 What it reads: the user's typed prompts (to classify, never to print), tool names, counts,
-token usage, error flags, and the assistant's `Re-check:` line (a yes/no for R2). It never
+token usage, error flags, and the assistant's `Re-check:` line (a yes/no for R2;
+since 2026-12-25 only a typed /100x:recheck writes one, so R2 has few samples). It never
 reads a tool result's content and prints no prompt. A Bash command is matched in memory for
 "is this a commit / a test run" and dropped. Names it does print (skill, command, subagent
 type, a mark's text) are redacted and cut to 160 characters.

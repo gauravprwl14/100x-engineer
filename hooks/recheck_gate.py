@@ -35,6 +35,10 @@ DEFAULT_MIN_CHARS = 1500
 CHAT_MIN_CHARS = 1500
 CHAT_MAX_CHARS = 20000  # keeps the lint well inside the hook timeout
 MAX_CHAT_FINDINGS = 5
+# The second pass is when a long answer can be cut without an extra block. Over a month of one
+# user's sessions the median reply was 292 words, and "I don't understand" was the most common
+# complaint. SOURCE: original (488 mined failures, 2026-12-25)
+LONG_REPLY_WORDS = 120
 # The agents whose edits ship as code; reviewer and mapper reports already get a second
 # pass from the main session. allowed() matches these bare or plugin-prefixed.
 DEFAULT_SUBAGENTS = frozenset({"backend-engineer", "frontend-engineer", "mobile-engineer"})
@@ -280,6 +284,11 @@ def main():
         guide = pathlib.Path(__file__).resolve().parent.parent / "docs" / "WRITING.md"
         parts.append(f"Writing check on your answer ({guide}): fix what is right, "
                      "ignore what is wrong.\n" + "\n".join(found))
+    n = len(final.split())
+    if wanted and parts[0] and n > LONG_REPLY_WORDS and payload.get("hook_event_name") != "SubagentStop":
+        parts.append(f"That answer ran {n} words. Cut the final one to under 100 words (140 for several "
+                     "questions, 180 for a requested explanation): keep only the result, what the user "
+                     "must do or decide, and one short line on what was not checked.")
     reason = "\n\n".join(p for p in parts if p)
     return {"decision": "block", "reason": reason} if reason else {}
 
