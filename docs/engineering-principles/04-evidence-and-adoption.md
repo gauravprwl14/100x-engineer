@@ -187,11 +187,9 @@ Not in the core. Each goes in a per-language guide later; this list is the intak
 
 | # | Item | Why it is open | Suggested next step |
 |---|---|---|---|
-| 1 | Duplication threshold: `minimal-diff` rule 3 says second caller, `reviewers/_engineer-standards.md:14` says third | The [tensions table](01-core-principles.md#tensions-between-principles) reconciles them (facts at the second, logic at the third), but the two existing files are not edited here | A follow-up change that edits both files to match |
-| 2 | The four engineer agents read only `reviewers/_engineer-standards.md`, not this folder | New principles do not reach agents until a row links here | A follow-up that adds rows linking to the chapters (CP-01 to CP-04, CP-10 first) |
-| 3 | `craft_check` covers Python and JS/TS only; the other languages have no signal for bare errors or literals | The principles say "check", but a Go or Ruby repo has no tool here | Choose a free, local pattern scanner per language, or extend `craft_check` |
-| 4 | No platform has an error code catalogue | Adopting the [error model](02-error-model.md) is a design and migration decision per platform | Pilot on one backend service: write the first ten codes, then decide |
-| 5 | Per-language guides | Order of work is a product decision | Suggested order by usage: TypeScript, Ruby, Kotlin, Swift, then Go and Python |
+| 1 | `craft_check` checks names and magic numbers for Python and JS/TS only; Go and Ruby get four checks | A Go or Ruby repo has no signal for literals or naming | Extend those checks, or choose a free local pattern scanner per language |
+| 2 | No platform has an error code catalogue | Adopting the [error model](02-error-model.md) is a design and migration decision per platform | Pilot on one backend service: write the first ten codes, then decide |
+| 3 | Per-language guides | Order of work is a product decision | Suggested order by usage: TypeScript, Ruby, Kotlin, Swift, then Go and Python |
 
 ## Not verified
 

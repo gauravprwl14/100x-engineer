@@ -208,12 +208,12 @@ the original as its cause.
 **Smell.** Empty `catch`/`rescue`/`except`; `catch` that logs and returns `null`; the same
 failure logged at three layers; an alert fired by a validation error.
 
-**Check.** The `bare-except` check (blocking) flags empty handlers in Python and JS/TS; a
+**Check.** The `bare-except` check (blocking) flags empty handlers in Python, JS/TS, Go and Ruby; a
 handler that logs and then returns a default is not flagged, so review for log-and-continue.
 A lint that requires a cause on every wrapped error does not exist in this plugin yet.
 
-**Already in 100x.** `code-craft` rule 8 and `craft_check bare-except` (blocking, Python and
-JS/TS); `observability-design` rules 3 to 5.
+**Already in 100x.** `code-craft` rule 8 and `craft_check bare-except` (blocking, Python, JS/TS,
+Go and Ruby); `observability-design` rules 3 to 5.
 
 ---
 

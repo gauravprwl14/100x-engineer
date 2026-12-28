@@ -29,7 +29,7 @@ brackets holds the full contract. Repo precedent beats this card where they diff
 Before you report, check these on your own diff:
 
 ```bash
-100x craft_check --base <ref>        # names, length, nesting, params (py, js/ts)
+100x craft_check --base <ref>        # names (py, js/ts); length, nesting, params, bare errors (also go, rb)
 100x bloat_check --base <ref>        # new files, dead code, unrequested docs
 100x test_design_check --base <ref>  # tests that cannot fail
 ```
