@@ -1,6 +1,6 @@
 # Decision index
 
-27 decision(s). Regenerate with `python3 scripts/decide.py index`.
+28 decision(s). Regenerate with `python3 scripts/decide.py index`.
 
 | id | title | status | date | chosen | assumptions | tags | affects |
 |---|---|---|---|---|--:|---|---|
@@ -31,6 +31,7 @@
 | [ADR-0025](ADR-0025-replay-bench-tests-mined-failures-on-an-isolated-setup-and-automatic-recheck-trims-long-replies-without-a-trailer.md) | Replay bench tests mined failures on an isolated setup and automatic re-check trims long replies without a trailer | accepted | 2026-12-25 | Add a replay bench under bench/replay/ with swappable isolated variants, and fix the two top causes found in hooks/session_start.py and hooks/recheck_gate.py | 4 | bench, hooks, recheck | `bench/replay/**, hooks/session_start.py, hooks/recheck_gate.py, skills/recheck/**` |
 | [ADR-0026](ADR-0026-ux-audit-is-a-new-skill-with-a-deterministic-scorer-not-an-extension-of-design-craft-or-ui-baseline.md) | ux-audit is a new skill with a deterministic scorer, not an extension of design-craft or ui-baseline | accepted | 2026-12-27 | New skill plus a stdlib checker, scorer and preview builder | 2 | ux-audit | `skills/ux-audit/**, scripts/ux_audit.py, scripts/data/ux_preview_shell.html` |
 | [ADR-0027](ADR-0027-ui-guardrail-reuses-design-craft-ui-baseline-and-ux-audit-instead-of-copying-a-pasted-guardrail-skill.md) | ui-guardrail reuses design-craft, ui-baseline and ux-audit instead of copying a pasted guardrail skill | accepted | 2026-12-27 | A thin skill that orders the existing checks and adds only reuse, one primary action, plain copy and a cold review | 1 | ux-audit | `skills/ui-guardrail/**` |
+| [ADR-0028](ADR-0028-taste-loop-adds-a-checked-brief-a-taste-log-in-design-md-and-a-component-inventory-to-ui-guardrail-as-one-stdlib-tool.md) | taste loop adds a checked brief, a taste log in DESIGN.md and a component inventory to ui-guardrail, as one stdlib tool | accepted | 2026-12-28 | One stdlib tool, design_taste, wired into ui-guardrail and design-craft | 3 | ux-audit, design | `scripts/design_taste.py, skills/ui-guardrail/**` |
 
 ## How to use this
 

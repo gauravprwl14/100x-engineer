@@ -22,5 +22,6 @@
 | [38-findings-anti-slop-design-corpus.md](38-findings-anti-slop-design-corpus.md) | Anti-Slop Frontend & Mobile Design Corpus | Empirical study behind `skills/design-craft/SKILL.md`, `skills/design-craft/themes/catalog.json`, | 162 | 7 |
 | [39-findings-session-week-review.md](39-findings-session-week-review.md) | Findings: one week of real agent sessions, and what to build next | Window: 2026-12-15 to 2026-12-22 (UTC). Data: 75 Claude Code sessions (403 typed prompts, 8,055 tool calls) and 6 Antigravity conv | 123 | 14 |
 | [40-findings-reader-first-writing.md](40-findings-reader-first-writing.md) | Findings: what helps a first-time reader understand | Sources on first-time reader comprehension and their limits, behind `docs/WRITING.md` "Pages and explanations". Accessed 2026-12-2 | 85 | 8 |
+| [41-findings-taste-loop-bench.md](41-findings-taste-loop-bench.md) | Findings: does the taste loop make agents design better? | 24 blind-judged runs: the taste-loop ui-guardrail is no better than placebo yet (+0.75, p = 0.375); the correction miner finds 26 of 53 owner corrections | 80 | 5 |
 
 Numbering: `0x` contracts and corpus, `2x` ecosystem and tooling surveys, `3x` per-cluster deep reads. Each document carries its own `## Contents` table.

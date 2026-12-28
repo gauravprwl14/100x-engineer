@@ -50,7 +50,9 @@ Pick the single matching surface before writing markup and read **only** that re
 ## Rules
 
 1. **Lock a `DESIGN.md` Theme DNA and pre-build brief before writing UI.** On greenfield work
-   (or when no `DESIGN.md` exists), deal 3 non-slop OKLCH candidates from our 21-theme catalog via
+   (or when no `DESIGN.md` exists), first fill a brief (`100x design_taste brief new`: user,
+   frequency, one job, data extremes, three reference patterns, borrowing structure and never a
+   company's look), then deal 3 non-slop OKLCH candidates from our 21-theme catalog via
    `100x design_theme deal`, choose one, run the Mode C originality check in `references/patterns.md`
    (borrow `<=1` major system per source; define one ownable signature move), and write `DESIGN.md`
    + `:root` tokens before building screens. Never start from raw Tailwind defaults. When the
