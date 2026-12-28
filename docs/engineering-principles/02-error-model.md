@@ -35,7 +35,7 @@ agree. Nobody finds a part by reading its description.
 | `message_key` | string | A key into the copy catalogue (CP-02). The UI shows the translation. The server never sends a sentence meant for end users. |
 | `details` | map of bounded, non-secret values | Identifiers and counts only: no names, emails, tokens, signed URLs or raw payloads. Size is capped. |
 | `cause` | the underlying error | Kept for logs and the error tracker. Never serialised to the client. |
-| `retryable` | boolean | Derived from the category by the edge handler unless the catalogue overrides it. Sent in the envelope. |
+| `retryable` | boolean | Not set at the throw site. The edge handler derives it from the category, or from the catalogue entry when that overrides it, and sends it in the envelope. |
 
 A code that a client needs to treat differently (show a specific screen, retry, ask for
 re-login) gets its own entry. A code nobody branches on may share a general one
@@ -74,13 +74,17 @@ The closed list keeps the mapping in one table rather than at every throw site.
 | Category | Meaning | HTTP | gRPC | Retry |
 |---|---|---|---|---|
 | `validation` | The input is wrong | 400 or 422 | `INVALID_ARGUMENT` | No |
-| `unauthenticated` | Who are you? | 401 | `UNAUTHENTICATED` | After login |
+| `unauthenticated` | Who are you? | 401, with `WWW-Authenticate` | `UNAUTHENTICATED` | After login |
 | `forbidden` | Known, not allowed | 403 | `PERMISSION_DENIED` | No |
 | `not_found` | Missing, or hidden from this tenant | 404 | `NOT_FOUND` | No |
-| `conflict` | State clash, duplicate, stale version | 409 | `ABORTED` (stale version) or `ALREADY_EXISTS` (duplicate) | After refresh |
-| `rate_limited` | Too many requests | 429 | `RESOURCE_EXHAUSTED` | After the stated wait |
-| `unavailable` | A dependency is down or timed out | 503 (502, 504 for an upstream) | `UNAVAILABLE`, or `DEADLINE_EXCEEDED` for a timeout | Yes, with backoff |
+| `conflict` | State clash, duplicate, stale version | 409 (412 when the client sent `If-Match`) | `ABORTED` (stale version) or `ALREADY_EXISTS` (duplicate) | After refresh |
+| `rate_limited` | Too many requests | 429, with `Retry-After` | `RESOURCE_EXHAUSTED` | After the stated wait |
+| `unavailable` | A dependency is down or timed out | 503 (502, 504 for an upstream) | `UNAVAILABLE`, or `DEADLINE_EXCEEDED` for a timeout | Yes, with backoff; for a non-idempotent call only with an idempotency key (CP-14) |
 | `internal` | A bug or an unknown failure | 500 | `INTERNAL` | No |
+
+A case outside the list (405, 410, 413, 415, 501, `FAILED_PRECONDITION`) takes the nearest
+category and keeps its own `code`. Add a category only when its transport mapping differs
+and a client must branch on it.
 
 Cross-tenant access is `not_found`, not `forbidden`, so existence does not leak.
 SOURCE: original (private-codebase review; not published).
@@ -93,7 +97,7 @@ extension members `code`, `messageKey`, `details`, `requestId` and `retryable`.
 
 ```json
 {
-  "type": "urn:error:ORDER_NOT_FOUND",
+  "type": "https://errors.example.com/ORDER_NOT_FOUND",
   "title": "Order not found",
   "status": 404,
   "code": "ORDER_NOT_FOUND",
@@ -104,6 +108,8 @@ extension members `code`, `messageKey`, `details`, `requestId` and `retryable`.
 }
 ```
 
+- `type` is a URL you own that documents the code (`about:blank` if there is none); it is
+  not a registered URN.
 - For an `internal` error, `title` is generic and `details` is empty. The real text is in
   the log under the same `requestId`.
 - Clients switch on `code`. They may show `messageKey`'s translation, and fall back to
@@ -139,25 +145,47 @@ class AppError(Exception):
         self.__cause__ = cause
 
 class OrderNotFound(AppError):
-    def __init__(self, order_id):
+    def __init__(self, order_id, cause=None):
         super().__init__("ORDER_NOT_FOUND", "not_found", "Order not found",
-                         "errors.order.notFound", {"orderId": order_id})
+                         "errors.order.notFound", {"orderId": order_id}, cause)
+
+# the edge handler, once: category -> status, then the envelope
+STATUS = {"validation": 400, "unauthenticated": 401, "forbidden": 403, "not_found": 404,
+          "conflict": 409, "rate_limited": 429, "unavailable": 503, "internal": 500}
+RETRYABLE = {"rate_limited", "unavailable"}
+
+def translate(err, request_id):
+    if not isinstance(err, AppError):  # unknown failure: log the cause, mask the body
+        err = AppError("INTERNAL", "internal", "Internal error", "errors.internal", cause=err)
+    body = {"type": f"https://errors.example.com/{err.code}", "title": str(err),
+            "status": STATUS[err.category], "code": err.code, "messageKey": err.message_key,
+            "details": {} if err.category == "internal" else err.details,
+            "requestId": request_id, "retryable": err.category in RETRYABLE}
+    return STATUS[err.category], body
 ```
 
 **Go**
 
 ```go
 type AppError struct {
-    Code, Category, Message, MessageKey string
-    Details map[string]any
-    Cause   error
+	Code, Category, Message, MessageKey string
+	Details                             map[string]any
+	Cause                               error
 }
+
 func (e *AppError) Error() string { return e.Code + ": " + e.Message }
 func (e *AppError) Unwrap() error { return e.Cause }
 
-var ErrOrderNotFound = &AppError{Code: "ORDER_NOT_FOUND", Category: "not_found",
-    Message: "Order not found", MessageKey: "errors.order.notFound"}
-// callers: errors.As(err, &appErr) and switch on appErr.Code, never on err.Error()
+// A constructor returns a fresh value: a shared package-level error would be mutated by
+// whoever attaches a cause, and races under concurrency.
+func NewOrderNotFound(orderID int, cause error) *AppError {
+	return &AppError{Code: "ORDER_NOT_FOUND", Category: "not_found",
+		Message: "Order not found", MessageKey: "errors.order.notFound",
+		Details: map[string]any{"orderId": orderID}, Cause: cause}
+}
+
+// callers: errors.As(err, &appErr), then switch on appErr.Code. Do not use errors.Is
+// against a value, and never switch on err.Error().
 ```
 
 **Ruby**
@@ -176,15 +204,22 @@ end
 **TypeScript**
 
 ```ts
+export type ErrorCode = "ORDER_NOT_FOUND" | "UPSTREAM_TIMEOUT"; // generated from the catalogue
+export type Category = "validation" | "not_found" | "conflict" | "unavailable" | "internal";
+
 export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly category: Category;
+  readonly messageKey: string;
+  readonly details: Record<string, string | number>;
   constructor(
-    readonly code: ErrorCode,          // ErrorCode is generated from the catalogue
-    readonly category: Category,
-    message: string,
-    readonly messageKey: string,
-    readonly details: Record<string, string | number> = {},
-    options?: { cause?: unknown },
-  ) { super(message, options); }
+    code: ErrorCode, category: Category, message: string, messageKey: string,
+    details: Record<string, string | number> = {}, options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.code = code; this.category = category;
+    this.messageKey = messageKey; this.details = details;
+  }
 }
 ```
 
@@ -222,8 +257,8 @@ Step 5 follows CP-18: tighten only as far as the allowlist, never loosen it.
 
 ## Sources
 
-- Closed category to status mapping: HTTP semantics (RFC 9110) and gRPC status codes
-  (https://grpc.io/docs/guides/status-codes/).
+- Closed category to status mapping: HTTP semantics (RFC 9110), `429` and `Retry-After`
+  (RFC 6585, RFC 9110) and gRPC status codes (https://grpc.io/docs/guides/status-codes/).
 - Stable machine-readable error identifiers in an API: `api-contract` rule 5 in this
   plugin; problem-details format (RFC 9457).
 - Cause chain, "message never built from the cause", errors constructed at the failure site

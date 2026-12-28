@@ -52,7 +52,9 @@ that mirrors a backend class name by hand; a copied rule that drifts ("the web s
 app says 30"); a second copy of the instruction file.
 
 **Check.** Regenerate and diff in CI (a non-empty diff fails); a test that imports the owner
-and asserts consumers use it; grep for the literal and expect one hit, in the owner.
+and asserts consumers use it; for a value (a limit, a rate), grep for the literal and expect
+one hit, in the owner. An identifier such as a code is referenced on purpose by the
+catalogue, the throw site and the tests, so check it with the regenerate-and-diff instead.
 
 **Already in 100x.** `pr-review` structure pass (one row, review only). There is no
 author-side rule yet, which is the gap this card closes.
@@ -106,7 +108,8 @@ validation schema (a missing value is only found in production); a feature flag 
 as `if env == ...`.
 
 **Check.** Grep for direct environment reads outside the config module and expect only the
-named exceptions; a boot test that starts with a missing required variable and expects a
+named exceptions (list each language's forms: `os.environ`, `getenv`, `os.Getenv`,
+`os.LookupEnv`, `process.env`, `ENV[...]`, `ENV.fetch`, and names imported from those modules); a boot test that starts with a missing required variable and expects a
 clear failure.
 
 **Already in 100x.** Stack rows only (`reviewers/nestjs.md`, `reviewers/django-fastapi.md`);
@@ -138,7 +141,8 @@ across a package boundary; `if "not found" in str(e)`; a client that switches on
 name copied by hand.
 
 **Check.** A scan for bare error construction in the domain and service layers with a ratchet
-allowlist (CP-18); a test that every code in the catalogue has a description, category and
+allowlist (CP-18); match each language's constructors, subclasses included (`TypeError`),
+and exempt wrapping such as `fmt.Errorf("...: %w", err)`; a test that every code in the catalogue has a description, category and
 message key, and no two share a value.
 
 **Already in 100x.** `code-craft` rule 8 (typed taxonomy), `api-contract` rule 5 (stable
@@ -183,8 +187,9 @@ the original as its cause.
 **Smell.** Empty `catch`/`rescue`/`except`; `catch` that logs and returns `null`; the same
 failure logged at three layers; an alert fired by a validation error.
 
-**Check.** The `bare-except` check (blocking) where it exists; review for log-and-continue;
-a lint that requires a cause on every wrapped error.
+**Check.** The `bare-except` check (blocking) flags empty handlers in Python and JS/TS; a
+handler that logs and then returns a default is not flagged, so review for log-and-continue.
+A lint that requires a cause on every wrapped error does not exist in this plugin yet.
 
 **Already in 100x.** `code-craft` rule 8 and `craft_check bare-except` (blocking, Python and
 JS/TS); `observability-design` rules 3 to 5.
@@ -314,8 +319,9 @@ has an explicit, named limit.
 **Smell.** A list endpoint with no maximum; `while True` retry; a call with the library's
 default (often infinite) timeout; unbounded in-memory accumulation.
 
-**Check.** Grep for calls without a timeout and queries without a limit; a test that asks for
-a page larger than the cap and gets the cap.
+**Check.** `perf_check no-timeout` and `unbounded-query` where they exist (a plain grep
+flags a call whose timeout is on the next line); a test that asks for a page larger than
+the cap and gets the cap.
 
 **Already in 100x.** `performance-budgets` rules 6, 7, 9 and `perf_check unbounded-query`,
 `no-timeout`; `api-contract` rule 7.
@@ -501,7 +507,9 @@ sites; each request is traceable from edge to data store.
 **Smell.** `print`/`console.log`; free-text messages with interpolated ids; a different
 logger per module.
 
-**Check.** Grep for the language's print functions in non-test code; a log-shape test.
+**Check.** The linter's print rule where one exists (`no-console`, `T201`, `forbidigo`), or a
+grep for the language's print functions in non-test code, which is noisy for strings and
+Ruby's `p`; a log-shape test.
 
 **Already in 100x.** `observability-design` rules 3 to 5.
 
@@ -554,7 +562,9 @@ can say "overrides CP-xx, because ...".
 
 **Check.** A CI check that every secondary instruction file contains only a pointer.
 
-**Already in 100x.** `agent-instructions` skill; this repo's own `CLAUDE.md`.
+**Already in 100x.** `agent-instructions` skill; this repo's own `CLAUDE.md`;
+`scripts/check_agents_md.py`, which warns when `CLAUDE.md` is long and never mentions
+`AGENTS.md`. It is a heuristic, not a pointer-only gate.
 
 ---
 
