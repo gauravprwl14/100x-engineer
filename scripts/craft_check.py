@@ -5,9 +5,37 @@ does not duplicate it: nothing here counts files or diff size.
 
 Python is checked with `ast` (exact). TypeScript/JavaScript is checked with
 regex + a hand-rolled brace/string scanner (heuristic -- no real parser).
-Each check function says which it is. Heuristics under-count on purpose where
-precision is unclear (a missed violation is cheap; a false positive is what
-gets a tool like this deleted).
+Go and Ruby get a SMALLER set, also heuristic (no real parser): function-length,
+param-count, nesting-depth and bare-except only; every other check reads Python
+and JS/TS only. Each check function says which it is. Heuristics under-count on
+purpose where precision is unclear (a missed violation is cheap; a false
+positive is what gets a tool like this deleted).
+
+  Go (.go)    HEURISTIC. Comments and string/rune literals are blanked, then
+              `func Name(` and methods `func (r *T) Name(` are found at column 0
+              and their body ends at the matching brace (the JS brace scanner).
+              A func literal (`f := func(...) {`, `go func() {`) is never counted
+              as a function of its own; its lines belong to the enclosing one.
+              Params = top-level commas in the parameter list (grouped `a, b int`
+              counts as two). Nesting counts if/else/for/switch/select blocks.
+              Swallowed error = an `if err != nil { }` (the variable's name
+              contains "err") whose body is empty or comment-only; a bare
+              `_ = f()` is NOT detected (too many false positives).
+  Ruby (.rb)  HEURISTIC. Comments, `=begin/=end` blocks, heredoc bodies and
+              single-line strings are blanked, then `def name(...)` /
+              `def self.name` / `private def name` ends at the first `end` with
+              the SAME INDENTATION as the `def` (indentation based; a def with
+              no such `end` is skipped, an endless or one-line def is one line).
+              Params = top-level commas in the parameter list (splat, keyword
+              and block params each count). Nesting is a keyword/`end` stack
+              (if/unless/while/until/case/begin/for and `do` blocks); if a
+              function's keywords and `end`s do not balance, nesting is skipped
+              for that function rather than guessed. Swallowed error = a bare
+              `rescue`, `rescue Exception` or `rescue StandardError` (with or
+              without `=> e`) whose body is empty or only `nil`/a comment, and
+              the modifier form `... rescue nil`. A narrower `rescue FooError`
+              is NOT flagged. Multi-line strings and regex literals containing
+              quotes are not understood; a line they confuse is under-counted.
 
 Grounded thresholds (full citations in reviewers/_code-craft.md):
   function length    default 60, advisory  -- google/styleguide pyguide.md
@@ -52,7 +80,10 @@ Grounded thresholds (full citations in reviewers/_code-craft.md):
                       Waiver: a handler that must swallow on purpose (a hook
                       that fails open so it never blocks the session) carries
                       `# fail-open: <reason>` (`// fail-open: <reason>` in JS)
-                      on its except/catch line or the first line of its body.
+                      on its except/catch line or the first line of its body
+                      (`// fail-open: <reason>` in Go on the `if err != nil`
+                      line or the first line of its body; `# fail-open:` in
+                      Ruby on the `rescue` line or the first line of its body).
                       The reason is required; a bare `# fail-open:` waives
                       nothing.
   short-names, abbreviations, boolean-predicate, function-verb, method-names,
@@ -66,8 +97,9 @@ Grounded thresholds (full citations in reviewers/_code-craft.md):
                       own domain names with `"craft_allow_names": [...]` in
                       .100x.json.
 
-Files in languages these checks do not parse (.rb .go .kt .swift .dart .java)
-are counted and named on stdout, never silently passed.
+Files in languages these checks do not parse (.kt .swift .dart .java) are
+counted and named on stdout, never silently passed. Go and Ruby files are named
+too, with the four checks that apply to them.
 
     craft_check.py                          # all checks vs HEAD
     craft_check.py --base origin/main
@@ -85,7 +117,10 @@ from _paths import CONFIG_NAME
 PY_EXT = (".py",)
 JS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 CODE_EXT = PY_EXT + JS_EXT
-UNSUPPORTED_EXT = (".rb", ".go", ".kt", ".swift", ".dart", ".java")
+GO_EXT = (".go",)
+RB_EXT = (".rb",)
+GO_RB_CHECKS = ("function-length", "param-count", "nesting-depth", "bare-except")
+UNSUPPORTED_EXT = (".kt", ".swift", ".dart", ".java")
 UI_FILE_RX = re.compile(r"\.(tsx|jsx|vue)$|(^|/)components?/")
 TEST_RX = re.compile(r"(^|/)(tests?|__tests__|spec)/|[._](test|spec)\.[a-z]+$|_test\.(go|py)$|^test_", re.I)
 
@@ -148,6 +183,14 @@ def is_py(p):
 
 def is_js(p):
     return p.endswith(JS_EXT)
+
+
+def is_go(p):
+    return p.endswith(GO_EXT)
+
+
+def is_rb(p):
+    return p.endswith(RB_EXT)
 
 
 def split_top_level(s, seps=","):
@@ -268,10 +311,10 @@ def js_functions(text):
 CTRL_BEFORE_BRACE = re.compile(r"\b(?:if|for|while|switch|catch)\s*\([^{]*\)\s*$|\b(?:else|try|finally|do)\s*$")
 
 
-def js_max_nesting(body):
-    """Depth of control-flow blocks only (if/for/while/switch/catch/else), not
-    plain blocks or object literals -- tracked by checking, at each '{', whether
-    the ~200 chars before it end in a control-flow header."""
+def brace_nesting(body, is_control):
+    """Max depth of the '{' blocks for which `is_control(body, i)` is true, where
+    i is the index of the '{'. Skips string and comment content like
+    scan_matching_brace."""
     depth = max_depth = 0
     stack = []
     i, n, state = 0, len(body), None
@@ -299,8 +342,7 @@ def js_max_nesting(body):
             elif c in ("'", '"', "`"):
                 state = c
             elif c == "{":
-                window = body[max(0, i - 200):i]
-                is_ctrl = bool(CTRL_BEFORE_BRACE.search(window))
+                is_ctrl = bool(is_control(body, i))
                 stack.append(is_ctrl)
                 if is_ctrl:
                     depth += 1
@@ -310,6 +352,260 @@ def js_max_nesting(body):
                     depth -= 1
         i += 1
     return max_depth
+
+
+def js_max_nesting(body):
+    """Depth of control-flow blocks only (if/for/while/switch/catch/else), not
+    plain blocks or object literals -- tracked by checking, at each '{', whether
+    the ~200 chars before it end in a control-flow header."""
+    return brace_nesting(body, lambda text, i: CTRL_BEFORE_BRACE.search(text[max(0, i - 200):i]))
+
+
+# ---------------- Go / Ruby heuristic engines ----------------
+
+GO_FUNC_RX = re.compile(r"^func\s+(?:\([^)]*\)\s*)?(\w+)\s*", re.M)
+GO_RECEIVER_RX = re.compile(r"^func\s+\(")
+GO_CTRL_LINE_RX = re.compile(r"\s*(?:\}\s*)?(?:else\s+if\b|else\s*$|if\b|for\b|switch\b|select\b)")
+GO_ERR_IF_RX = re.compile(r"\bif\s+(?:[^{};]*;\s*)?\w*[eE]rr\w*\s*!=\s*nil\s*\{")
+
+
+def match_close(text, open_idx, opener="(", closer=")"):
+    """Index of the closer matching the opener at open_idx, or -1."""
+    depth = 0
+    for i in range(open_idx, len(text)):
+        if text[i] == opener:
+            depth += 1
+        elif text[i] == closer:
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def go_functions(text):
+    """Heuristic Go function finder over comment/string-blanked text: a `func` at
+    column 0 with a name, so a func literal (`f := func(`, `go func() {`) is never
+    one. The body brace is the first '{' after the parameter list that is not an
+    `interface{`/`struct{` in the result type; a declaration with no body on its
+    line (external/assembly) is skipped."""
+    code = js_code_only(text)
+    out = []
+    for m in GO_FUNC_RX.finditer(code):
+        pos = m.end()
+        if code[pos:pos + 1] == "[":  # type parameters: func Map[K comparable, V any](...)
+            pos = match_close(code, pos, "[", "]") + 1
+            if pos == 0:
+                continue
+        if code[pos:pos + 1] != "(":
+            continue
+        close = match_close(code, pos)
+        if close == -1:
+            continue
+        depth, i, open_idx = 0, close + 1, -1
+        while i < len(code):
+            c = code[i]
+            if c in "([":
+                depth += 1
+            elif c in ")]":
+                depth -= 1
+            elif c == "\n" and depth <= 0:
+                break
+            elif c == "{" and depth <= 0:
+                if re.search(r"\b(?:interface|struct)\s*$", code[max(0, i - 12):i]):
+                    i = scan_matching_brace(code, i)
+                else:
+                    open_idx = i
+                    break
+            i += 1
+        if open_idx == -1:
+            continue
+        close_idx = scan_matching_brace(code, open_idx)
+        params = code[pos + 1:close]
+        out.append(dict(name=m.group(1), params=params, start=code.count("\n", 0, m.start()) + 1,
+                        end=code.count("\n", 0, close_idx) + 1,
+                        nparams=len(split_top_level(params.replace("<-", ""))),
+                        kind="method" if GO_RECEIVER_RX.match(m.group(0)) else "function",
+                        body=code[open_idx + 1:close_idx]))
+    return out
+
+
+def go_max_nesting(body):
+    """Depth of if/else/for/switch/select blocks: a '{' counts when its line
+    starts with one of those keywords (or `} else`). A '{' that opens a func
+    literal or a composite literal is not a control block."""
+    return brace_nesting(body, lambda text, i: GO_CTRL_LINE_RX.match(text[text.rfind("\n", 0, i) + 1:i]))
+
+
+def go_swallowed_errors(text):
+    """(line, message) for each `if err != nil { }` whose body is empty or only comments."""
+    code = js_code_only(text)
+    out = []
+    for m in GO_ERR_IF_RX.finditer(code):
+        open_idx = m.end() - 1
+        close_idx = scan_matching_brace(code, open_idx)
+        if not code[open_idx + 1:close_idx].strip():
+            out.append((code.count("\n", 0, m.start()) + 1,
+                        "`if err != nil` block is empty -- the error is swallowed, "
+                        "same failure mode as bloat_check's assertionless test"))
+    return out
+
+
+RB_DEF_RX = re.compile(r"^([ \t]*)(?:(?:private|protected|public|module_function)[ \t]+)?def[ \t]+"
+                       r"(?:\w+\.)?([A-Za-z_]\w*[?!=]?)", re.M)
+RB_HEREDOC_RX = re.compile(r"<<[~-]?([\"'`]?)([A-Za-z_]\w*)\1")
+RB_CTRL_START_RX = re.compile(r"(?:(?:if|unless|while|until|case|begin|for)\b|[^=#()]*?=\s*(?:if|unless|case|begin)\b)")
+RB_BLOCK_START_RX = re.compile(r"(?:def|class|module)\b")
+RB_DO_RX = re.compile(r"\bdo\s*(?:\|[^|]*\|)?\s*$")
+RB_END_RX = re.compile(r"(?<![.\w@$:])end(?![\w?!:])")
+RB_RESCUE_RX = re.compile(r"rescue\b\s*(?:(?:::)?(?:Exception|StandardError)\b\s*)?(?:=>\s*[\w@]+\s*)?$")
+RB_RESCUE_NIL_RX = re.compile(r"\S\s+rescue\s+nil\b(?!\s*[.\w(])")
+RB_CLAUSE_RX = re.compile(r"(?:rescue|else|ensure|end)\b")
+
+
+def rb_code_only(text):
+    """`text` with Ruby comments, `=begin/=end` blocks, heredoc bodies and string
+    content blanked, newlines and length kept. A string does not span lines: a
+    quote inside a regex literal can mask at most the rest of its own line."""
+    out, block, heredoc = [], False, None
+    for line in text.split("\n"):
+        if heredoc is not None:
+            if line.strip() == heredoc:
+                heredoc = None
+            out.append(" " * len(line))
+            continue
+        if block or line.startswith("=begin"):
+            block = not line.startswith("=end")
+            out.append(" " * len(line))
+            continue
+        kept, state, i = [], None, 0
+        while i < len(line):
+            c = line[i]
+            if state is None and c == "#":
+                kept.append(" " * (len(line) - i))
+                break
+            if state is None and c in "'\"`":
+                state = c
+                kept.append(c)
+            elif state is not None and c == "\\":
+                kept.append("  " if i + 1 < len(line) else " ")
+                i += 1
+            elif state is not None and c == state:
+                state = None
+                kept.append(c)
+            else:
+                kept.append(c if state is None else " ")
+            i += 1
+        code = "".join(kept)
+        hd = RB_HEREDOC_RX.search(line)
+        if hd and code[hd.start():hd.start() + 2] == "<<":  # not blanked as comment/string
+            heredoc = hd.group(2)
+        out.append(code)
+    return "\n".join(out)
+
+
+def rb_functions(text):
+    """Heuristic Ruby function finder over blanked text. The body ends at the first
+    `end` with the same indentation as the `def`; a def with no such `end` (or a
+    sibling `def` first) is skipped. An endless def or one with `end` on its own
+    line is one line long."""
+    code = rb_code_only(text)
+    lines = code.split("\n")
+    out = []
+    for m in RB_DEF_RX.finditer(code):
+        indent = len(m.group(1))
+        start = code.count("\n", 0, m.start()) + 1
+        pos = m.end()
+        if code[pos:pos + 1] == "(":
+            close = match_close(code, pos)
+            if close == -1:
+                continue
+            params, after = code[pos + 1:close], close + 1
+        else:
+            eol = code.find("\n", pos)
+            rest = code[pos:eol if eol != -1 else len(code)]
+            params = "" if re.match(r"\s*(?:[;=]|$)", rest) else rest.split(";")[0]
+            after = pos + len(params)
+        eol = code.find("\n", after)
+        tail = code[after:eol if eol != -1 else len(code)]
+        end = start
+        if not (re.match(r"\s*=[^=~>]", tail) or RB_END_RX.search(tail)):
+            end = None
+            for j in range(start, len(lines)):
+                line = lines[j]
+                if not line.strip():
+                    continue
+                ind = len(line) - len(line.lstrip())
+                head = line.strip()
+                if ind < indent or (ind == indent and not RB_CLAUSE_RX.match(head)):
+                    break
+                if ind == indent and RB_END_RX.match(head):
+                    end = j + 1
+                    break
+            if end is None:
+                continue
+        out.append(dict(name=m.group(2), params=params, start=start, end=end,
+                        nparams=len(split_top_level(params)), kind="function",
+                        body_lines=lines[start:end - 1] if end > start else []))
+    return out
+
+
+def rb_max_nesting(body_lines):
+    """Depth of if/unless/while/until/case/begin/for blocks and `do` blocks, from a
+    keyword/`end` stack. None when the keywords and `end`s do not balance (a
+    construct this scanner misreads): nesting is then skipped, not guessed."""
+    stack, best = [], 0
+    for line in body_lines:
+        head = line.strip()
+        if not head:
+            continue
+        ctrl = bool(RB_CTRL_START_RX.match(head)) or bool(RB_DO_RX.search(head))
+        opener = ctrl or bool(RB_BLOCK_START_RX.match(head))
+        ends = len(RB_END_RX.findall(head))
+        if opener and ends:
+            ends -= 1  # opened and closed on one line
+        elif opener:
+            stack.append(ctrl)
+            best = max(best, sum(stack))
+        for _ in range(ends):
+            if not stack:
+                return None
+            stack.pop()
+    return best if not stack else None
+
+
+def rb_swallowed_errors(text):
+    """(line, message) for a bare / Exception / StandardError `rescue` whose body is
+    empty or only `nil`, and for the modifier form `... rescue nil`."""
+    lines = rb_code_only(text).split("\n")
+    out = []
+    for idx, line in enumerate(lines):
+        head = line.strip()
+        if not head.startswith("rescue") and RB_RESCUE_NIL_RX.search(head):
+            out.append((idx + 1, "`rescue nil` swallows every StandardError -- "
+                                 "same failure mode as bloat_check's assertionless test"))
+            continue
+        if not RB_RESCUE_RX.match(head):
+            continue
+        indent = len(line) - len(line.lstrip())
+        body = []
+        for follow in lines[idx + 1:]:
+            if not follow.strip():
+                continue
+            if len(follow) - len(follow.lstrip()) <= indent:
+                break
+            body.append(follow.strip())
+        if all(stmt == "nil" for stmt in body):
+            out.append((idx + 1, "rescue block is empty or only `nil` -- the error is swallowed, "
+                                 "same failure mode as bloat_check's assertionless test"))
+    return out
+
+
+def go_rb_functions(p):
+    """Heuristic functions of a .go or .rb file ([] when unreadable)."""
+    text = read(p)
+    if text is None:
+        return []
+    return go_functions(text) if is_go(p) else rb_functions(text)
 
 
 # ---------------- Python (ast) helpers ----------------
@@ -375,6 +671,11 @@ def check_function_length(added, mod, base, threshold):
                 length = fn["end"] - fn["start"] + 1
                 if length > threshold and overlaps(touched, fn["start"], fn["end"]):
                     out.append((f"{p}:{fn['start']}", f"function `{fn['name']}` is {length} lines (> {threshold})"))
+        elif is_go(p) or is_rb(p):
+            for fn in go_rb_functions(p):
+                length = fn["end"] - fn["start"] + 1
+                if length > threshold and overlaps(touched, fn["start"], fn["end"]):
+                    out.append((f"{p}:{fn['start']}", f"function `{fn['name']}` is {length} lines (> {threshold})"))
     return out
 
 
@@ -400,6 +701,12 @@ def check_param_count(added, mod, base, threshold):
                 if n > threshold and overlaps(touched, fn["start"], fn["start"]):
                     out.append((f"{p}:{fn['start']}",
                                 f"`{fn['name']}` takes {n} parameters (> {threshold}) -- consider a parameter object"))
+        elif is_go(p) or is_rb(p):
+            for fn in go_rb_functions(p):
+                n = fn["nparams"]
+                if n > threshold and overlaps(touched, fn["start"], fn["start"]):
+                    out.append((f"{p}:{fn['start']}",
+                                f"`{fn['name']}` takes {n} parameters (> {threshold}) -- consider a parameter object"))
     return out
 
 
@@ -422,6 +729,11 @@ def check_nesting_depth(added, mod, base, threshold):
             for fn in js_functions(text):
                 d = js_max_nesting(fn["body"])
                 if d > threshold and overlaps(touched, fn["start"], fn["end"]):
+                    out.append((f"{p}:{fn['start']}", f"`{fn['name']}` nests {d} levels deep (> {threshold})"))
+        elif is_go(p) or is_rb(p):
+            for fn in go_rb_functions(p):
+                d = go_max_nesting(fn["body"]) if is_go(p) else rb_max_nesting(fn["body_lines"])
+                if d is not None and d > threshold and overlaps(touched, fn["start"], fn["end"]):
                     out.append((f"{p}:{fn['start']}", f"`{fn['name']}` nests {d} levels deep (> {threshold})"))
     return out
 
@@ -523,6 +835,15 @@ def check_bare_except(added, mod, base):
                 if (is_empty or is_log_only) and not fail_open_waived(text.splitlines(), ln):
                     out.append((f"{p}:{ln}", "catch block swallows the error (no throw) -- "
                                               "empty or log-only, same failure mode as bloat_check's assertionless test"))
+        elif is_go(p) or is_rb(p):
+            text = read(p)
+            if text is None:
+                continue
+            src_lines = text.split("\n")
+            found = go_swallowed_errors(text) if is_go(p) else rb_swallowed_errors(text)
+            for ln, msg in found:
+                if overlaps(touched, ln, ln) and not fail_open_waived(src_lines, ln):
+                    out.append((f"{p}:{ln}", msg))
     return out
 
 
@@ -1185,6 +1506,15 @@ def report_unsupported(paths):
         print(f"craft_check: {n} {ext} files not checked (unsupported language)")
 
 
+def report_partial(paths):
+    """Go and Ruby are checked, but by four heuristic checks, not all of them."""
+    for ext, label in ((GO_EXT[0], "Go"), (RB_EXT[0], "Ruby")):
+        n = sum(1 for p in paths if p.endswith(ext))
+        if n:
+            print(f"craft_check: {n} {ext} files: {label} gets {', '.join(GO_RB_CHECKS)} only "
+                  f"(heuristic); the other checks read Python and JS/TS")
+
+
 BLOCKING = {"bare-except"}
 
 
@@ -1208,7 +1538,9 @@ def build_checks(args):
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(
+        description="Diff-scoped code-shape checks. Python (ast) and JS/TS (heuristic) get every check; Go and "
+                    "Ruby (heuristic) get " + ", ".join(GO_RB_CHECKS) + ". Other languages are named, not checked.")
     ap.add_argument("--base", default=None, help="compare against this ref (default: HEAD)")
     ap.add_argument("--only", default=None, help="comma-separated subset of checks")
     ap.add_argument("--strict", action="store_true", help="treat advisory checks as failures")
@@ -1240,6 +1572,7 @@ def main():
         print("craft_check: no changes to inspect")
         return 0
     report_unsupported(added + mod)
+    report_partial(added + mod)
 
     hard = advisory = 0
     for n in names:

@@ -799,20 +799,476 @@ nothas "magic number"
 reset_diff
 
 # =========================================================================
-# unsupported languages are named, not silently passed
+# Go (.go) -- HEURISTIC: function-length, param-count, nesting-depth, bare-except
+# =========================================================================
+python3 - <<'PYEOF'
+lines = ["package main", "", "func BigGo(x int) int {"]
+lines += [f"\tx = x + {i}" for i in range(70)]
+lines += ["\treturn x", "}"]
+open("src/big.go", "w").write("\n".join(lines) + "\n")
+PYEOF
+expect 1 "go function-length: long Go function detected" --only function-length --strict
+has "src/big.go:3: function .BigGo. is 73 lines"
+reset_diff
+
+cat > src/short.go <<'EOF'
+package main
+
+// func CommentedOut(a, b, c, d, e, f, g int) {
+var template = `
+func InsideRawString(a, b, c, d, e, f, g int) {
+}
+`
+
+func Add(a, b int) int {
+	return a + b
+}
+
+func External(x int) int
+EOF
+expect 0 "go function-length: short func, commented/raw-string/bodyless func not flagged" --only function-length,param-count --strict
+nothas "src/short.go"
+reset_diff
+
+cat > src/params.go <<'EOF'
+package main
+
+func ManyParams(a, b, c, d, e, f, g int) int {
+	return a
+}
+
+func (s *Server) ManyMethod(ctx context.Context, a int, b string, c bool, d []int, e map[string]int) error {
+	return nil
+}
+
+func Variadic(ctx context.Context, ch <-chan int, a, b int, rest ...string) {}
+EOF
+expect 1 "go param-count: 7-param func and 6-param method detected" --only param-count --strict
+has "src/params.go:3: .ManyParams. takes 7 parameters"
+has "src/params.go:7: .ManyMethod. takes 6 parameters"
+nothas "Variadic"
+reset_diff
+
+cat > src/literal.go <<'EOF'
+package main
+
+import "fmt"
+
+var handler = func(a, b, c, d, e, f, g int) int {
+	return a
+}
+
+func Wire(w io.Writer) {
+	cb := func(a, b, c, d, e, f, g int) {
+		fmt.Fprintln(w, "{", a)
+	}
+	go func(a, b, c, d, e, f, g int) {
+		cb(a, b, c, d, e, f, g)
+	}(1, 2, 3, 4, 5, 6, 7)
+}
+EOF
+expect 0 "go param-count: func literals are not counted as functions" --only param-count,function-length --strict
+nothas "src/literal.go"
+reset_diff
+
+cat > src/deep.go <<'EOF'
+package main
+
+func Deep(x int, ch chan int) int {
+	if x > 0 {
+		for i := 0; i < x; i++ {
+			switch i {
+			case 1:
+				select {
+				case <-ch:
+					if x > 1 {
+						return i
+					}
+				}
+			}
+		}
+	}
+	return x
+}
+EOF
+expect 1 "go nesting-depth: 5-deep if/for/switch/select/if detected" --only nesting-depth --strict
+has "src/deep.go:3: .Deep. nests 5 levels"
+reset_diff
+
+cat > src/shallow.go <<'EOF'
+package main
+
+func Sum(items []Item) int {
+	total := 0
+	for _, item := range items {
+		if item.Active {
+			total += item.Value
+		} else {
+			total -= 1
+		}
+	}
+	values := []int{1, 2, 3}
+	run := func() {
+		for range values {
+			total++
+		}
+	}
+	run()
+	return total
+}
+EOF
+expect 0 "go nesting-depth: shallow func, else, slice and func literals not flagged" --only nesting-depth --strict
+nothas "src/shallow.go"
+reset_diff
+
+cat > src/swallow.go <<'EOF'
+package main
+
+func Risky() {
+	if err := doThing(); err != nil {
+	}
+	if err != nil {
+		// TODO handle this
+	}
+	if readErr != nil { }
+}
+EOF
+expect 1 "go bare-except: empty / comment-only err branch detected (blocking)" --only bare-except
+has "src/swallow.go:4: .if err != nil. block is empty"
+has "src/swallow.go:6:"
+has "src/swallow.go:9:"
+reset_diff
+
+cat > src/handled.go <<'EOF'
+package main
+
+func Risky() error {
+	if err := doThing(); err != nil {
+		return err
+	}
+	if err != nil {
+		log.Printf("failed: %v", err)
+	}
+	if err == nil {
+	}
+	if value != nil {
+	}
+	_ = doThing()
+	return nil
+}
+EOF
+expect 0 "go bare-except: returns/logs, err == nil, non-err var, '_ =' not flagged" --only bare-except
+nothas "src/handled.go"
+reset_diff
+
+cat > src/hook.go <<'EOF'
+package main
+
+func Flush() {
+	if err := send(); err != nil {
+		// fail-open: telemetry must never break the request
+	}
+	if err := send(); err != nil { // fail-open: best effort
+	}
+}
+EOF
+expect 0 "go bare-except: '// fail-open: <reason>' waiver honoured" --only bare-except
+nothas "src/hook.go"
+reset_diff
+
+cat > src/hook.go <<'EOF'
+package main
+
+func Flush() {
+	if err := send(); err != nil {
+		// fail-open:
+	}
+	if err := send(); err != nil {
+		// fail open, see docs
+	}
+}
+EOF
+expect 1 "go bare-except: waiver without a reason, or misspelt, still flagged" --only bare-except
+has "src/hook.go:4:"
+has "src/hook.go:7:"
+reset_diff
+
+# =========================================================================
+# Ruby (.rb) -- HEURISTIC: function-length, param-count, nesting-depth, bare-except
+# =========================================================================
+python3 - <<'PYEOF'
+lines = ["class Report", "  def big_ruby(x)"]
+lines += [f"    x = x + {i}" for i in range(70)]
+lines += ["    x", "  end", "end"]
+open("src/big.rb", "w").write("\n".join(lines) + "\n")
+PYEOF
+expect 1 "ruby function-length: long Ruby method detected" --only function-length --strict
+has "src/big.rb:2: function .big_ruby. is 73 lines"
+reset_diff
+
+cat > src/short.rb <<'EOF'
+class Report
+  # def commented(a, b, c, d, e, f, g)
+  def total(items)
+    items.sum(&:value)
+  end
+
+  def endless(x) = x * 2
+  def oneline; end
+
+  def text
+    <<~SQL
+      def nope(a, b, c, d, e, f, g)
+      end
+    SQL
+  end
+end
+EOF
+expect 0 "ruby function-length: short, endless, commented and heredoc defs not flagged" --only function-length,param-count --strict
+nothas "src/short.rb"
+reset_diff
+
+cat > src/params.rb <<'EOF'
+class Report
+  def many_params(a, b, c, d, e, f)
+    a
+  end
+
+  def self.build(a, b = [1, 2], *rest, key:, **opts, &blk)
+    a
+  end
+
+  private def hidden(a, b, c, d, e, f, g)
+    a
+  end
+
+  def fine(a, b = foo(1, 2, 3), c = { x: 1, y: 2 })
+    a
+  end
+end
+EOF
+expect 1 "ruby param-count: 6-param def, def self., private def detected" --only param-count --strict
+has "src/params.rb:2: .many_params. takes 6 parameters"
+has "src/params.rb:6: .build. takes 6 parameters"
+has "src/params.rb:10: .hidden. takes 7 parameters"
+nothas "fine"
+reset_diff
+
+cat > src/deep.rb <<'EOF'
+class Report
+  def deep(items)
+    items.each do |item|
+      if item
+        while item.next
+          case item.kind
+          when :a
+            begin
+              item.run
+            rescue ArgumentError
+              nil
+            end
+          end
+        end
+      end
+    end
+  end
+end
+EOF
+expect 1 "ruby nesting-depth: 5-deep do/if/while/case/begin detected" --only nesting-depth --strict
+has "src/deep.rb:2: .deep. nests 5 levels"
+reset_diff
+
+cat > src/shallow.rb <<'EOF'
+class Report
+  def shallow(items)
+    return 0 if items.empty?
+    total = 0
+    items.each do |item|
+      total += item.value if item.active?
+      total -= 1 unless item.active?
+    end
+    label = if total > 0 then "up" else "down" end
+    total
+  end
+
+  def unbalanced(items)
+    x = [1, 2].map { |v| v }
+    # a construct this scanner cannot balance must be skipped, not guessed
+    items.each do |a| items.each do |b| items.each do |c| items.each do |d| items.each do |e| a end end end end
+  end
+
+  def unbalanced_inner(items)
+    double = ->(v) { v * 2 }
+    def helper(v) = v + 1
+    items.each do |a|
+      if a
+        while a.next
+          case a.kind
+          when :x
+            begin
+              helper(a)
+            end
+          end
+        end
+      end
+    end
+  end
+end
+EOF
+expect 0 "ruby nesting-depth: shallow, modifiers, one-line if, unbalanced skipped" --only nesting-depth --strict
+nothas "src/shallow.rb"
+reset_diff
+
+cat > src/swallow.rb <<'EOF'
+class Report
+  def a
+    risky
+  rescue
+  end
+
+  def b
+    risky
+  rescue Exception => e
+    nil
+  end
+
+  def c
+    risky
+  rescue StandardError
+    # ignored
+  end
+
+  def d
+    value = risky rescue nil
+    value
+  end
+end
+EOF
+expect 1 "ruby bare-except: empty/nil rescue and 'rescue nil' detected (blocking)" --only bare-except
+has "src/swallow.rb:4: rescue block is empty or only .nil."
+has "src/swallow.rb:9:"
+has "src/swallow.rb:15:"
+has "src/swallow.rb:20: .rescue nil. swallows"
+reset_diff
+
+cat > src/handled.rb <<'EOF'
+class Report
+  def a
+    risky
+  rescue => e
+    log(e)
+  end
+
+  def b
+    risky
+  rescue ArgumentError
+  end
+
+  def c
+    risky
+  rescue StandardError => e
+    raise Wrapped, e.message
+  end
+
+  def d
+    risky
+  rescue Exception => e
+    nil.tap { log(e) }
+  end
+
+  def e
+    text = "rescue nil"
+    text # rescue nil
+  end
+end
+EOF
+expect 0 "ruby bare-except: logged/reraised rescue, narrow class, string 'rescue nil' not flagged" --only bare-except
+nothas "src/handled.rb"
+reset_diff
+
+cat > src/hook.rb <<'EOF'
+class Report
+  def a
+    risky
+  rescue StandardError # fail-open: telemetry must never break the request
+  end
+
+  def b
+    risky
+  rescue
+    nil # fail-open: best effort
+  end
+
+  def c
+    value = risky rescue nil # fail-open: optional cache warm-up
+    value
+  end
+end
+EOF
+expect 0 "ruby bare-except: '# fail-open: <reason>' waiver honoured" --only bare-except
+nothas "src/hook.rb"
+reset_diff
+
+cat > src/hook.rb <<'EOF'
+class Report
+  def a
+    risky
+  rescue StandardError # fail-open:
+  end
+
+  def b
+    risky
+  rescue
+    nil # fail open, see docs
+  end
+end
+EOF
+expect 1 "ruby bare-except: waiver without a reason, or misspelt, still flagged" --only bare-except
+has "src/hook.rb:4:"
+has "src/hook.rb:9:"
+reset_diff
+
+# a Go/Ruby violation untouched by the diff is not re-flagged
+cat > src/legacy.go <<'EOF'
+package main
+
+func Old() {
+	if err := run(); err != nil {
+	}
+}
+EOF
+cat > src/legacy.rb <<'EOF'
+def old
+  risky rescue nil
+end
+EOF
+git add -A; git commit -qm "pre-existing go/ruby violations" >/dev/null
+printf '\nfunc Added(a int) int {\n\treturn a\n}\n' >> src/legacy.go
+printf '\ndef added(a)\n  a\nend\n' >> src/legacy.rb
+expect 0 "go/ruby diff-scoping: untouched pre-existing swallow is not re-flagged" --only bare-except
+nothas "legacy"
+git checkout -q -- src/legacy.go src/legacy.rb
+
+# =========================================================================
+# languages are named: Go/Ruby get four checks, the rest are not checked
 # =========================================================================
 mkdir -p app/models cmd
 printf 'class User\nend\n' > app/models/user.rb
 printf 'package main\n' > cmd/main.go
 printf 'package main\n' > cmd/serve.go
-expect 0 "unsupported: .rb/.go files are reported, exit 0" --strict
-has "craft_check: 2 .go files not checked (unsupported language)"
-has "craft_check: 1 .rb files not checked (unsupported language)"
+printf 'class A {}\n' > app/A.java
+expect 0 "languages: .go/.rb are named with their checks, .java is not checked" --strict
+has "craft_check: 2 .go files: Go gets function-length, param-count, nesting-depth, bare-except only"
+has "craft_check: 1 .rb files: Ruby gets function-length, param-count, nesting-depth, bare-except only"
+has "craft_check: 1 .java files not checked (unsupported language)"
+nothas ".go files not checked"
+nothas ".rb files not checked"
 reset_diff
 
 printf 'def add(a, b):\n    return a + b\n' > src/plain.py
-expect 0 "unsupported: no line when every file is a supported language" --strict
+expect 0 "languages: no notice line when every file is Python/JS/TS" --strict
 nothas "unsupported language"
+nothas "gets function-length"
 reset_diff
 
 # =========================================================================
