@@ -603,5 +603,4 @@ can say "overrides CP-xx, because ...".
 | CP-19 keep bar vs "every changed behaviour gets a boundary and a negative test" (`reviewers/_engineer-standards.md` row 17, `test-design` rule 1) | Row 17 says what a behaviour change must cover; the keep bar says which cases earn a permanent place. A boundary or authorisation test for changed behaviour is high-consequence, so it stays. A cosmetic tweak or one-off proof does not. |
 | CP-15 readability vs CP-13 performance | Write the readable version, measure, then optimise the measured hot path and say so in a comment (CP-16). |
 
-The duplication threshold in the first row is open in the existing guidance: see
-[open items](04-evidence-and-adoption.md#open-items).
+`minimal-diff` rule 3 and the engineer standards card (row 7) state the same split.
