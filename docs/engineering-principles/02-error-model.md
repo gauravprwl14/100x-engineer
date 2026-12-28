@@ -52,6 +52,7 @@ server, the generated client types, the support runbook and the tests.
 | `category` | From the closed list |
 | `message` | The fixed developer text |
 | `message_key` | The copy key (must exist in the copy catalogue) |
+| `retryable` | Optional override of the category default, for example `false` for a non-idempotent write |
 | `description` | When it is raised, who sees it, what the caller should do |
 | `owner` | The module or team |
 | `since` | The release that introduced it |
@@ -87,7 +88,7 @@ category and keeps its own `code`. Add a category only when its transport mappin
 and a client must branch on it.
 
 Cross-tenant access is `not_found`, not `forbidden`, so existence does not leak.
-SOURCE: original (private-codebase review; not published).
+`app-security` rule 2 (the lookup is scoped in the query, so a guessed id returns 404).
 
 ## The wire envelope
 
@@ -110,6 +111,8 @@ extension members `code`, `messageKey`, `details`, `requestId` and `retryable`.
 
 - `type` is a URL you own that documents the code (`about:blank` if there is none); it is
   not a registered URN.
+- `title` carries the fixed developer `message`, never user copy; the person sees the
+  translation of `messageKey`.
 - For an `internal` error, `title` is generic and `details` is empty. The real text is in
   the log under the same `requestId`.
 - Clients switch on `code`. They may show `messageKey`'s translation, and fall back to
@@ -262,7 +265,7 @@ Step 5 follows CP-18: tighten only as far as the allowlist, never loosen it.
 - Stable machine-readable error identifiers in an API: `api-contract` rule 5 in this
   plugin; problem-details format (RFC 9457).
 - Cause chain, "message never built from the cause", errors constructed at the failure site
-  and translated at the transport: pingdotgg/t3code@8dac317c:docs/internals/02_effect-services.md:126-139.
+  and translated at the transport: pingdotgg/t3code@8dac317c:docs/internals/02_effect-services.md:126-142.
   That repository identifies an error by its tag (the class name) and has no separate code
   catalogue; the catalogue here is the addition that makes the identifier rename-proof.
 - What the same codebases show where errors are concerned: SOURCE: original (private-codebase

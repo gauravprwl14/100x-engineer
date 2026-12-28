@@ -12,6 +12,26 @@ chapter that matches the change. Writing code, read the chapter before you start
 principle is a default, not a law: a deviation is allowed when the line says why
 (`shortcut: <limit>, <upgrade trigger>`, see CP-17).
 
+**Scale tier first.** Apply the cards by tier (`scale-appropriateness`), and name the
+failure a card prevents before adopting it. At `prototype`: CP-02, CP-04 (a plain list of
+code constants is enough), CP-06, CP-08, CP-11, CP-12 (caps only), CP-15 and CP-17. The
+rest arrive from `small` as the failure they prevent appears. Machinery (ratchets, layer
+tests, a debt ledger, a code catalogue test) starts at `growth`.
+
+**Weight (proposed).** A smell from CP-02, CP-04, CP-06, CP-08, CP-11, CP-12, CP-14 or CP-20
+in a diff should be fixed before merge. A smell from any other card is a request.
+
+**Applicability.** CP-08, CP-11, CP-13 and CP-20 assume a server with a database and several
+tenants. A library, CLI or mobile app takes the idea (validate at the edge, bound the work)
+and skips the rest.
+
+**Terms.** *Ratchet*: an allowlist of today's violations that may only shrink. *Debt ledger*:
+a list of marked shortcuts with their upgrade triggers. *Seam*: a declared place where a
+second variant plugs in. *Composition root*: the one place that builds objects and passes
+them their dependencies. *Gateway*: the one module that calls a third party. *Outbox*:
+write the event in the same transaction as the data, publish it afterwards. *YAGNI*: do not
+build what nobody needs yet.
+
 ## Contents
 
 | Chapter | Answers |
@@ -48,8 +68,8 @@ generates or looks it up; nothing copies it.
   generated, or tested for equality in CI.
 
 **Smell.** The same literal, regex, URL, limit or error name in two files; a frontend constant
-that mirrors a backend class name by hand; a copied rule that drifts ("the web says 50, the
-app says 30"); a second copy of the instruction file.
+that mirrors a backend class name by hand; a copied rule that drifts (two clients
+with two different limits); a second copy of the instruction file.
 
 **Check.** Regenerate and diff in CI (a non-empty diff fails); a test that imports the owner
 and asserts consumers use it; for a value (a limit, a rate), grep for the literal and expect
@@ -74,7 +94,7 @@ catalogue key. Never an inline literal.
 - Allowed literals: the `code-craft` rule 15 exemptions (`-1`, `0`, `1`, `2`, `100`, `1000`,
   array indexes, tests) and `""`. If you hesitate, name it.
 
-**Smell.** `if status == "ready"` repeated; `timeout=5` with no unit; a Japanese or English
+**Smell.** `if status == "ready"` repeated; `timeout=5` with no unit; a user-facing
 sentence inside a handler; the same colour hex in many style files; `env == "production"`
 inline in three guards.
 
@@ -95,7 +115,8 @@ traffic.
 - One config module owns every environment variable; the rest of the code never touches the
   environment directly.
 - Declare each variable's type, default and whether it is required per environment.
-  Unknown or renamed variables fail at boot so a stale note cannot linger.
+  Unknown or renamed variables under the app's own prefix (or keys in its config file) fail
+  at boot so a stale note cannot linger; the platform's own variables are left alone.
 - Secrets come from the environment or a secret store, never from code or logs (a redacted
   type keeps them out of error text).
 - Non-secret per-environment values (bucket names, flags) may live in reviewed code as a map
@@ -126,8 +147,8 @@ summary every change must satisfy.
 
 **Rule.** A failure that a caller, a client, an alert or a person may act on is an instance
 of the project's error type: a stable **code**, a **category**, a fixed developer **message**,
-a **message key** for the person, bounded structured **details**, and the wrapped **cause**.
-Never a bare `Error("something failed")`.
+a **message key** for the person, bounded structured **details**, and the wrapped **cause**. The edge handler derives
+`retryable` from the category (see the error model). Never a bare `Error("something failed")`.
 
 **Do.**
 - Codes live in one catalogue (CP-01). A code is never renamed, and is never the name of the
@@ -255,7 +276,7 @@ global; `console.log`/`print` as logging.
 
 **Check.** Lint bans on the global calls in domain code; tests run with a fixed clock.
 
-**Already in 100x.** `test-design` rule 6 (own a port in front of a third party).
+**Already in 100x.** `test-design` rules 6 (own a port in front of a third party) and 9 (no real clock).
 
 ### CP-10 Extensibility through declared seams
 
@@ -344,7 +365,7 @@ sequential scan; a cache outage that becomes an application outage.
 **Check.** `EXPLAIN` in the PR for a new hot query; budget tests; a test that the cache can
 be disabled with reads still working.
 
-**Already in 100x.** `performance-budgets` rules 5, 6, 11; `data-modeling` rules 10 and 11;
+**Already in 100x.** `performance-budgets` rules 5, 6, 11; `data-modeling` rule 10 (and rule 11 for foreign keys);
 `distributed-correctness` rule 11.
 
 ### CP-14 Side effects survive retries
@@ -396,7 +417,7 @@ params and nesting signals where the language is supported.
 ### CP-16 Comments say why, briefly
 
 **Rule.** The code says what. A comment says what the code cannot: a constraint, an external
-quirk, an invariant, a trade-off. One to four lines.
+quirk, an invariant, a trade-off. One or two lines.
 
 **Do.** Delete narration and commented-out code. A TODO carries a link to an issue.
 
@@ -460,10 +481,11 @@ each check can fail.
 
 ### CP-19 Tests that can fail
 
-**Rule.** A permanent test must catch a realistic regression that types, schemas, lint and
-the existing tests would miss. A regression test for a fixed bug always qualifies. One-off
-proof that a change works (a screenshot, a benchmark, a manual run) belongs in the pull
-request, not in the suite.
+**Rule.** A permanent test must meet both conditions: it catches a realistic regression
+that types, schemas, lint and the existing tests would miss, and the failure would reach
+users or sits in a high-consequence area (security, data loss, migrations, protocol
+correctness). One-off proof that a change works (a screenshot, a benchmark, a manual run)
+belongs in the pull request, not in the suite.
 
 **Do.**
 - Name a test as a claim about behaviour; assert what a caller or user observes.
@@ -576,7 +598,9 @@ can say "overrides CP-xx, because ...".
 | CP-01 one owner vs CP-17 no early abstraction | Duplicated **facts** (a limit, a code, a literal set) are centralised at the second use. Duplicated **logic** waits for the third use, and only if the copies change together. |
 | CP-10 seams vs CP-17 YAGNI | A seam needs a second real variant, in the product today or in the same change. Without one, write the direct code and note where the seam would go. |
 | CP-18 enforce everything vs reality | Adopt with a ratchet. An advisory check is acceptable for a new rule for one release, with a date it becomes an error. |
+| CP-18 a rule is an error vs advisory by design | A check stays advisory when its signal is a heuristic and a human decides (`code-craft` rules 3 to 6, 12, 14 and 15 say so). Write the reason on the rule. Anything mechanical with near-zero legitimate exceptions is an error. |
 | CP-19 test keep bar vs coverage targets | Keep the bar: justify each permanent test. A coverage number rewards tests that cannot fail. |
+| CP-19 keep bar vs "every changed behaviour gets a boundary and a negative test" (`reviewers/_engineer-standards.md` row 17, `test-design` rule 1) | Row 17 says what a behaviour change must cover; the keep bar says which cases earn a permanent place. A boundary or authorisation test for changed behaviour is high-consequence, so it stays. A cosmetic tweak or one-off proof does not. |
 | CP-15 readability vs CP-13 performance | Write the readable version, measure, then optimise the measured hot path and say so in a comment (CP-16). |
 
 The duplication threshold in the first row is open in the existing guidance: see

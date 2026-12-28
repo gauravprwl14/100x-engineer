@@ -4,22 +4,10 @@
 
 **Answer:** a five-question cold read. A reviewer new to the module reads only the diff and
 answers five questions without opening another file. Each "had to dig" is one hop; two or
-more hops is a finding. It turns "is this readable?" into a score. This is the measure for CP-15.
+more hops, or any hop on question 3 or 5, is a finding. It turns "is this readable?" into a score. This is the measure for CP-15.
 
-The metric is an engineering version of the old joke "WTFs per minute": how often a reader
-stops and asks what the code is doing.
-
-## Contents
-
-| Section | Answers |
-|---|---|
-| [The five questions](#the-five-questions) | What does the reviewer ask, and what passes? |
-| [Scoring](#scoring) | How is a hop counted and when does it block? |
-| [Smells that cause digging](#smells-that-cause-digging) | What usually forces the hop? |
-| [Defaults to aim for](#defaults-to-aim-for) | Which sizes and counts are reasonable starting points? |
-| [Locatability](#locatability-finding-the-code-in-the-first-place) | Can a reader guess where a thing lives? |
-| [Review comment template](#review-comment-template) | How to write the finding so it is actionable |
-| [Limits](#limits) | What this test does not prove |
+The metric counts how often a reader has to stop and look elsewhere to learn what the code
+does.
 
 ## The five questions
 
@@ -40,8 +28,8 @@ down which file.
 
 | Result | Meaning | Action |
 |---|---|---|
-| 0 to 1 hops across the five | Reads cold | Pass |
-| 2 to 3 hops | Some digging | Request names, a type, or a one-line doc on the unit |
+| 0 to 1 hops across the five, none on question 3 or 5 | Reads cold | Pass |
+| 2 to 3 hops, none on question 3 or 5 | Some digging | Request names, a type, or a one-line doc on the unit |
 | 4 or more, or a hop on question 3 or 5 | The structure hides things | Request a restructure; do not merge as is |
 
 Question 3 and question 5 are weighted: hidden failure modes cause incidents, and a hidden
@@ -77,11 +65,12 @@ measures these for Python and JS/TS.
 | Parameters | at most 5; group those that travel together | `code-craft` rule 4 |
 | Nesting depth | at most 4 | `code-craft` rule 6 |
 | Name length | grows with scope; short names only in short scopes | `code-craft` rule 14 |
-| Comment | why, 1 to 4 lines | CP-16 |
+| Comment | why, 1 to 2 lines | CP-16 |
 
 Hard size limits are a weak lever: T3 Code, which gates nearly everything else with lint,
-sets none and carries files of tens of thousands of lines (see the evidence file). Use the
-no-dig test as the measure; use the numbers to decide where to look first.
+sets none and carries files of about 20,000 lines (see the evidence file). Use the
+no-dig test as the measure; use the numbers to decide where to look first. A long function
+that does one job is not a finding by length alone: split by job, not by line count.
 
 ## Locatability: finding the code in the first place
 
@@ -109,7 +98,7 @@ signature or the docstring says so; I had to read `gateway.send()` to find it.
 Suggest: raise a typed `PAYMENT_UPSTREAM_TIMEOUT` and name it in the docstring.
 ```
 
-One finding per question, ordered correct, safe, load, tested, readable, lean.
+One finding per question.
 
 ## Limits
 
@@ -122,7 +111,7 @@ One finding per question, ordered correct, safe, load, tested, readable, lean.
 
 ## Sources
 
-- Review ordering and "no concrete failing case, no finding": DietrichGebert/ponytail@c01848810e99:skills/ponytail-review/SKILL.md:61 (every finding needs a concrete case).
+- "No concrete failing case, no finding": DietrichGebert/ponytail@c01848810e99:skills/ponytail-review/SKILL.md:61 (every finding needs a concrete case).
 - Thresholds and name rules: `skills/code-craft/SKILL.md` rules 1 to 6, 10, 14.
 - One level of abstraction, split by job rather than by line count: DietrichGebert/ponytail@c01848810e99:skills/ponytail-review/SKILL.md:56-57.
 - Readable control flow (early return, no nested ternary, no unchecked escape hatches) is a
