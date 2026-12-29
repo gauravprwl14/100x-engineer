@@ -21,7 +21,7 @@ Exit 1 if any blocking check finds a violation (or any enabled check, --strict).
 """
 import argparse, ast, json, os, pathlib, re, subprocess, sys
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 CODE_EXT = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".go", ".rs", ".java", ".kt", ".swift"}
 TEST_RX = re.compile(r"(^|/)(tests?|__tests__|spec)/|[._](test|spec)\.[a-z]+$|_test\.(go|py)$|^test_", re.I)
@@ -44,14 +44,16 @@ def changed(base):
     return changed_files(base, "test_design_check")
 
 
+def read(path):
+    return read_bounded(path, "test_design_check")
+
+
 def added_lines(path, base):
     rng = [diff_rev(base)]
     out = sh(["git", "diff", "--unified=0"] + rng + path_args(path))
     if not out:
-        try:
-            return pathlib.Path(path).read_text(errors="replace").splitlines()
-        except OSError:
-            return []
+        text = read(path)
+        return text.splitlines() if text is not None else []
     return [l[1:] for l in out.splitlines() if l.startswith("+") and not l.startswith("+++")]
 
 
@@ -142,9 +144,8 @@ def check_sleep(added, mod, base):
     for p in added + mod:
         if not TEST_RX.search(p) or not p.endswith(tuple(CODE_EXT)):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         if FAKE_TIMER_RX.search(src):
             continue  # clock is mocked/frozen in this file -- not real nondeterminism
@@ -171,9 +172,8 @@ def check_realtime(added, mod, base):
     for p in added + mod:
         if not TEST_RX.search(p) or not p.endswith(tuple(CODE_EXT)):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         if FREEZE_RX.search(src):
             continue
@@ -193,9 +193,8 @@ def check_assert_count(added, mod, base):
     for p in added + mod:
         if not TEST_RX.search(p) or not p.endswith(tuple(CODE_EXT)):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         for name, ln, body, decos in test_blocks(p, src):
             n = len(ASSERT_RX.findall(body))
@@ -228,9 +227,8 @@ def check_test_names(added, mod, base):
             continue
         if p.endswith(".go"):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         for name, ln, body, decos in test_blocks(p, src):
             if p.endswith(".py"):
@@ -247,7 +245,7 @@ def check_test_names(added, mod, base):
     return out
 
 
-NUMERIC_ARG_RX = re.compile(r"\((?:[^()]*,)*\s*-?\d+(?:\.\d+)?\s*[,)]")
+NUMERIC_ARG_RX = re.compile(r"\((?:[^(),]*,)*\s*-?\d+(?:\.\d+)?\s*[,)]")
 TABLE_DRIVEN_RX = re.compile(
     r"\]struct\s*\{|\bit\.each\s*\(|\btest\.each\s*\(|@pytest\.mark\.parametrize"
     r"|\btestCases\b|\bcases\s*:?=\s*\[|\btable\s*:?=\s*\[")
@@ -265,9 +263,8 @@ def check_single_value_boundary(added, mod, base):
     for p in added:
         if not TEST_RX.search(p) or not p.endswith(tuple(CODE_EXT)):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         if TABLE_DRIVEN_RX.search(src):
             continue
@@ -431,6 +428,10 @@ def main():
     for n in names:
         try:
             res = CHECKS[n](added, mod, a.base)
+        except OSError as e:
+            print(f"test_design_check: cannot read {e.filename}: {e.strerror or e} -- nothing "
+                  f"was checked.", file=sys.stderr)
+            return 2
         except Exception as e:
             print(f"  ! {n} errored: {type(e).__name__}: {e}", file=sys.stderr)
             hard += 1

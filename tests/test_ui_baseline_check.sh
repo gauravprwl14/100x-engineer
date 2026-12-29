@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; NOREPO="$(mktemp -d)"
 trap 'rm -rf "$TMP" "$OUT" "$NOREPO"' EXIT
 UB="$ROOT/scripts/ui_baseline_check.py"
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src
 printf 'export const Base = () => <div>ok</div>;\n' > src/base.tsx
 git add -A; git commit -qm init >/dev/null

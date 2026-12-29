@@ -251,26 +251,35 @@ def cmd_drift(a):
         base = r.get("commit")
         affects = r.get("affects") or []
         if base and affects:
-            rc, out, _ = sh(["git", "diff", "--name-only", f"{base}..HEAD", "--"] + affects)
-            changed = [l for l in out.splitlines() if l]
-            if changed:
+            rc, out, err = sh(["git", "diff", "--name-only", f"{base}..HEAD", "--"] + affects)
+            if rc != 0:
                 stale += 1
-                print(f"  DRIFT {r['id']}  {len(changed)} file(s) changed since "
-                      f"{base} under {affects}")
-                for c in changed[:6]:
-                    print(f"        {c}")
-                if len(changed) > 6:
-                    print(f"        ... {len(changed)-6} more")
-                print(f"        -> re-read {r['_path'].name}; supersede it if the "
-                      f"decision no longer matches the code")
+                print(f"  ERROR {r['id']}  git diff failed for {base}..HEAD: "
+                      f"{err or f'exit {rc}'}")
+            else:
+                changed = [l for l in out.splitlines() if l]
+                if changed:
+                    stale += 1
+                    print(f"  DRIFT {r['id']}  {len(changed)} file(s) changed since "
+                          f"{base} under {affects}")
+                    for c in changed[:6]:
+                        print(f"        {c}")
+                    if len(changed) > 6:
+                        print(f"        ... {len(changed)-6} more")
+                    print(f"        -> re-read {r['_path'].name}; supersede it if the "
+                          f"decision no longer matches the code")
         rb = r.get("revisit_by")
         if rb:
             try:
+                if not isinstance(rb, str):
+                    raise ValueError(f"not a string: {rb!r}")
                 if datetime.date.fromisoformat(rb) < today:
                     stale += 1
                     print(f"  OVERDUE {r['id']}  revisit_by {rb} has passed")
-            except Exception:
-                pass
+            except ValueError:
+                stale += 1
+                print(f"  WARN  {r['id']}  malformed revisit_by date: {rb!r} "
+                      f"(expected YYYY-MM-DD)")
     print(f"\n{stale} decision(s) need attention")
     return 1 if stale else 0
 
@@ -456,21 +465,25 @@ def cmd_check(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    n = sub.add_parser("new"); n.add_argument("title")
+    n = sub.add_parser("new", help="scaffold a new ADR decision record"); n.add_argument("title")
     n.add_argument("--affects", action="append", help="glob of code this governs (repeatable)")
     n.add_argument("--tag", action="append")
     n.add_argument("--by", default="claude")
     n.add_argument("--dry-run", action="store_true",
                     help="print what would be created; write nothing")
     n.set_defaults(fn=cmd_new)
-    for name, fn in (("verify", cmd_verify),
-                     ("drift", cmd_drift), ("check", cmd_check), ("lint", cmd_lint)):
-        p = sub.add_parser(name); p.set_defaults(fn=fn)
-    ix = sub.add_parser("index")
+    for name, fn, help_text in (
+        ("verify", cmd_verify, "check recorded assumptions and revisit conditions"),
+        ("drift", cmd_drift, "find changed files that may invalidate a decision"),
+        ("check", cmd_check, "run lint, index and drift together"),
+        ("lint", cmd_lint, "validate decision records, options and fit scores"),
+    ):
+        p = sub.add_parser(name, help=help_text); p.set_defaults(fn=fn)
+    ix = sub.add_parser("index", help="regenerate decisions/INDEX.md")
     ix.add_argument("--dry-run", action="store_true",
                      help="print the index diff; write nothing")
     ix.set_defaults(fn=cmd_index)
-    t = sub.add_parser("trace"); t.add_argument("path"); t.set_defaults(fn=cmd_trace)
+    t = sub.add_parser("trace", help="show which decisions govern a file path"); t.add_argument("path"); t.set_defaults(fn=cmd_trace)
     a = ap.parse_args()
     return a.fn(a)
 

@@ -208,6 +208,15 @@ t = open(sys.argv[1]).read()
 assert "__DATA__" not in t and "__TITLE__" not in t
 assert "Place order" in t and "attachShadow" in t and "Show annotation pins" in t
 PY
+python3 - "$A/ux-redesign-preview.html" <<'PY' >"$TMP/out" 2>&1 && ok "preview shell wires pin highlight/scroll, clamps edge pins, explains disabled states, and avoids ghost notes" || bad "preview shell UX fixes"
+import sys
+t = open(sys.argv[1]).read()
+assert 'function highlightNote(' in t and 'li[data-pin="' in t and 'scrollIntoView' in t
+assert 'addEventListener("click"' in t and 'addEventListener("focus"' in t
+assert 'Pins apply to Default state only.' in t
+assert 'Math.max(14,Math.min(maxX,' in t and 'Math.max(14,Math.min(maxY,' in t
+assert 'Before captures the shipping default state' in t
+PY
 fresh; mkpv "$A"; edit "$A" preview.json 'd["screens"][0]["pins"][0]["note"]="</script><img src=x onerror=alert(1)> pin note"'
 UA preview "$A" --repo "$REPO" --out "$A/x.html" >/dev/null 2>&1
 python3 - "$A/x.html" <<'PY' >"$TMP/out" 2>&1 && ok "a hostile pin note cannot close the data script tag" || bad "script injection through data"

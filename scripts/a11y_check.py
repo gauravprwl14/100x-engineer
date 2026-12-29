@@ -130,16 +130,6 @@ def line_of(text, idx):
 TAG_OPEN_RX = re.compile(r"<([A-Za-z][\w.]*)")
 
 
-def scan_tag(text, start, limit=None):
-    """Given the index of a tag's leading '<', return (attrs_str, gt_idx,
-    self_closing) for that opening tag, or None if it never closes.
-
-    Bounded: an unquoted '<' outside braces cannot occur inside an opening tag, so
-    it ends the scan, as does MAX_TAG_CHARS. Without the bounds every unclosed
-    `<img ` read to end of file and a 40KB file took 20s."""
-    return _scan_tag(text, start, limit)[0]
-
-
 def _scan_tag(text, start, limit=None):
     """(scan_tag's result, index the scan stopped at)."""
     m = TAG_OPEN_RX.match(text, start)

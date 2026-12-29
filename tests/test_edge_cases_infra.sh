@@ -115,7 +115,7 @@ rc_is 0 $? "plan_feature.py: merged KINDS includes infra + original kinds"
 has "all 9 original kinds present"
 
 # ---------- 6. `plan_feature.py new --kind <infra-kind>` works for every new kind, in a consumer repo ----------
-CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS"
+CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo x > f.txt; git add -A; git commit -qm init
 
@@ -150,7 +150,7 @@ python3 "$ROOT/scripts/plan_feature.py" audit "$CONS/docs/engineering/specs/feat
 rc_is 1 $? "plan_feature.py audit: fresh infra-kind spec correctly fails (TODO cases)"
 has "still TODO"
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 echo
 echo "edge-cases-infra: $PASS passed, $FAIL failed"

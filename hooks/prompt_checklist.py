@@ -30,12 +30,13 @@ MIN_CHARS = 400
 MIN_ASKS = 3
 # A follow-up is short, so it is judged by its asks and an also-cue, not by its length.
 MIN_FOLLOWUP_ASKS = 2
-# Dictated prompts stay far below this; past it the text is pasted code or logs, and TAG
-# costs time quadratic in the number of unclosed `<x` openers (a 200 KB paste took ~10 s).
+# Dictated prompts stay far below this; past it the text is pasted code or logs.
 MAX_CHARS = 20000
 FENCE = re.compile(r"```.*?```", re.S)
 PASTED = re.compile(r"<pasted_content\b.*?</pasted_content[^>]*>", re.S | re.I)
-TAG = re.compile(r"<[a-z_-]+[^>]*>.*?</[a-z_-]+>", re.S | re.I)
+# Disjoint classes avoid quadratic backtracking on unclosed `<a ` or `<aaa...` runs.
+_OPEN_TAG = re.compile(r"<[a-z_-]+(?:[^a-z_<>-][^<>]*)?>", re.I)
+_CLOSE_TAG = re.compile(r"</[a-z_-]+>", re.I)
 QUOTE = re.compile(r"^\s*>.*$", re.M)
 URL = re.compile(r"https?://\S+")
 # Terminal output pasted without a fence: indented lines that are not list items, tool or
@@ -78,12 +79,28 @@ def is_ask(s):
     return s.endswith("?") or bool(CUE.match(s))
 
 
+def _strip_tags(text):
+    """Strip paired <tag ...>...</tag> blocks in O(N) time without backtracking."""
+    out, pos = [], 0
+    while True:
+        open_m = _OPEN_TAG.search(text, pos)
+        if not open_m:
+            out.append(text[pos:])
+            return "".join(out)
+        close_m = _CLOSE_TAG.search(text, open_m.end())
+        if not close_m:
+            out.append(text[pos:])
+            return "".join(out)
+        out.append(text[pos:open_m.start()])
+        pos = close_m.end()
+
+
 def asks(prompt):
     """(asks by the long-prompt rule, prompt size, asks by the follow-up rule, also-cue ask)."""
     text = PASTED.sub("", FENCE.sub("", prompt))
     if len(text) > MAX_CHARS:
         return 0, len(text.strip()), 0, False
-    text = LOG_LINE.sub("", URL.sub("", QUOTE.sub("", TAG.sub("", text))))
+    text = LOG_LINE.sub("", URL.sub("", QUOTE.sub("", _strip_tags(text))))
     count, seen, cued = 0, set(), False
     for raw in SENTENCE.split(text):
         s = LEAD.sub("", raw).strip()

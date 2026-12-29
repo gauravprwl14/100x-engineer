@@ -13,7 +13,7 @@ rc_is(){ [ "$2" -eq "$1" ] && ok "$3" || bad "$3 (exit exp=$1 got=$2)"; }
 has()  { grep -qF -- "$1" "${2:-$OUT/c.out}" && ok "has: $1" || bad "missing: $1"; }
 no()   { grep -qF -- "$1" "${2:-$OUT/c.out}" && bad "false positive: $1" || ok "absent: $1"; }
 
-C="$TMP/consumer"; mkdir -p "$C/docs" "$C/skills/x"; cd "$C"
+C="$TMP/consumer"; mkdir -p "$C/docs" "$C/skills/x"; cd "$C" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 
 cat > docs/guide.md <<'MD'
@@ -187,7 +187,7 @@ cp "$P" docs/engineering/specs/notes/design.md
 python3 "$CI" docs/engineering/specs/notes >$OUT/c.out 2>&1
 rc_is 1 $? "a long hand-named doc under specs/ is not exempt"
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 echo
 echo "check_index: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

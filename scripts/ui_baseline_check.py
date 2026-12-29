@@ -21,9 +21,9 @@ theme file. Advisory: raw-color without one, fetch-no-states, overflow-x-hidden.
 Exit 1 on a blocking finding (any finding under --strict); exit 2 outside a git
 repository or with a --base that does not resolve.
 """
-import argparse, re, subprocess, sys, pathlib
+import argparse, re, subprocess, sys
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 JSX_EXT = (".tsx", ".jsx")
 HTML_EXT = (".html", ".htm")
@@ -76,10 +76,7 @@ def overlaps(touched, start, end=None):
 
 
 def read(path):
-    try:
-        return pathlib.Path(path).read_text(errors="replace")
-    except OSError:
-        return None
+    return read_bounded(path, "ui_baseline_check")
 
 
 def line_of(text, idx):
@@ -399,7 +396,12 @@ def main():
     }
     hard = advisory = 0
     for n in names:
-        res = run[n]()
+        try:
+            res = run[n]()
+        except OSError as e:
+            print(f"ui_baseline_check: cannot read {e.filename}: {e.strerror or e} -- nothing "
+                  f"was checked.", file=sys.stderr)
+            return 2
         if not res:
             continue
         blocking = n in ALWAYS_BLOCKING or (n == "raw-color" and tokens)

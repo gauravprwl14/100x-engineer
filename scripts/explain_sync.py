@@ -159,10 +159,14 @@ def merges_since(repo, pin, tip, docs_dir):
         raise SyncError(f"the pin {pin[:12]} is not on the history of the ref; history was rewritten. "
                         "Check every page, then run `explain_sync pin --force`")
     out = []
-    log = git(repo, "log", "--first-parent", "--reverse", "--format=%H%x09%s", f"{pin}..{tip}")
-    for line in log.splitlines():
-        sha, _, subject = line.partition("\t")
-        files = git(repo, "diff", "--name-only", f"{sha}^1", sha).split()
+    log = git(repo, "log", "--first-parent", "--reverse", "-m", "--name-only",
+              "--format=%x1e%H%x09%s", f"{pin}..{tip}")
+    for chunk in log.split("\x1e"):
+        if not chunk:
+            continue
+        lines = chunk.splitlines()
+        sha, _, subject = lines[0].partition("\t")
+        files = [f for f in lines[1:] if f.strip()]
         if files and all(f.startswith(docs_dir + "/") for f in files):
             continue
         out.append((sha, subject, files))
@@ -236,30 +240,45 @@ def print_status(r):
 
 
 def pin(repo, ref, explain_dir, docs_dir, force):
-    r = status(repo, ref, explain_dir, docs_dir)
-    failing = [p["page"] for p in r["pages"] if not p["check_ok"]]
-    if failing and not force:
-        raise SyncError(f"not pinned: {', '.join(failing)} fail flow check; fix them, or pass --force")
-    state = {"schema": SCHEMA, "pin": r["tip"], "ref": ref,
+    if force:
+        tip = resolve(repo, ref)
+        try:
+            prev = load_state(explain_dir / STATE)
+        except SyncError:
+            prev = None
+        old = prev["pin"][:12] if prev else "none"
+        page_names = [p.name for p in pages(explain_dir)]
+    else:
+        r = status(repo, ref, explain_dir, docs_dir)
+        failing = [p["page"] for p in r["pages"] if not p["check_ok"]]
+        if failing:
+            raise SyncError(f"not pinned: {', '.join(failing)} fail flow check; fix them, or pass --force")
+        tip = r["tip"]
+        old = r["pin"][:12] if r["pin"] else "none"
+        page_names = [p["page"] for p in r["pages"]]
+    state = {"schema": SCHEMA, "pin": tip, "ref": ref,
              "pinned_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-             "pages": [p["page"] for p in r["pages"]]}
+             "pages": page_names}
     (explain_dir / STATE).write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
-    old = r["pin"][:12] if r["pin"] else "none"
-    print(f"explain_sync: pinned {old} -> {r['tip'][:12]} ({len(r['pages'])} page(s))")
+    print(f"explain_sync: pinned {old} -> {tip[:12]} ({len(page_names)} page(s))")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="100x explain_sync", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    helps = {
+        "status": "list merges and explain pages drifted since the pin",
+        "pin": "move the pin to --ref's tip after syncing all pages",
+    }
     for name in ("status", "pin"):
-        s = sub.add_parser(name)
+        s = sub.add_parser(name, help=helps[name])
         s.add_argument("--ref", default="main", help="the branch merges land on (default main)")
         s.add_argument("--dir", default="explain", help="folder holding one sub-folder per page")
-        s.add_argument("--repo", default=".")
+        s.add_argument("--repo", default=".", help="repository root (default .)")
         if name == "status":
-            s.add_argument("--json", action="store_true")
+            s.add_argument("--json", action="store_true", help="emit machine-readable JSON")
         else:
-            s.add_argument("--force", action="store_true", help="pin even though a page fails flow check")
+            s.add_argument("--force", action="store_true", help="pin even though a page fails flow check or history was rewritten")
     a = ap.parse_args(argv)
     repo = pathlib.Path(a.repo)
     explain_dir = repo / a.dir

@@ -157,9 +157,9 @@ echo '# a' > "$R/research/a.md"   # after --fix-stubs: an uncatalogued research/
 run "--gen-collections"    python3 "$S/check_index.py" --gen-collections
 run "--gen-terms"          python3 "$S/check_index.py" --gen-terms
 run "--register"           python3 "$S/check_index.py" --register docs/a.md
-[ -L "$R/CLAUDE.md" ] && grep -q "(LESSON-0001)" "$R/AGENTS.md" \
-  && ok "control: promote wrote through the in-repo link and kept it a link" \
-  || bad "control: promote replaced CLAUDE.md or missed AGENTS.md"
+[ ! -L "$R/CLAUDE.md" ] && grep -q "(LESSON-0001)" "$R/CLAUDE.md" && ! grep -q "(LESSON-0001)" "$R/AGENTS.md" \
+  && ok "control: promote replaced in-repo CLAUDE.md link without modifying AGENTS.md" \
+  || bad "control: promote followed CLAUDE.md link or modified AGENTS.md"
 n=0; for f in records/lessons/INDEX.md records/decisions/INDEX.md records/rca/INDEX.md \
               records/ledger/INDEX.md records/ledger/MAP.md records/INDEX.md \
               research/INDEX.md TERMS.md; do [ -f "$R/$f" ] || { n=1; echo "missing $f" >"$TMP/out"; }; done
@@ -167,6 +167,20 @@ n=0; for f in records/lessons/INDEX.md records/decisions/INDEX.md records/rca/IN
 [ -L "$R/rec" ] && ok "control: the records-root link is still a link" || bad "control: records-root link replaced"
 grep -q "^## Contents" "$R/docs/long.md" && ok "control: --fix-stubs rewrote the in-repo doc" || bad "control: --fix-stubs did not write"
 [ -z "$(ls -A "$X")" ] && ok "control: nothing written outside" || bad "control: wrote outside"
+
+echo "--- intra-repo symlink at destination is replaced without modifying its target ---"
+new_repo
+printf 'precious\n' > "$R/target.txt"
+ln -s target.txt "$R/dest.txt"
+(cd "$R" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import _paths; _paths.safe_write_text("dest.txt", "replaced\n", ".", "test")' "$S") >"$TMP/out" 2>&1
+rc=$?
+[ "$rc" -eq 0 ] && ok "intra-repo symlink: safe_write_text exited 0" || bad "intra-repo symlink: safe_write_text exited $rc"
+[ ! -L "$R/dest.txt" ] && [ "$(cat "$R/dest.txt")" = "replaced" ] \
+  && ok "intra-repo symlink: destination symlink replaced with regular file" \
+  || bad "intra-repo symlink: destination was not replaced cleanly"
+[ "$(cat "$R/target.txt")" = "precious" ] \
+  && ok "intra-repo symlink: target file untouched" \
+  || bad "intra-repo symlink: target file was overwritten"
 
 echo
 echo "symlink-escape: $PASS passed, $FAIL failed"

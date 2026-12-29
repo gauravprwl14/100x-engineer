@@ -404,12 +404,17 @@ def cmd_check(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for n, fn in (("index", cmd_index), ("map", cmd_map), ("gaps", cmd_gaps),
-                  ("stats", cmd_stats), ("check", cmd_check)):
-        sub.add_parser(n).set_defaults(fn=fn)
-    f = sub.add_parser("find"); f.add_argument("term")
+    for n, fn, help_text in (
+        ("index", cmd_index, "regenerate the master ledger INDEX.md"),
+        ("map", cmd_map, "regenerate the feature-to-records MAP.md"),
+        ("gaps", cmd_gaps, "report unlinked or missing records across features"),
+        ("stats", cmd_stats, "count records by month and sharding threshold"),
+        ("check", cmd_check, "run index, map and gaps together"),
+    ):
+        sub.add_parser(n, help=help_text).set_defaults(fn=fn)
+    f = sub.add_parser("find", help="search all records for a term"); f.add_argument("term")
     f.add_argument("--limit", type=int, default=10); f.set_defaults(fn=cmd_find)
-    sh = sub.add_parser("shard")
+    sh = sub.add_parser("shard", help="move large record directories into YYYY/QN shards")
     sh.add_argument("--force", action="store_true",
                     help="shard even below the threshold")
     sh.add_argument("--yes", action="store_true",

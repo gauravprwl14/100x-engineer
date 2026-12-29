@@ -19,8 +19,8 @@ message), because a gate that breaks must not stop a PR it cannot judge.
 import json, os, pathlib, re, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "scripts"))
-sys.path.insert(0, str(HERE))      # last, so it is first: scripts/ holds a verify_fingerprint shim
 
 SKIP_TOKEN = re.compile(r"\[skip-pre-pr\]")
 MAYBE_PR_CREATE = re.compile(r"\bpr\b.*\b(?:create|new)\b", re.S)
@@ -58,7 +58,9 @@ def _targets(cmd, cwd, rv):
         return [root] if root else []
     roots, seen = [], set()
     for a in actions:
-        if a.label != GH_PR_CREATE:
+        unresolved = a.label == "completion-shaped command" or \
+            a.label.endswith("(program name not resolvable)")
+        if a.label != GH_PR_CREATE and not (unresolved and GH_WORDS.search(cmd)):
             continue
         wd, git_args = rv._where(a)
         root = rv.repo_root(wd, git_args)
@@ -92,10 +94,12 @@ def decide(cmd, cwd):
                             f"open a PR WITHOUT the pre-PR work. {head}\nApprove only if "
                             f"you intend that; deny to make the agent do it first.",
                             "Pre-PR gate: a human must approve this bypass.")
+            rec_m = re.search(r"`(100x pre_pr record[^`]*)`", steps)
+            rec = f" Run: {rec_m.group(1)}" if rec_m else ""
             return _out("deny", f"`gh pr create` blocked: {head}\n\nDo this, then retry "
                         f"the same command:\n{steps}\n\nTo skip once on purpose, add "
                         f"[skip-pre-pr] to the command (a human is asked to approve).",
-                        "Pre-PR gate: blocked.")
+                        f"Pre-PR gate: blocked — {head}{rec}")
     return _note("\n".join(messages)) if messages else {}
 
 

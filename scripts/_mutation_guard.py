@@ -48,7 +48,7 @@ def safe_record_name(name, tool):
     not absolute -- a feature/PRD name has no legitimate reason to contain any of
     those, and pathlib silently honours all of them when joined with `/`.
     """
-    if not name or not _SAFE_NAME.match(name) or ".." in name.split("."):
+    if not name or not _SAFE_NAME.match(name) or ".." in name:
         print(f"{tool}: refusing name {name!r} -- record names may contain only "
               f"letters, digits, '.', '_', '-', and cannot start with '.' or contain "
               f"a path separator. This blocks a crafted name (e.g. '../../etc') from "
@@ -210,3 +210,31 @@ def unreadable(paths, tool):
             print(f"{tool}: cannot read changed file {p}: {e.strerror or e} -- it was "
                   f"not checked.", file=sys.stderr)
     return bad
+
+
+# Uniform file-size cap for diff checkers: multi-megabyte minified or generated
+# bundles are skipped with a warning rather than OOMing or hanging regex scans.
+MAX_FILE_BYTES = 2 * 1024 * 1024
+
+_WARNED_OVERSIZED = set()
+
+
+def read_bounded(path, tool, max_bytes=MAX_FILE_BYTES):
+    """Read UTF-8 text from `path`, skipping files larger than `max_bytes`.
+
+    Returns None (after printing a one-line warning to stderr) if `path` exceeds
+    `max_bytes`, or if `path` is a directory / dangling symlink (matching
+    `unreadable`). Does not swallow OSError -- callers fail closed with exit 2.
+    """
+    if os.path.isdir(path) or (os.path.islink(path) and not os.path.exists(path)):
+        return None
+    size = os.path.getsize(path)
+    if size > max_bytes:
+        key = (tool, path, max_bytes)
+        if key not in _WARNED_OVERSIZED:
+            _WARNED_OVERSIZED.add(key)
+            print(f"{tool}: skipping {path} ({size} bytes > {max_bytes} byte cap)",
+                  file=sys.stderr)
+        return None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()

@@ -59,8 +59,6 @@ import argparse, datetime, difflib, json, os, pathlib, re, shlex, stat, subproce
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-# hooks/ goes first and receipts is imported before pr_scope: scripts/verify_fingerprint.py
-# is a shim for hooks/verify_fingerprint.py and breaks when it is found first.
 sys.path.insert(0, str(HERE.parent / "hooks"))
 from receipts import GateError, receipt_path   # noqa: E402
 import pr_scope                                # noqa: E402
@@ -516,8 +514,13 @@ def _root(cwd):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="pre_pr", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub_help = {
+        "status": "check what review or docs work this branch needs before PR",
+        "docs": "list untouched docs that may be affected by this diff",
+        "record": "record completed pre-PR review and docs check for HEAD",
+    }
     for name in ("status", "docs", "record"):
-        sp = sub.add_parser(name)
+        sp = sub.add_parser(name, help=sub_help[name])
         sp.add_argument("--base", default=None, help="the branch the PR merges into")
         sp.add_argument("--cwd", default=".")
         if name == "status":

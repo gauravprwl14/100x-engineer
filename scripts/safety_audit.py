@@ -63,7 +63,6 @@ SCOPED_WRITERS = {
     "verified.py": "<git dir>/100x/verification-receipt.json (git rev-parse --git-path)",
     "learn.py": "<root>/lessons/ (records + generated INDEX.md); AGENTS.md only via promote --yes",
     "01_harvest_candidates.py": "research/raw/ (one-shot research pipeline)",
-    "02_enrich.py": "research/raw/",
     "02_enrich_gql.py": "research/raw/",
     "03_score.py": "research/raw/",
     "04_corpus_doc.py": "research/10-repo-corpus.md",

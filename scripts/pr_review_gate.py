@@ -216,7 +216,7 @@ def check_checked(r, d, f):
                 e = log.get(i["id"])
                 h = hashlib.sha256(ch["body"].encode()).hexdigest()
                 if not e or e.get("result") != c or e.get("sha256") != h:
-                    fail(w, "G5-checked", f"claims '{c}' but suggestion-checks.json has no matching run for this exact change (run check_suggestions.py)")
+                    fail(w, "G5-checked", f"claims '{c}' but suggestion-checks.json has no matching run for this exact change (run 100x pr_suggest)")
         elif c and c != "n/a" and not c.startswith("not checked"):
             fail(w, "G5-checked", f"change.type {ch.get('type')} cannot claim '{c}'")
 

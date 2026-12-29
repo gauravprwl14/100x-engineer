@@ -32,20 +32,26 @@ def _has_policy(cwd, repo_root=None):
     return (pathlib.Path(top) / POLICY).is_file()
 
 
-def _build_workspace_bridge_line(cwd, plugin_root):
+def _build_workspace_bridge_line(cwd, plugin_root, repo_root=None):
     """When `cwd` is an external worktree of a repo inside a workspace, point at the
     workspace instruction file that ancestor directory walking could not see."""
-    scripts_dir = str(pathlib.Path(plugin_root) / "scripts")
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
-    import workspace
-    located = workspace.find_workspace(cwd)
-    if not located or located.get("via") != "worktree-bridge":
+    try:
+        top = repo_root if repo_root is not None else _git_toplevel(cwd)
+        if not top or not (pathlib.Path(top) / ".git").is_file():
+            return None
+        scripts_dir = str(pathlib.Path(plugin_root) / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import workspace
+        located = workspace.find_workspace(cwd)
+        if not located or located.get("via") != "worktree-bridge":
+            return None
+        inst = located.get("instructions") or located["workspace"]
+        repo_name = pathlib.Path(located["main_repo"]).name if located.get("main_repo") else "repo"
+        return (f"100x: external worktree of `{repo_name}` — parent workspace rules are at "
+                f"{inst} (read before cross-repo, port or routing choices).")
+    except Exception:
         return None
-    inst = located.get("instructions") or located["workspace"]
-    repo_name = pathlib.Path(located["main_repo"]).name if located.get("main_repo") else "repo"
-    return (f"100x: external worktree of `{repo_name}` — parent workspace rules are at "
-            f"{inst} (read before cross-repo, port or routing choices).")
 
 
 def _build_autopilot_line(cwd, plugin_root, source, repo_root):
@@ -105,11 +111,12 @@ def main(payload=None):
     source = (payload or {}).get("source") if isinstance(payload, dict) else None
     if isinstance(cwd, str) and os.path.isdir(cwd):
         repo_root = _git_toplevel(cwd)
-        if not _has_policy(cwd, repo_root=repo_root):
-            lines.append(NO_POLICY)
-        bridge = _build_workspace_bridge_line(cwd, plugin_root)
-        if bridge:
-            lines.append(bridge)
+        if repo_root:
+            if not _has_policy(cwd, repo_root=repo_root):
+                lines.append(NO_POLICY)
+            bridge = _build_workspace_bridge_line(cwd, plugin_root, repo_root=repo_root)
+            if bridge:
+                lines.append(bridge)
         ap_line = _build_autopilot_line(cwd, plugin_root, source, repo_root)
         if ap_line:
             lines.append(ap_line)

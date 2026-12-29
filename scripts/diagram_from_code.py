@@ -80,7 +80,7 @@ mermaid FAILED the syntax check; 2 bad usage, empty/unsupported input, or an
 
 Python stdlib only.
 """
-import argparse, ast, json, pathlib, re, shutil, subprocess, sys, tempfile
+import argparse, ast, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 CODE_EXT_PY = {".py"}
 CODE_EXT_TS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
@@ -183,8 +183,15 @@ def find_source_files(root):
     if root.is_file():
         candidates = [root]
     else:
-        candidates = sorted(p for p in root.rglob("*")
-                             if p.is_file() and not any(part in SKIP_DIRS for part in p.parts))
+        candidates = []
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            dp = pathlib.Path(dirpath)
+            for fn in filenames:
+                p = dp / fn
+                if p.is_file():
+                    candidates.append(p)
+        candidates.sort()
     for p in candidates:
         if p.suffix in CODE_EXT_PY:
             files["python"].append(p)
@@ -1015,6 +1022,11 @@ def deps_scan(proj, level):
                 return cand
         return None
 
+    py_files = proj.files["python"] if proj.root.is_dir() else find_source_files(root)["python"]
+    py_by_stem = {}
+    for p in py_files:
+        py_by_stem.setdefault(p.stem, p)
+
     all_files = proj.files["python"] + proj.files["ts"] + proj.files["go"]
     for f in all_files:
         try:
@@ -1030,9 +1042,7 @@ def deps_scan(proj, level):
                 if mod.startswith("."):
                     target = resolve_relative(f, mod.replace(".", "/", 1))
                 else:
-                    target = None
-                    for cand in root.rglob(mod.split(".")[0] + ".py"):
-                        target = cand; break
+                    target = py_by_stem.get(mod.split(".")[0])
                 sym = (m.group(2) or "").strip() or mod
                 edges.append((f, target, sym, "internal" if target else "external"))
         elif f.suffix in CODE_EXT_TS:

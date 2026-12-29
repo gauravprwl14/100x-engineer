@@ -152,32 +152,34 @@ def needs_index(path, text):
 
 
 def audit_doc(path):
+    if path.name in EXEMPT_NAMES or path.name.startswith(EXEMPT_PREFIX):
+        return None
+    parts = path.relative_to(ROOT).parts if path.is_absolute() else path.parts
+    if not parts or parts[0] not in INDEXED_DIRS:
+        return None
     text = path.read_text(errors="replace")
     if not needs_index(path, text):
         return None
     sections = [s for s in real_h2s(text)
                 if not re.match(r"(contents|table of contents|index|at a glance)$",
                                 s, re.I)]
-    has = bool(CONTENTS_RX.search(text))
+    m_contents = CONTENTS_RX.search(text)
+    has = bool(m_contents)
     covered = 0
+    missing = []
     if has:
         # the contents block runs until the next H2
-        blk = text[CONTENTS_RX.search(text).end():]
-        blk = re.split(r"\n## ", blk, maxsplit=1)[0]
+        blk_lower = re.split(r"\n## ", text[m_contents.end():], maxsplit=1)[0].lower()
         for s in sections:
             key = re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
             words = [w for w in key.split() if len(w) > 3][:3]
-            if words and all(w in blk.lower() for w in words):
+            if words and all(w in blk_lower for w in words):
                 covered += 1
+            if not all(w in blk_lower for w in words):
+                missing.append(s)
     return {"path": str(path.relative_to(ROOT) if path.is_absolute() else path),
             "lines": len(text.splitlines()), "sections": len(sections),
-            "has_contents": has, "covered": covered,
-            "missing": [] if not has else
-                       [s for s in sections
-                        if not all(w in (text[CONTENTS_RX.search(text).end():]
-                                         .split("\n## ")[0].lower())
-                                   for w in [w for w in re.sub(r"[^a-z0-9]+", " ",
-                                             s.lower()).split() if len(w) > 3][:3])]}
+            "has_contents": has, "covered": covered, "missing": missing}
 
 
 STUB = """## Contents
@@ -606,12 +608,37 @@ def main():
             terms_rc = 1
         else:
             print(f"check_index: {a.terms_out} is current")
+        if not (a.fix_stubs or a.json or a.path != "." or a.gen_collections or a.gen_terms or a.register):
+            return terms_rc
     base = (ROOT / a.path) if not pathlib.Path(a.path).is_absolute() else pathlib.Path(a.path)
 
+    def iter_md(walk_root):
+        if walk_root.is_file():
+            return [walk_root] if walk_root.suffix == ".md" else []
+        out = []
+        skip = {".git", "node_modules", "raw"}
+        for dirpath, dirnames, filenames in os.walk(walk_root):
+            dp = pathlib.Path(dirpath)
+            dirnames[:] = [
+                d for d in dirnames
+                if d not in skip and not (dp.name == "bench" and d == "results")
+            ]
+            for fn in filenames:
+                if fn.endswith(".md"):
+                    out.append(dp / fn)
+        return out
+
+    if base.resolve() == ROOT.resolve():
+        md_files = []
+        for d in INDEXED_DIRS:
+            dd = ROOT / d
+            if dd.is_dir():
+                md_files.extend(iter_md(dd))
+    else:
+        md_files = iter_md(base)
+
     docs, fixed, pending = [], 0, []
-    for p in sorted(base.rglob("*.md")):
-        if any(x in p.parts for x in (".git", "node_modules", "raw")):
-            continue
+    for p in sorted(md_files):
         r = audit_doc(p)
         if r:
             if a.fix_stubs and not r["has_contents"]:
@@ -625,7 +652,7 @@ def main():
     missing_coll = []
     for d, idx in COLLECTIONS.items():
         dd = ROOT / d
-        if dd.exists() and any(dd.rglob("*.md")) and not (dd / idx).exists():
+        if dd.exists() and not (dd / idx).exists() and any(dd.rglob("*.md")):
             missing_coll.append(f"{d}/{idx}")
 
     no_contents = [d for d in docs if not d["has_contents"]]

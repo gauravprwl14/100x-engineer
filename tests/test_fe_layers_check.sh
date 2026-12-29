@@ -7,7 +7,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; trap 'rm -rf "$TMP" "$OUT"' EXIT
 FC="$ROOT/scripts/fe_layers_check.py"
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src
 printf 'export const noop = () => {}\n' > src/keep.ts
 git add -A; git commit -qm init >/dev/null

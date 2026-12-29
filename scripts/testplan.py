@@ -68,14 +68,6 @@ A removed AC leaves a gap; its id is not reused."""
 # parsing
 # ---------------------------------------------------------------------------
 
-def read_doc(path):
-    p = pathlib.Path(path)
-    if not p.is_file():
-        print(f"testplan: {path}: no such file", file=sys.stderr)
-        return None
-    return p.read_text(errors="replace")
-
-
 def resolve_doc(arg, verb):
     """The spec file an argument names: a path, a spec directory, `specs/<name>` under
     the records root, or a bare feature name (_md.find_record)."""
@@ -593,9 +585,22 @@ def _indent(s):
 
 def _py_block(lines, start):
     """From a skip decorator to the end of the def/class it decorates (dedent)."""
-    k = start
-    while k < len(lines) and lines[k].lstrip().startswith("@"):
-        k += 1
+    k, depth = start, 0
+    while k < len(lines):
+        stripped = lines[k].lstrip()
+        if depth > 0 or stripped.startswith("@"):
+            code = STRING_RX.sub("''", lines[k]).split("#", 1)[0]
+            for ch in code:
+                if ch in "([{":
+                    depth += 1
+                elif ch in ")]}" and depth > 0:
+                    depth -= 1
+            k += 1
+            continue
+        if not stripped or stripped.startswith("#"):
+            k += 1
+            continue
+        break
     if k >= len(lines):
         return range(start, len(lines))
     base, end = _indent(lines[k]), k

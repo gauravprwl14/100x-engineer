@@ -67,6 +67,19 @@ no "WARN"; no "1."
 python3 "$P" lint "$RPLAN" >"$O" 2>&1; rc_is 0 $? "lint: --spec defaults to the plan's recorded spec"
 no "WARN"
 ( cd "$TMP" && python3 "$P" lint "$RPLAN" ) >"$O" 2>&1; rc_is 0 $? "lint: the recorded spec resolves against the plan's repo, not the cwd"
+( cd "$TMP" && python3 "$P" lint "$RPLAN" --spec album-tagging ) >"$O" 2>&1; rc_is 0 $? "lint: --spec bare name resolves against the plan's repo, not the cwd"
+
+# --- cross-repo linked PRD: plan_feature resolves repo/records/prds from sp.parent ---
+RS2="$TMP/rs2"; newrepo "$RS2"
+mkdir -p "$RS2/docs/engineering/prds/album-tagging" "$RS2/docs/engineering/specs/album-tagging"
+cp "$ROOT/examples/login/prd.md" "$RS2/docs/engineering/prds/album-tagging/prd.md"
+sed -e 's#^| prd | examples/login |#| prd | docs/engineering/prds/album-tagging |#' \
+    -e 's#^| feature | login |#| feature | album-tagging |#' \
+    "$ROOT/specs/login/spec.md" > "$RS2/docs/engineering/specs/album-tagging/spec.md"
+RPLAN2="$RS2/docs/engineering/specs/album-tagging/plan.json"
+six_plan "$RPLAN2"
+( cd "$ROOT" && python3 "$P" stamp "$RPLAN2" ) >"$O" 2>&1; rc_is 0 $? "stamp: cross-repo spec with linked PRD resolves PRD from spec's repo"
+( cd "$ROOT" && python3 "$P" lint "$RPLAN2" --spec album-tagging ) >"$O" 2>&1; rc_is 0 $? "lint: cross-repo --spec with linked PRD resolves PRD from spec's repo"
 
 # --- an edited spec breaks the stamp: re-plan or re-approve ---
 cp "$RSPEC" "$TMP/spec.bak"

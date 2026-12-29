@@ -167,6 +167,13 @@ run "$R" add "x" --check-glob "*.cfg"; rc_is 2 "$RC" "a check glob without a tex
 mkdir -p "$R/many"; python3 -c 'import sys; [open(f"{sys.argv[1]}/f{i}.txt", "w").write("x") for i in range(501)]' "$R/many"
 run "$R" add "Generated fixtures never mention NEEDLE" --check-glob "many/*" --check-text NEEDLE
 has "rejected: check inconclusive"
+# >500 files inside .git/ must be skipped before counting against CHECK_MAX_FILES
+newrepo "$TMP/biggit" "git@github.com:acme/biggit.git"; BG="$TMP/biggit"
+mkdir -p "$BG/.git/objects/pad"
+python3 -c 'import sys; [open(f"{sys.argv[1]}/o{i}", "w").write("x") for i in range(550)]' "$BG/.git/objects/pad"
+printf 'engine = sqlite\n' > "$BG/app.cfg"
+run "$BG" add "The app config uses sqlite despite a large .git dir" --check-glob "**/*" --check-text "engine = sqlite"
+has "added F-0001"
 
 echo "== sweep: failed checks, inconclusive checks, expiry"
 run "$R" add "The app config names its storage backend" --check-glob "app.cfg" --check-text "engine = sqlite"

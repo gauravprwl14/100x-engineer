@@ -23,7 +23,7 @@ Exit 1 if any blocking (non-advisory) check finds a violation.
 """
 import argparse, ast, os, re, subprocess, sys, pathlib
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 CODE_EXT = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs"}
 DEP_FILES = {"package.json", "requirements.txt", "pyproject.toml", "Pipfile"}
@@ -47,10 +47,8 @@ def added_lines(path, base):
     rng = [diff_rev(base)]
     out = sh(["git", "diff", "--unified=0"] + rng + path_args(path))
     if not out:
-        try:
-            return pathlib.Path(path).read_text(errors="replace").splitlines()
-        except OSError:
-            return []
+        text = read(path)
+        return text.splitlines() if text is not None else []
     return [l[1:] for l in out.splitlines() if l.startswith("+") and not l.startswith("+++")]
 
 
@@ -64,11 +62,8 @@ def added_line_numbers(path, base):
     rng = [diff_rev(base)]
     out = sh(["git", "diff", "--unified=0"] + rng + path_args(path))
     if not out:
-        try:
-            n = len(pathlib.Path(path).read_text(errors="replace").splitlines())
-            return set(range(1, n + 1))
-        except OSError:
-            return set()
+        text = read(path)
+        return set(range(1, len(text.splitlines()) + 1)) if text is not None else set()
     nums = set()
     for line in out.splitlines():
         m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
@@ -82,10 +77,7 @@ def added_line_numbers(path, base):
 
 
 def read(path):
-    try:
-        return pathlib.Path(path).read_text(errors="replace")
-    except OSError:
-        return None
+    return read_bounded(path, "perf_check")
 
 
 def span_touched(lineno, end_lineno, touched):
@@ -567,6 +559,10 @@ def main():
     for n in names:
         try:
             res = CHECKS[n](added, mod, a.base)
+        except OSError as e:
+            print(f"perf_check: cannot read {e.filename}: {e.strerror or e} -- nothing was "
+                  f"checked.", file=sys.stderr)
+            return 2
         except Exception as e:
             print(f"  ! {n} errored: {type(e).__name__}: {e}", file=sys.stderr)
             hard += 1

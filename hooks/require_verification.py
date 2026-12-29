@@ -28,7 +28,7 @@ import hashlib, json, os, pathlib, re, shlex, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 try:
-    from verify_fingerprint import EXCLUDE, _git, repo_root, snapshot, tree_fingerprint
+    from _verify_fingerprint import EXCLUDE, _git, repo_root, snapshot, tree_fingerprint
     from receipts import (POLICY, RECEIPT, GateError, evaluate, legacy_note, load_key,
                           load_policy, receipt_path, rerun_hint)
 except Exception:  # fail-open: a gate that cannot import its helpers must not brick the shell
@@ -167,9 +167,10 @@ class Action:
 class State:
     """What one shell would know while running the command line, in order."""
 
-    def __init__(self, cwd, raw):
+    def __init__(self, cwd, raw, cache=None):
         self.cwd = self.base = cwd
         self.raw = raw
+        self.cache = cache
         self.vars, self.exported = {}, {}
         self.dirty_by = None          # first earlier segment that may change files
         self.added = False            # an earlier `git add` in this command line
@@ -603,7 +604,30 @@ def _config_overlay(env, cfgs):
     return overlay
 
 
-def _resolve_alias(name, cwd, git_args, overlay, env):
+_CONFIG_RX = r"^(alias\..+|remote\..*\.(url|mirror|push)|push\.default)$"
+
+
+def _git_config_map(cwd, git_args, cache=None):
+    """Fetch alias.*, remote.*.(url|mirror|push), and push.default in one git call."""
+    if not os.path.isdir(cwd):
+        return {}
+    key = (cwd, tuple(git_args))
+    if cache is not None and key in cache["config"]:
+        return cache["config"][key]
+    out = _git(["config", "--null", "--get-regexp", _CONFIG_RX], cwd, git_args)
+    cfg = {}
+    if out:
+        for entry in out.split("\0"):
+            if not entry:
+                continue
+            k, sep, v = entry.partition("\n")
+            cfg[k] = v if sep else "true"
+    if cache is not None:
+        cache["config"][key] = cfg
+    return cfg
+
+
+def _resolve_alias(name, cwd, git_args, overlay, env, cache=None):
     key = "alias." + name.lower()
     if key in overlay:
         return overlay[key].strip() or None
@@ -614,10 +638,8 @@ def _resolve_alias(name, cwd, git_args, overlay, env):
                        else None)
             if out and out.strip():
                 return out.strip()
-    if not os.path.isdir(cwd):
-        return None
-    out = _git(["config", "--get", key], cwd, git_args)
-    return out.strip() if out else None
+    val = _git_config_map(cwd, git_args, cache).get(key)
+    return val.strip() if val and val.strip() else None
 
 
 def parse_git(args, state, env, depth):
@@ -672,7 +694,7 @@ def parse_git(args, state, env, depth):
 
     if sub not in NOT_ALIASES and depth < MAX_DEPTH:
         alias = state.aliases.get(sub.lower()) or \
-            _resolve_alias(sub, cwd, git_args, overlay, env)
+            _resolve_alias(sub, cwd, git_args, overlay, env, state.cache)
         if alias:
             saved = state.cwd
             state.cwd = cwd
@@ -701,25 +723,23 @@ def parse_git(args, state, env, depth):
         state.cwd = saved
 
 
-def _push_config(rest, cwd, git_args, overlay):
+def _push_config(rest, cwd, git_args, overlay, cache=None):
     """What config makes a push send beyond its refspecs: "mirror", "all" (matching),
     "unknown" (remote.<name>.push refspecs), or None. -c on the command line wins."""
     pos = _positionals(rest, PUSH_OPT_ARG)
     remote = pos[0] if pos else None
+    cfg = _git_config_map(cwd, git_args, cache)
 
     def get(key):
-        if key in overlay:
-            return overlay[key]
-        if not os.path.isdir(cwd):
-            return None
-        out = _git(["config", "--get", key], cwd, git_args)
-        return out.strip() if out is not None else None
+        if key.lower() in overlay:
+            return overlay[key.lower()]
+        val = cfg.get(key)
+        return val.strip() if val is not None else None
 
     names = [remote] if remote else None
     if names is None:
-        out = _git(["config", "--name-only", "--get-regexp", r"^remote\..*\.url$"], cwd,
-                   git_args) if os.path.isdir(cwd) else ""
-        names = [k[len("remote."):-len(".url")] for k in (out or "").split()]
+        names = [k[len("remote."):-len(".url")] for k in cfg
+                 if k.startswith("remote.") and k.endswith(".url")]
         names += [k.split(".")[1] for k in overlay if k.startswith("remote.")
                   and k.count(".") >= 2]
     for name in dict.fromkeys(names):
@@ -752,7 +772,7 @@ def _git_subcommand(sub, rest, state, git_args, evasion, overlay=None):
             return
         ev = "--no-verify" if any(_is_no_verify(a) for a in rest) else None
         srcs, mode = _push_refs(rest)
-        widened = _push_config(rest, state.cwd, git_args, overlay)
+        widened = _push_config(rest, state.cwd, git_args, overlay, state.cache)
         if widened == "unknown":
             srcs = None
         elif widened and mode != "mirror":
@@ -1093,11 +1113,24 @@ def _fallback_actions(cmd, state):
 
 # ---------------------------------------------------------------- decisions
 
-def deny(reason):
+def _first_cmd(policy):
+    lines = [l.strip() for l in rerun_hint(policy).splitlines() if l.strip()]
+    return lines[0] if lines else "100x verified --name test"
+
+
+def deny(reason, cause=None, recovery=None):
+    msg = "Verification gate: blocked"
+    if not cause:
+        first = reason.splitlines()[0].strip()
+        cause = first.split(" blocked:", 1)[1].strip() if " blocked:" in first else first
+    if cause:
+        msg += f" — {cause}"
+    if recovery:
+        msg += f" {recovery}"
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                    "permissionDecision": "deny",
                                    "permissionDecisionReason": reason},
-            "systemMessage": "Verification gate: blocked."}
+            "systemMessage": msg}
 
 
 def ask(reason):
@@ -1164,7 +1197,7 @@ def _changed_paths(root, git_args):
     return [r[3:] for r in (out or "").split("\0") if len(r) > 3 and r[3:] not in EXCLUDE]
 
 
-def _push_problems(action, root, git_args, snap):
+def _push_problems(action, root, git_args, snap, cache=None):
     """A push sends commits, not the working tree the receipt describes. Every ref
     it sends must be the checked-out commit, and that commit's tree must be exactly
     the verified content."""
@@ -1191,7 +1224,7 @@ def _push_problems(action, root, git_args, snap):
             problems.append(f"`{ref}` is not the checked-out commit; the receipt covers "
                             f"the working tree at HEAD, not `{ref}`. Check it out, "
                             f"verify it there, then push it")
-    if any(repo_root(*_where(c)) == root for c in action.prior_commits):
+    if any(_cached_root(*_where(c), cache) == root for c in action.prior_commits):
         # The commit has not happened when the gate judges, so what it will put in
         # HEAD cannot be checked: a pathspec, GIT_INDEX_FILE or a hook can all make it
         # differ from the verified tree.
@@ -1213,18 +1246,51 @@ def _z_refs(root, git_args, prefix):
     return [r for r in (out or "").splitlines() if r]
 
 
-def judge(action, cmd):
+def _cached_root(cwd, git_args=(), cache=None):
+    if cache is None:
+        return repo_root(cwd, git_args)
+    key = (cwd, tuple(git_args))
+    if key not in cache["root"]:
+        cache["root"][key] = repo_root(cwd, git_args)
+    return cache["root"][key]
+
+
+def _cached_policy(root, git_args=(), cache=None):
+    if cache is None:
+        return load_policy(root, git_args)
+    key = (root, tuple(git_args))
+    if key not in cache["policy"]:
+        try:
+            cache["policy"][key] = ("ok", load_policy(root, git_args))
+        except GateError as e:
+            cache["policy"][key] = ("err", e)
+    kind, val = cache["policy"][key]
+    if kind == "err":
+        raise val
+    return val
+
+
+def _cached_snapshot(root, git_args=(), cache=None):
+    if cache is None:
+        return snapshot(root, git_args)
+    key = (root, tuple(git_args))
+    if key not in cache["snapshot"]:
+        cache["snapshot"][key] = snapshot(root, git_args)
+    return cache["snapshot"][key]
+
+
+def judge(action, cmd, cache=None):
     """Return (rank, output) for one action. rank: 0 pass, 1 note, 2 ask, 3 deny."""
     cwd, git_args = _where(action)
-    root = repo_root(cwd, git_args)
+    root = _cached_root(cwd, git_args, cache)
     if not root and git_args:
-        root, git_args = repo_root(action.base), []
+        root, git_args = _cached_root(action.base, (), cache), []
     if not root:
         return 0, {}                    # not a repo: nothing to gate
     try:
-        policy = load_policy(root, git_args)
+        policy = _cached_policy(root, git_args, cache)
     except GateError as e:
-        return 3, deny(f"`{action.label}` blocked: {e}")
+        return 3, deny(f"`{action.label}` blocked: {e}", cause=str(e).splitlines()[0])
     if policy is None:
         return 1, note(NOT_CONFIGURED.format(action=action.label))
     if policy["mode"] == "off":
@@ -1237,7 +1303,9 @@ def judge(action, cmd):
             f"`{action.label}` blocked: {action.evasion} skips git's own hooks "
             f"silently.\n\nIf the hooks are wrong, fix them. To ship without "
             f"verification deliberately, put [skip-verify] in the commit message: a "
-            f"human is then asked to approve it, and the bypass is in the transcript.")
+            f"human is then asked to approve it, and the bypass is in the transcript.",
+            cause=f"{action.evasion} skips git's own hooks.",
+            recovery="Fix the hooks or add [skip-verify] to ask a human.")
     if skip:
         why = f" It also uses {action.evasion}." if action.evasion else ""
         return 2, ask(
@@ -1252,41 +1320,52 @@ def judge(action, cmd):
             f"`{action.label}` blocked: an earlier part of this command "
             f"(`{action.after_write}`) can change files after the gate has checked them, "
             f"so the receipt would not describe what ships. Run edits and verification "
-            f"first, then commit in a separate command.")
+            f"first, then commit in a separate command.",
+            cause=f"earlier command (`{action.after_write}`) can edit files after verification.",
+            recovery="Run edits and verification first, then commit separately.")
 
     try:
         have_receipt = os.path.lexists(receipt_path(root, git_args))
     except GateError as e:
-        return 3, deny(f"`{action.label}` blocked: {e}")
+        return 3, deny(f"`{action.label}` blocked: {e}", cause=str(e).splitlines()[0])
     if not have_receipt:
         legacy = legacy_note(root)
         return 3, deny(f"`{action.label}` blocked: no verification receipt at {RECEIPT}."
                        f"\n\nRun the checks first:\n{rerun_hint(policy)}"
-                       + (f"\n\nNote: {legacy}." if legacy else ""))
+                       + (f"\n\nNote: {legacy}." if legacy else ""),
+                       cause="no verification receipt.",
+                       recovery=f"Run: {_first_cmd(policy)}")
     try:
         key = load_key()
     except GateError as e:
         return 3, deny(f"`{action.label}` blocked: {e}.\n\nRun the checks first:\n"
-                       f"{rerun_hint(policy)}")
-    snap = snapshot(root, git_args)
+                       f"{rerun_hint(policy)}",
+                       cause=str(e).splitlines()[0],
+                       recovery=f"Run: {_first_cmd(policy)}")
+    snap = _cached_snapshot(root, git_args, cache)
     if not snap:
         return 0, {}
     try:
         result = evaluate(root, policy, snap["fingerprint"], key, git_args)
     except GateError as e:
-        return 3, deny(f"`{action.label}` blocked: {e}")
+        return 3, deny(f"`{action.label}` blocked: {e}", cause=str(e).splitlines()[0])
     notes += result["notes"]
     problems = list(result["problems"])
     if not problems and action.kind in ("commit", "merge"):
         problems += _policy_problems(action, root, git_args, policy, result["fresh"])
     if not problems and action.kind == "push":
-        problems += _push_problems(action, root, git_args, snap)
+        problems += _push_problems(action, root, git_args, snap, cache)
     if problems:
         body = "\n".join(f"  - {p}" for p in problems)
         extra = ("\n\nNotes:\n" + "\n".join(f"  - {n}" for n in notes)) if notes else ""
+        lead = problems[0].splitlines()[0]
+        if len(problems) > 1:
+            lead += f" (+{len(problems) - 1} more)"
         return 3, deny(f"`{action.label}` blocked:\n{body}\n\nRe-run verification "
                        f"against the current content, then retry:\n"
-                       f"{rerun_hint(policy)}{extra}")
+                       f"{rerun_hint(policy)}{extra}",
+                       cause=lead,
+                       recovery=f"Run: {_first_cmd(policy)}")
 
     if action.kind == "commit":
         left = [] if action.commit_all else snap["unstaged"]
@@ -1525,11 +1604,12 @@ def main():
 
 
 def decide(cmd, base):
-    state = State(base, cmd)
+    cache = {"root": {}, "policy": {}, "snapshot": {}, "config": {}}
+    state = State(base, cmd, cache=cache)
     try:
         actions = parse_command(cmd, state)
     except ValueError:
-        actions = _fallback_actions(cmd, State(base, cmd))
+        actions = _fallback_actions(cmd, State(base, cmd, cache=cache))
     if not actions:
         return {}
 
@@ -1538,7 +1618,7 @@ def decide(cmd, base):
         if action.key() in seen:
             continue
         seen.add(action.key())
-        rank, out = judge(action, cmd)
+        rank, out = judge(action, cmd, cache=cache)
         if rank > worst:
             worst, outputs = rank, [out]
         elif rank == worst:

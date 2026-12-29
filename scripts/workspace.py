@@ -27,7 +27,7 @@ sys.path.insert(0, str(PLUGIN_ROOT / "hooks"))
 
 import _paths
 from receipts import read_receipt
-from verify_fingerprint import fingerprint
+from _verify_fingerprint import fingerprint
 
 MARKER = "<!-- 100x:workspace -->"
 GIT_TIMEOUT_S = 5

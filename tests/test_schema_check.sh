@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 REPO="$WORK/repo"; OUT="$WORK/sc.out"
 SC="$ROOT/scripts/schema_check.py"
-mkdir -p "$REPO"; cd "$REPO"; git init -q; git config user.email t@t; git config user.name t
+mkdir -p "$REPO"; cd "$REPO" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p migrations
 printf '# init\n' > README.md
 git add -A; git commit -qm init

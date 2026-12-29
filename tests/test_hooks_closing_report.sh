@@ -112,6 +112,33 @@ got="$(python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv
 got="$(echo 'not json' | python3 "$HOOK")"; [ "$got" = "{}" ] && ok "malformed input -> {}" || bad "malformed (got $got)"
 got="$(echo '{"transcript_path":"/no/such/file"}' | python3 "$HOOK")"; [ "$got" = "{}" ] && ok "missing transcript -> {}" || bad "missing transcript (got $got)"
 
+echo "--- recheck_gate compatibility (ADR-0012)"
+RECHECK="$ROOT/hooks/recheck_gate.py"
+LONG_WORDS="$(python3 -c 'print("The delegated work finished across the backend and tests. " * 30)')"
+recheck_reason() {
+  python3 -c 'import json,sys; print(json.dumps({"hook_event_name":"Stop","transcript_path":sys.argv[1],"last_assistant_message":sys.argv[2]}))' \
+    "$TMP/$1.jsonl" "$2" | python3 "$RECHECK" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("decision","none") + "\n" + d.get("reason",""))'
+}
+fixture rc_agent "[$(j user 'build it'),$(j tool Agent),$(j text "$LONG_WORDS")]"
+out="$(recheck_reason rc_agent "$LONG_WORDS")"
+printf '%s' "$out" | grep -q "assume this answer still has at least one mistake" \
+  && ! printf '%s' "$out" | grep -q "Cut the final one to under 100 words" \
+  && ok "delegated turn keeps recheck pass but suppresses <100-word trim" \
+  || bad "delegated turn recheck_gate conflict: $out"
+
+fixture rc_woken "[$(j user '<task-notification><status>completed</status></task-notification>'),$(j text "$LONG_WORDS")]"
+out="$(recheck_reason rc_woken "$LONG_WORDS")"
+printf '%s' "$out" | grep -q "assume this answer still has at least one mistake" \
+  && ! printf '%s' "$out" | grep -q "Cut the final one to under 100 words" \
+  && ok "task-woken turn keeps recheck pass but suppresses <100-word trim" \
+  || bad "task-woken turn recheck_gate conflict: $out"
+
+fixture rc_research "[$(j user 'explain it'),$(agent Explore),$(j text "$LONG_WORDS")]"
+out="$(recheck_reason rc_research "$LONG_WORDS")"
+printf '%s' "$out" | grep -q "Cut the final one to under 100 words" \
+  && ok "research-only Explore turn still gets <100-word trim" \
+  || bad "research-only turn lost trim: $out"
+
 echo "--- registration"
 python3 - "$ROOT/hooks/hooks.json" <<'PY' && ok "Stop registers closing_report.py via CLAUDE_PLUGIN_ROOT" || bad "hook registration"
 import json, sys

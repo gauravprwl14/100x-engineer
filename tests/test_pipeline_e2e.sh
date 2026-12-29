@@ -446,7 +446,7 @@ for d in prds specs decisions rca lessons ledger testplans reviews; do
 done
 
 # ================================================================ resolver
-cd "$TMP"
+cd "$TMP" || exit 1
 
 # config file
 newrepo "$TMP/cfg"; printf '{"root": "eng/records"}\n' > .100x.json
@@ -525,7 +525,7 @@ no "legacy"
   || bad "legacy: an unrelated specs/ dir pinned the old layout"
 
 # this plugin repo pins its own top-level layout with .100x.json {"root": "."}
-cd "$ROOT"
+cd "$ROOT" || exit 1
 run plan_feature audit specs/login
 rc_is 0 $? "plugin repo: specs/login audits from the top-level layout"
 no "legacy"

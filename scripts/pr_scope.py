@@ -117,26 +117,37 @@ def group_areas(files):
 
 
 def _siblings(cwd, base, fork):
-    """{branch: changed files} for local branches forked from the same commit as
-    this one, newest first."""
-    head = (_git(["rev-parse", "HEAD"], cwd) or "").strip()
-    current = (_git(["symbolic-ref", "-q", "--short", "HEAD"], cwd) or "").strip()
-    base_sha = (_git(["rev-parse", "--verify", "-q", base + "^{commit}"], cwd) or "").strip()
+    """{branch: (sha, changed files, stacked_under_head)} for local branches forked from
+    the same commit as this one, newest first."""
+    tips = _lines(_git(["rev-parse", "-q", "HEAD", base + "^{commit}"], cwd))
+    head = tips[0] if len(tips) > 0 else ""
+    base_sha = tips[1] if len(tips) > 1 else ""
     refs = _lines(_git(["for-each-ref", "--sort=-committerdate", f"--count={MAX_SIBLINGS}",
-                        "--format=%(refname:short) %(objectname)", "refs/heads"], cwd))
+                        f"--contains={fork}",
+                        "--format=%(HEAD)%09%(refname:short)%09%(objectname)", "refs/heads"], cwd))
+    if not refs:
+        return {}
+    # Batch ancestor checks: branches containing HEAD are stacked on this one;
+    # branches merged into HEAD are ancestors this branch is stacked on.
+    contains_head = set(_lines(_git(["for-each-ref", "--contains=HEAD",
+                                     "--format=%(refname:short)", "refs/heads"], cwd)))
+    merged_head = set(_lines(_git(["for-each-ref", "--merged=HEAD",
+                                   "--format=%(refname:short)", "refs/heads"], cwd)))
     out = {}
     for row in refs:
-        name, _, sha = row.rpartition(" ")
-        if name in (current, base) or sha in (head, fork, base_sha):
+        parts = row.split("\t", 2)
+        if len(parts) != 3:
             continue
-        if (_git(["merge-base", base, sha], cwd) or "").strip() != fork:
+        marker, name, sha = parts
+        if marker == "*" or name == base or sha in (head, fork, base_sha):
             continue
-        # A branch stacked on this one carries these files because it contains them.
-        if _git(["merge-base", "--is-ancestor", "HEAD", sha], cwd) is not None:
+        if name in contains_head:
+            continue
+        if base_sha != fork and (_git(["merge-base", base, sha], cwd) or "").strip() != fork:
             continue
         files = _lines(_git(["diff", "--name-only", f"{fork}..{sha}"], cwd))
         if files:
-            out[name] = (sha, set(files))
+            out[name] = (sha, set(files), name in merged_head)
     return out
 
 
@@ -173,8 +184,7 @@ def analyse(cwd, base=None, scope=None, body=None):
                                         f"({', '.join(spread)}) with no declared scope; "
                                         f"split the PR or declare `scope:` in its body"})
 
-    for name, (sha, theirs) in _siblings(cwd, ref, fork).items():
-        stacked = _git(["merge-base", "--is-ancestor", sha, "HEAD"], cwd) is not None
+    for name, (_sha, theirs, stacked) in _siblings(cwd, ref, fork).items():
         hint = (f"this branch contains `{name}`; if the PR is stacked on it, use "
                 f"--base {name}") if stacked else \
             f"the change may belong to `{name}`, not this PR"

@@ -16,7 +16,7 @@ It reports both directions, because drift runs both ways.
 Exit 1 if anything in the diagram has no counterpart in the code.
 Python stdlib only.
 """
-import argparse, json, pathlib, re, sys
+import argparse, json, os, pathlib, re, sys
 
 PARTICIPANT = re.compile(
     r"^\s*(?:actor|participant)\s+(\w+)(?:\s+as\s+(.+?))?\s*$", re.M)
@@ -76,15 +76,25 @@ def strip_comments(text):
 
 def read_code(root):
     files, blob = [], []
-    for p in sorted(pathlib.Path(root).rglob("*")):
-        if any(part in SKIP_DIRS for part in p.parts):
-            continue
-        if p.is_file() and p.suffix in CODE_EXT:
-            try:
-                blob.append(strip_comments(p.read_text(errors="replace")))
-                files.append(p)
-            except OSError:
-                pass
+    root_p = pathlib.Path(root)
+    if root_p.is_file():
+        candidates = [root_p] if root_p.suffix in CODE_EXT else []
+    else:
+        candidates = []
+        for dirpath, dirnames, filenames in os.walk(root_p):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            dp = pathlib.Path(dirpath)
+            for fn in filenames:
+                p = dp / fn
+                if p.suffix in CODE_EXT and p.is_file():
+                    candidates.append(p)
+        candidates.sort()
+    for p in candidates:
+        try:
+            blob.append(strip_comments(p.read_text(errors="replace")))
+            files.append(p)
+        except OSError:
+            pass
     return files, "\n".join(blob)
 
 

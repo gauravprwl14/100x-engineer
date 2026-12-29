@@ -191,9 +191,9 @@ printf '%s\n' 'export function Button() { return <button className="x" /> }' >"$
 printf '%s\n' 'export function Old() { return <button>old</button> }' >"$B/pages/Old.tsx"
 (cd "$B" && git add -A && git commit -qm base)
 expect 1 "without --base an old raw button fails strict" "raw <button> x1 in pages/Old.tsx" components "$B" --strict
-cd "$B"; expect 0 "with --base an untouched old raw button passes" "0 duplicate families and 0 files" components "$B" --strict --base HEAD
+cd "$B" || exit 1; expect 0 "with --base an untouched old raw button passes" "0 duplicate families and 0 files" components "$B" --strict --base HEAD
 printf '%s\n' 'export function New() { return <button>new</button> }' >"$B/pages/New.tsx"
-expect 1 "with --base a new raw button fails" "1 files with raw elements touch" components "$B" --strict --base HEAD; cd "$REPO"
+expect 1 "with --base a new raw button fails" "1 files with raw elements touch" components "$B" --strict --base HEAD; cd "$REPO" || exit 1
 mkdir -p "$TMP/cls/src/node_modules/x" && printf '%s\n' 'export function Button(){return null}' >"$TMP/cls/src/node_modules/x/Button.tsx"
 run components "$TMP/cls/src"; grep -q "DUPLICATE\|^button" "$TMP/out" && bad "node_modules ignored" || ok "node_modules ignored"
 expect 0 "json output parses" "\"families\"" components "$C" --json

@@ -26,7 +26,7 @@ with an unresolvable --base, or when a changed file cannot be read.
 """
 import argparse, bisect, pathlib, re, subprocess, sys
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 MONEY_RX = re.compile(r"\b\w*(price|amount|total|balance|cost|fee|salary)\w*\b", re.I)
 CURRENCY_RX = re.compile(r"\b\w*(currency|ccy|curr_code)\w*\b", re.I)
@@ -77,7 +77,8 @@ def added_line_numbers(path, base):
     rng = [diff_rev(base)]
     out = sh(["git", "diff", "--unified=0"] + rng + path_args(path))
     if not out:
-        return set(range(1, len(read(path).splitlines()) + 1))
+        text = read(path)
+        return set(range(1, len(text.splitlines()) + 1)) if text is not None else set()
     nums = set()
     for m in re.finditer(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", out, re.M):
         start = int(m.group(1))
@@ -89,7 +90,7 @@ def added_line_numbers(path, base):
 def read(path):
     # No fallback: an unreadable changed file is reported by main() as exit 2,
     # never parsed as empty and passed.
-    return pathlib.Path(path).read_text(errors="replace")
+    return read_bounded(path, "schema_check")
 
 
 def any_added(spans, added_set):
@@ -107,7 +108,10 @@ def is_js_migration(path):
 def is_schema_file(path):
     if path.endswith((".sql", ".prisma", ".py")) or is_js_migration(path):
         return True
-    return path.endswith(JS_EXTS) and "@Entity" in read(path)
+    if not path.endswith(JS_EXTS):
+        return False
+    text = read(path)
+    return text is not None and "@Entity" in text
 
 
 # ---------------- structural parsing helpers ----------------
@@ -267,6 +271,8 @@ def alter_action_facts(base, table, existing, action, postgres):
 
 def extract_sql_facts(path, added_set, text=None):
     text = read(path) if text is None else text
+    if text is None:
+        return []
     facts = []
     postgres = not NON_PG_RX.search(text)
     # A table created in this same file is empty when the rest of the file runs,
@@ -560,12 +566,15 @@ def js_migration_sql(src):
 
 
 def extract_js_migration_facts(path, added_set):
-    return extract_sql_facts(path, added_set, js_migration_sql(read(path)))
+    src = read(path)
+    if src is None:
+        return []
+    return extract_sql_facts(path, added_set, js_migration_sql(src))
 
 
 def extract_typeorm_entity_facts(path, added_set):
     src = read(path)
-    if "@Entity" not in src:
+    if src is None or "@Entity" not in src:
         return []
     inert = js_inert_ranges(src)
     starts = [a for a, _ in inert]
@@ -601,6 +610,8 @@ def extract_typeorm_entity_facts(path, added_set):
 
 def extract_prisma_facts(path, added_set):
     text = read(path)
+    if text is None:
+        return []
     facts = []
     for mm in re.finditer(r"model\s+(\w+)\s*\{([^}]*)\}", text, re.S):
         model = mm.group(1)
@@ -702,6 +713,8 @@ def logical_lines(text):
 
 def extract_orm_facts(path, added_set):
     text = read(path)
+    if text is None:
+        return []
     if "models.Model" not in text and "Column(" not in text and "declarative_base" not in text \
        and ") as Base" not in text and "Base):" not in text and "(Base)" not in text:
         return []

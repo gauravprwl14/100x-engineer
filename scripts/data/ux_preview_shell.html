@@ -40,7 +40,8 @@ h1{font-size:1.25rem;margin:0}
 aside{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 16px}
 aside h2{font-size:1rem;margin:0 0 8px}
 #notes{margin:0;padding:0;list-style:none;display:grid;gap:10px}
-#notes li{display:grid;grid-template-columns:28px 1fr;gap:8px;font-size:.92rem}
+#notes li{display:grid;grid-template-columns:28px 1fr;gap:8px;font-size:.92rem;padding:4px 6px;border-radius:6px;transition:background-color .2s,outline-color .2s}
+#notes li.is-active{background:color-mix(in srgb,var(--accent) 12%,transparent);outline:2px solid var(--accent)}
 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:.8rem;font-weight:700}
 .n.before{background:var(--bad)}.n.after{background:var(--good)}
 #notes li.empty-note{display:block;color:var(--muted);font-size:.9rem}
@@ -135,23 +136,39 @@ root.addEventListener("click",function(e){
   else{var o=t.closest("[data-drawer]");if(o)o.hidden=true}
   drawPins();
 });
+function highlightNote(num){
+  var ol=$("notes");if(!ol)return;
+  ol.querySelectorAll("li.is-active").forEach(function(x){x.classList.remove("is-active")});
+  var li=ol.querySelector('li[data-pin="'+CSS.escape(String(num))+'"]');
+  if(!li)return;
+  li.classList.add("is-active");
+  if(li.scrollIntoView)li.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
 function drawPins(){
   root.querySelectorAll(".pin").forEach(function(n){n.remove()});
   if(!st.pins)return;
   var s=screen(),box=root.querySelector(".m-root");if(!box)return;
   var br=box.getBoundingClientRect(),n=0;
+  var maxX=Math.max(14,br.width-14),maxY=Math.max(14,br.height-14);
   (s.pins||[]).forEach(function(p){
     if(p.side!==st.view)return;n++;
     if(st.view==="after"&&st.state!=="default")return;
     var el=root.querySelector('[data-pin="'+CSS.escape(p.target)+'"]');if(!el||el.offsetParent===null&&!el.getClientRects().length)return;
-    var r=el.getBoundingClientRect(),b=btn(String(n),{"aria-label":"Annotation "+n+": "+p.note,title:p.note});
-    b.className="pin "+p.side;b.style.left=(r.right-br.left)+"px";b.style.top=(r.top-br.top)+"px";box.appendChild(b)});
+    var r=el.getBoundingClientRect(),num=n,b=btn(String(num),{"aria-label":"Annotation "+num+": "+p.note,title:p.note,"data-pin-index":String(num)});
+    var left=Math.max(14,Math.min(maxX,r.right-br.left)),top=Math.max(14,Math.min(maxY,r.top-br.top));
+    b.className="pin "+p.side;b.style.left=left+"px";b.style.top=top+"px";
+    b.addEventListener("click",function(e){e.stopPropagation();highlightNote(num)});
+    b.addEventListener("focus",function(){highlightNote(num)});
+    box.appendChild(b)});
 }
 function notes(){
   var s=screen(),ol=$("notes");ol.textContent="";var n=0;
+  if(st.pins&&st.view==="after"&&st.state!=="default"){
+    var li=document.createElement("li");li.className="empty-note";li.textContent="Pins apply to Default state only.";ol.appendChild(li);return}
   (s.pins||[]).forEach(function(p){
     if(p.side!==st.view||!st.pins)return;n++;
     var li=document.createElement("li"),b=document.createElement("span"),t=document.createElement("span");
+    li.setAttribute("data-pin",String(n));
     b.className="n "+p.side;b.textContent=String(n);t.textContent=p.note;li.appendChild(b);li.appendChild(t);ol.appendChild(li)});
   if(!n){var li=document.createElement("li");li.className="empty-note";li.textContent=st.pins?"No annotations on this version.":"Annotation pins are off.";ol.appendChild(li)}
 }
@@ -178,7 +195,12 @@ function render(){
   initInteractive();
   document.querySelectorAll("#screenTabs .tab").forEach(function(b){var on=b.getAttribute("data-screen")===st.screen;b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1});
   document.querySelectorAll("#viewSeg button").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-view")===st.view?"true":"false")});
-  document.querySelectorAll("#stateSeg button").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-state")===st.state&&st.view==="after"?"true":"false");b.disabled=st.view==="before"});
+  document.querySelectorAll("#stateSeg button").forEach(function(b){
+    var isBefore=st.view==="before";
+    b.setAttribute("aria-pressed",b.getAttribute("data-state")===st.state&&!isBefore?"true":"false");
+    b.disabled=isBefore;
+    if(isBefore)b.setAttribute("title","Before captures the shipping default state");
+    else b.removeAttribute("title")});
   $("frame").setAttribute("data-view",st.view);
   $("frameLabel").textContent=st.view==="before"?"Before: the screen as it ships today":"After: proposed";
   $("stateLabel").textContent=st.view==="before"?"":"State: "+st.state;

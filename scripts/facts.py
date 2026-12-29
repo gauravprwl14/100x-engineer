@@ -347,12 +347,14 @@ def check_result(check, root):
     base = pathlib.Path(root).resolve()
     looked = 0
     for path in base.glob(check["glob"]):
+        if ".git" in path.relative_to(base).parts:
+            continue
+        real = path.resolve()
+        if base not in real.parents or not real.is_file():
+            continue
         looked += 1
         if looked > CHECK_MAX_FILES:
             return None
-        real = path.resolve()
-        if ".git" in path.relative_to(base).parts or base not in real.parents or not real.is_file():
-            continue
         try:
             if real.stat().st_size > CHECK_MAX_BYTES:
                 continue
@@ -671,7 +673,7 @@ def non_negative(value):
 def parse_args(argv):
     parser = argparse.ArgumentParser(prog="facts", description="Lasting facts about this project.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    add = sub.add_parser("add")
+    add = sub.add_parser("add", help="record or reinforce a project fact")
     add.add_argument("text")
     add.add_argument("--source", choices=("agent", "user"), default="agent")
     add.add_argument("--paths", action="append", default=[], metavar="GLOB")
@@ -681,22 +683,22 @@ def parse_args(argv):
     add.add_argument("--check-glob")
     add.add_argument("--check-text")
     add.add_argument("--check-expect", choices=("present", "absent"), default="present")
-    lst = sub.add_parser("list")
+    lst = sub.add_parser("list", help="list active (or all) stored facts")
     lst.add_argument("--all", action="store_true")
     lst.add_argument("--json", action="store_true")
-    rel = sub.add_parser("relevant")
+    rel = sub.add_parser("relevant", help="find facts matching a prompt or text")
     rel.add_argument("text")
     rel.add_argument("--limit", type=non_negative, default=DEFAULT_LIMIT)
     rel.add_argument("--budget", type=non_negative, default=DEFAULT_BUDGET)
     rel.add_argument("--json", action="store_true")
-    sub.add_parser("sweep")
-    forget = sub.add_parser("forget")
+    sub.add_parser("sweep", help="retire stale, failing or over-cap facts")
+    forget = sub.add_parser("forget", help="retire an active fact by id")
     forget.add_argument("id")
     forget.add_argument("--source", choices=("agent", "user"), default="agent")
     forget.add_argument("--reason")
-    log = sub.add_parser("log")
+    log = sub.add_parser("log", help="show recent fact store decisions")
     log.add_argument("--limit", type=non_negative, default=DEFAULT_LOG_LIMIT)
-    sub.add_parser("where")
+    sub.add_parser("where", help="print the project key and store path")
     return parser, parser.parse_args(argv)
 
 

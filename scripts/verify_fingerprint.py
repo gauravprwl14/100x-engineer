@@ -10,7 +10,7 @@ means the receipt describes the current content. Exits 1 outside a git repositor
 import pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "hooks"))
-from verify_fingerprint import fingerprint
+from _verify_fingerprint import fingerprint
 
 if __name__ == "__main__":
     if any(a in ("-h", "--help") for a in sys.argv[1:]):

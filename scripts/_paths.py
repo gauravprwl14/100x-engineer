@@ -165,7 +165,7 @@ def feature_dir(feature, repo=None):
     reports/ live. A name with a path separator or a leading dot is refused (exit 2):
     it is joined onto a write path."""
     if not isinstance(feature, str) or not FEATURE_NAME.match(feature) \
-            or ".." in feature.split("."):
+            or ".." in feature:
         _fail(f"feature name {feature!r} must be letters, digits, '.', '_' or '-', "
               f"starting with a letter or digit")
     records, _ = resolve(repo)
@@ -234,24 +234,28 @@ def safe_write_text(path, text, repo, origin="write"):
     directory and is renamed over the target; rename replaces a symlink rather than
     writing through it, so a planted link at the destination cannot redirect the bytes.
     """
-    real = contained(path, repo, origin)
-    contained(real.parent, repo, origin)
-    real.parent.mkdir(parents=True, exist_ok=True)
-    contained(real.parent, repo, origin)
-    tmp = real.parent / f".{real.name}.{os.getpid()}.tmp"
+    target = pathlib.Path(path)
+    if not target.is_absolute():
+        target = pathlib.Path(repo) / target
+    contained(target, repo, origin)
+    parent = contained(target.parent, repo, origin)
+    parent.mkdir(parents=True, exist_ok=True)
+    parent = contained(target.parent, repo, origin)
+    dest = parent / target.name
+    tmp = parent / f".{target.name}.{os.getpid()}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
                  0o644)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
-        os.replace(tmp, real)
+        os.replace(tmp, dest)
     except BaseException:
         try:
             os.unlink(tmp)
         except OSError:  # fail-open: cleanup of our own temp file; the original error is re-raised below
             pass
         raise
-    return real
+    return dest
 
 
 def show(path, repo):

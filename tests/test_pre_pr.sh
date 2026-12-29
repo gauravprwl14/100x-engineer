@@ -143,6 +143,27 @@ out="$(hook "$H" "cd $H && gh pr create --title x")"; [ "$(printf '%s' "$out" | 
 out="$(hook "$TMP" "cd $H && gh pr create --title x")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "the repo is found from the cd, not the payload cwd" || bad "cd target ignored"
 out="$(hook "$H" "env FOO=1 gh pr create --fill")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "env-wrapped gh pr create is denied" || bad "env wrapper not denied"
 out="$(hook "$H" "bash -c 'gh pr create --fill'")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "bash -c gh pr create is denied" || bad "bash -c not denied"
+out="$(hook "$H" "echo 'gh pr create --title x' | bash")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "piped-to-bash gh pr create is denied" || bad "piped-to-bash bypass: $out"
+out="$(hook "$H" '$(echo gh) pr create --title x')"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "command-substituted gh pr create is denied" || bad "cmdsub bypass: $out"
+out="$(hook "$H" "bash <(echo 'gh pr create --title x')")"; [ "$(printf '%s' "$out" | decision)" = deny ] && ok "process-substituted gh pr create is denied" || bad "procsub bypass: $out"
+out="$(hook "$H" "gh pr create --title x")"
+python3 -c 'import json,sys; m=json.loads(sys.argv[1]).get("systemMessage",""); assert m.startswith("Pre-PR gate: blocked") and "pre-PR check required" in m and "100x pre_pr record" in m, m' "$out" \
+  && ok "Pre-PR gate systemMessage carries prefix, cause, and recovery command" || bad "Pre-PR systemMessage: $out"
+python3 - "$ROOT" "$H" <<'PY' && ok "Verification gate systemMessage carries prefix, cause, and recovery command" || bad "Verification gate systemMessage"
+import json, pathlib, sys
+root, repo = sys.argv[1], sys.argv[2]
+sys.path.insert(0, str(pathlib.Path(root) / "hooks"))
+import require_verification as rv
+p = pathlib.Path(repo) / ".claude" / "verification-policy.json"
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text('{"required_checks":{"test":"true"}}\n')
+try:
+    out = rv.decide("git commit -m test", repo)
+finally:
+    p.unlink()
+msg = out.get("systemMessage", "")
+assert msg.startswith("Verification gate: blocked") and "no verification receipt" in msg and "100x verified --name test" in msg, msg
+PY
 for c in "gh pr view 3" "gh pr list" "git commit -m x" "git push origin feat" "gh pr merge 3" "echo gh pr create" "gh issue create --title x"; do
   out="$(hook "$H" "$c")"; [ "$(printf '%s' "$out" | decision)" = none ] && ok "silent for: $c" || bad "acted on: $c => $out"
 done

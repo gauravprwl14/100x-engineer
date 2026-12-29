@@ -396,7 +396,7 @@ def cmd_lint(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("show")
+    s = sub.add_parser("show", help="list baseline items for work type, tier and risk")
     s.add_argument("--work", default="", help="comma-separated work types; "
                    "omit for cross-cutting items only")
     s.add_argument("--tier", required=True, help="|".join(TIER_ORDER))
@@ -405,7 +405,7 @@ def main():
                    "items whose `when_any` names kinds")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_show)
-    li = sub.add_parser("lint")
+    li = sub.add_parser("lint", help="validate baseline.json schema and id retention")
     li.add_argument("--file", default=None, help="lint another baseline file")
     li.add_argument("--against", default=None,
                     help="committed revision of scripts/data/baseline.json whose ids must "

@@ -11,7 +11,7 @@ load only the reviewer for the frameworks actually present.
     stack_audit.py [path]
 Exit 1 if a layer marked REQUIRED for the detected stack is missing.
 """
-import json, re, sys, pathlib, argparse
+import json, os, re, sys, pathlib, argparse
 
 # (layer, REQUIRED?, detection globs/files, content regex or None, corpus note)
 PY = [
@@ -232,14 +232,36 @@ def main():
             probe = probe.parent
 
     stacks = []
-    def has_ext(ext, limit=4000):
+    walk_skip = {".git", "node_modules", ".venv", "venv", "dist", "build"}
+    seen_names = set()
+    seen_exts = set()
+    go_test_files = []
+    scanned = False
+
+    def _scan(limit=4000):
+        nonlocal scanned
+        if scanned:
+            return
+        scanned = True
         n = 0
-        for q in root.rglob(f"*{ext}"):
-            if any(part in {".git", "node_modules", ".venv", "venv", "dist", "build"}
-                   for part in q.parts):
-                continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in walk_skip]
+            for fn in filenames:
+                n += 1
+                seen_names.add(fn)
+                _, dot_ext = os.path.splitext(fn)
+                if dot_ext:
+                    seen_exts.add(dot_ext)
+                if fn.endswith("_test.go"):
+                    go_test_files.append(pathlib.Path(dirpath) / fn)
+                if n >= limit:
+                    return
+
+    def has_ext(ext, limit=4000):
+        _scan(limit)
+        if ext in seen_exts or ext in seen_names:
             return True
-        return False
+        return any(fn.endswith(ext) for fn in seen_names)
     if (root / "pyproject.toml").exists() or (root / "setup.py").exists() or has_ext(".py"):
         stacks.append(("Python", PY))
     if (root / "package.json").exists():
@@ -267,8 +289,9 @@ def main():
 
     # counts that need a filesystem sweep rather than a config file
     if any(s[0] == "Go" for s in stacks):
-        fz = len(list(root.rglob("*_test.go")))
-        fuzz = sum(1 for p in root.rglob("*_test.go")
+        _scan()
+        fz = len(go_test_files)
+        fuzz = sum(1 for p in go_test_files
                    if re.search(r"^func Fuzz", p.read_text(errors="replace"), re.M))
         print(f"\n  go test files: {fz}   fuzz targets: {fuzz}")
 

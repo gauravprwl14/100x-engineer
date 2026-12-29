@@ -22,9 +22,9 @@ Advisory: dto-spread-into-orm, nest-controller-no-guard.
 Test and fixture paths are skipped. Exit 1 on a blocking finding (any finding
 under --strict); exit 2 outside a git repository or with an unresolvable --base.
 """
-import argparse, math, re, subprocess, sys, pathlib, collections
+import argparse, math, re, subprocess, sys, collections
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 CODE_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".py")
 SKIP_RX = re.compile(
@@ -51,11 +51,6 @@ def sh(args):
     return r.stdout if r.returncode == 0 else ""
 
 
-def changed(base):
-    added, mod = changed_files(base, "appsec_check")
-    return [f for f in added + mod if not SKIP_RX.search(f)]
-
-
 def touched_lines(path, base):
     rng = [diff_rev(base)]
     out = sh(["git", "diff", "--unified=0"] + rng + path_args(path))
@@ -77,10 +72,7 @@ def overlaps(touched, ln):
 
 
 def read(path):
-    try:
-        return pathlib.Path(path).read_text(errors="replace")
-    except (OSError, UnicodeDecodeError):
-        return None
+    return read_bounded(path, "appsec_check")
 
 
 def line_of(text, idx):
@@ -414,9 +406,10 @@ def main():
         return 2
     if enter_git_root("appsec_check", args.base) is None:
         return 2
-    files = changed(args.base)
-    if unreadable(files, "appsec_check"):
+    added, mod = changed_files(args.base, "appsec_check")
+    if unreadable(added + mod, "appsec_check"):
         return 2
+    files = [f for f in added + mod if not SKIP_RX.search(f)]
     if not files:
         print("appsec_check: no changes to inspect")
         return 0
@@ -424,7 +417,12 @@ def main():
     hard = advisory = 0
     for n in names:
         fn, blocking = CHECKS[n]
-        res = fn(files, args.base)
+        try:
+            res = fn(files, args.base)
+        except OSError as e:
+            print(f"appsec_check: cannot read {e.filename}: {e.strerror or e} -- nothing was "
+                  f"checked.", file=sys.stderr)
+            return 2
         if not res:
             continue
         print(f"\n[{'FAIL' if blocking else 'ADVISORY'}] {n}")

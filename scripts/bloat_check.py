@@ -12,9 +12,9 @@ so it is runnable on a large existing codebase.
 
 Exit 1 if any enabled check finds a violation.
 """
-import argparse, ast, io, os, re, subprocess, sys, pathlib, collections, tokenize
+import argparse, ast, io, os, re, subprocess, sys, collections, tokenize
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 CODE_EXT = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".go", ".rs", ".java", ".kt", ".swift"}
 TEST_RX = re.compile(r"(^|/)(tests?|__tests__|spec)/|[._](test|spec)\.[a-z]+$|_test\.(go|py)$|^test_", re.I)
@@ -40,14 +40,16 @@ def changed(base):
     return changed_files(base, "bloat_check")
 
 
+def read(path):
+    return read_bounded(path, "bloat_check")
+
+
 def added_lines(path, base):
     rng = [diff_rev(base)]
     out = sh(["git", "diff", "--unified=0"] + rng + path_args(path))
     if not out:
-        try:
-            return pathlib.Path(path).read_text(errors="replace").splitlines()
-        except OSError:
-            return []
+        text = read(path)
+        return text.splitlines() if text is not None else []
     return [l[1:] for l in out.splitlines() if l.startswith("+") and not l.startswith("+++")]
 
 
@@ -137,9 +139,8 @@ def check_assertionless(added, mod, base):
     for p in added + mod:
         if not TEST_RX.search(p) or not p.endswith(tuple(CODE_EXT)):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         src = strip_py_comments(src) if p.endswith(".py") else strip_c_comments(src)
         if p.endswith(".py"):
@@ -246,9 +247,8 @@ def check_single_use_abstraction(added, mod, base):
     for p in added:
         if not p.endswith((".ts", ".tsx", ".py", ".go")):
             continue
-        try:
-            src = pathlib.Path(p).read_text(errors="replace")
-        except OSError:
+        src = read(p)
+        if src is None:
             continue
         names = re.findall(r"^\s*(?:export\s+)?(?:interface|type)\s+(\w+)", src, re.M)
         names += re.findall(r"^\s*class\s+(\w+)\s*\(\s*(?:ABC|Protocol)\s*\)", src, re.M)
@@ -350,6 +350,10 @@ def main():
     for n in names:
         try:
             res = CHECKS[n](added, mod, a.base)
+        except OSError as e:
+            print(f"bloat_check: cannot read {e.filename}: {e.strerror or e} -- nothing was "
+                  f"checked.", file=sys.stderr)
+            return 2
         except Exception as e:
             print(f"  ! {n} errored: {type(e).__name__}: {e}", file=sys.stderr)
             hard += 1

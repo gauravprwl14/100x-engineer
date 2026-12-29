@@ -7,7 +7,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; trap 'rm -rf "$TMP" "$OUT"' EXIT
 TC="$ROOT/scripts/test_design_check.py"
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src tests
 printf 'def add(a, b):\n    return a + b\n' > src/core.py
 printf 'from src.core import add\ndef test_add_returns_sum():\n    assert add(1, 2) == 3\n' > tests/test_core.py
@@ -148,6 +148,27 @@ nothas "test_core.py"
 git checkout -q -- src/core.py
 rm -f src/pad_*.py
 reset_diff
+
+### --- NUMERIC_ARG_RX ReDoS regression guard ---
+python3 - "$ROOT/scripts" <<'PY' >$OUT/tdc.out 2>&1
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import test_design_check as tdc
+
+assert tdc.NUMERIC_ARG_RX.search("clamp(5)")
+assert tdc.NUMERIC_ARG_RX.search("foo(a, b, -3.5)")
+assert not tdc.NUMERIC_ARG_RX.search("foo(a, b, x)")
+
+for n in (24, 30):
+    s = "(" + "a," * n + "x"
+    t0 = time.perf_counter()
+    m = tdc.NUMERIC_ARG_RX.search(s)
+    dt = time.perf_counter() - t0
+    assert m is None, f"unexpected match for n={n}"
+    assert dt < 0.2, f"ReDoS regression: n={n} took {dt:.3f}s"
+PY
+if [ $? -eq 0 ]; then PASS=$((PASS+1)); printf '  ok   %-55s\n' "NUMERIC_ARG_RX has no ReDoS backtracking (n=24,30 < 0.2s)"
+else FAIL=$((FAIL+1)); printf '  FAIL %-55s\n' "NUMERIC_ARG_RX ReDoS guard"; sed 's/^/       /' $OUT/tdc.out; fi
 
 echo
 echo "test_design_check: $PASS passed, $FAIL failed"
