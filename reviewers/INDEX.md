@@ -17,7 +17,7 @@
 | [react-native-expo.md](react-native-expo.md) | React Native + Expo reviewer | `package.json` depends on `react-native` or `expo`; an `app.json`/`app.config.js` with an | 95 |
 | [_code-craft.md](_code-craft.md) | Code-craft shapes | A before/after reference for `skills/code-craft/SKILL.md`. Each shape is a | 395 |
 | [_diagram-levels.md](_diagram-levels.md) | The three detail levels | One page, one flow, three drawings, so the difference is visible instead of | 177 |
-| [_engineer-standards.md](_engineer-standards.md) | Engineer standards card | Read while writing, not after. Each line is a rule a reviewer will check; the skill named in | 34 |
+| [_engineer-standards.md](_engineer-standards.md) | Engineer standards card | Read while writing, not after. Each line is a rule a reviewer will check; the skill named in | 39 |
 | [_evidence-labels.md](_evidence-labels.md) | Evidence labels | A shared vocabulary for marking where a statement came from. Used by | 67 |
 | [_frontend-layers.md](_frontend-layers.md) | Frontend layers: the same component, badly layered then correctly layered | A before/after reference for `skills/frontend-architecture/SKILL.md`. Same | 211 |
 | [_latency-numbers.md](_latency-numbers.md) | Latency numbers every engineer should reason from | The back-of-envelope table every senior engineer has half-memorized. It exists so | 121 |

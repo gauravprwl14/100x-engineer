@@ -170,8 +170,11 @@ def agent_sent(row, skip_prefixes, text):
             or bool(AGENT_MARKER.search(text)) or text.startswith(skip_prefixes))
 
 
-def iter_typed_sentences(path, skip_prefixes=()):
-    """Yield (timestamp, cwd, sentence) for each 5-40 word sentence a person typed."""
+def iter_typed_rows(path, skip_prefixes=()):
+    """Yield (timestamp, cwd, text) for each user turn a person typed (not tools, not agents).
+
+    Shared by this miner and `design_taste log mine`, so both skip the same rows.
+    """
     try:
         handle = path.open(encoding="utf-8", errors="replace")
     except OSError:
@@ -190,13 +193,19 @@ def iter_typed_sentences(path, skip_prefixes=()):
                 continue
             stamp, cwd = row.get("timestamp"), row.get("cwd")
             text = extract_typed_text(row.get("message"), ())
-            if agent_sent(row, skip_prefixes, text):
+            if not text or agent_sent(row, skip_prefixes, text):
                 continue
-            for sentence in SENTENCE_BREAK.split(text):
-                words = sentence.split()
-                if MIN_WORDS <= len(words) <= MAX_WORDS:
-                    yield (stamp if isinstance(stamp, str) else "",
-                           cwd if isinstance(cwd, str) else "", " ".join(words))
+            yield (stamp if isinstance(stamp, str) else "",
+                   cwd if isinstance(cwd, str) else "", text)
+
+
+def iter_typed_sentences(path, skip_prefixes=()):
+    """Yield (timestamp, cwd, sentence) for each 5-40 word sentence a person typed."""
+    for stamp, cwd, text in iter_typed_rows(path, skip_prefixes):
+        for sentence in SENTENCE_BREAK.split(text):
+            words = sentence.split()
+            if MIN_WORDS <= len(words) <= MAX_WORDS:
+                yield stamp, cwd, " ".join(words)
 
 
 def gather_sentences(roots, since, skip_prefixes=()):

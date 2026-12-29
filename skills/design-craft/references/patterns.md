@@ -64,7 +64,7 @@ In the 20-template audit, **0/20** used purple/indigo AI gradients; **11/18** me
 
 Before writing screens on a greenfield site or redesign, lock a **1-page decision sheet** (`SOURCE: original`, validated in `research/38-findings-anti-slop-design-corpus.md`):
 
-1. **Parse the brief (`<=6` lines):** audience, primary visitor job (`buy | book | try | subscribe | hire | read`), tone (`1–5`), real content/assets on hand, hard constraints.
+1. **Parse the brief (`<=6` lines):** the `100x design_taste brief new <file>` brief (user, frequency, one job, worst mistake, data extremes, success signal, references) is this step; add the tone (`1–5`), real content/assets on hand and hard constraints it does not hold. On a landing page, the job is the primary visitor job (`buy | book | try | subscribe | hire | read`).
 2. **Lock 8 explicit decisions:** `Theme DNA` (`100x design_theme deal`) · `Scrim/Gradient recipe` · `Type pairing` · `Journey blueprint` · `Components + data shapes` · `Motion budget + subtraction rules` · `Imagery/icon family` · `Copy fact sheet`.
 3. **Pass all 3 originality checks:**
    - **Max-1-system rule:** Borrow at most **one** major system (palette, type pairing, or layout rhythm) from any single reference; combine from independent sources.
