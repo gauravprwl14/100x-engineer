@@ -37,7 +37,7 @@
 | 2 while writing | [ui-guardrail](ui-guardrail/SKILL.md) | Frontend UI task guardrail, before and after writing a page, screen, form, modal or flow: read the design contract, reuse existing components, name on | 184 |
 | 2 while writing | [web-vitals](web-vitals/SKILL.md) | Core Web Vitals — LCP, INP, CLS: hero images, web fonts, client JS and hydration, use client boundaries, lab vs field data. Not for backend latency (→ | 209 |
 | 3 before shipping | [diff-review](diff-review/SKILL.md) | Review a diff, PR or pull request — your own changes before you push, or a teammate's or agent's before you approve: authz gaps, races, speculative ab | 197 |
-| 3 before shipping | [pr-description](pr-description/SKILL.md) | PR description, pull request body, commit message or review reply: reason and intent first, summary table, root cause, a diagram when logic changes, b | 213 |
+| 3 before shipping | [pr-description](pr-description/SKILL.md) | PR description, pull request body, commit message or review reply: reason and intent first, summary table, root cause, a diagram when logic changes, b | 214 |
 | 3 before shipping | [pr-review](pr-review/SKILL.md) | PR comments to post on GitHub or GitHub Enterprise: a PR URL becomes SHA-pinned, paste-ready comments and questions you adjust, then post as a draft o | 201 |
 | 3 before shipping | [recheck](recheck/SKILL.md) | Re-check, double-check or "are you sure" on Claude's own just-given answer or edit in this session: assume a mistake, name 3 likely faults, verify eac | 140 |
 | 3 before shipping | [release-rollout](release-rollout/SKILL.md) | Production deploy, rollout or release: feature flags, kill switches, canary, roll out gradually, rollback plan and triggers, migration ordering, smoke | 156 |

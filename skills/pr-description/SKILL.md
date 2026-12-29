@@ -3,7 +3,7 @@ name: pr-description
 description: >
   PR description, pull request body, commit message or review reply: reason and intent first,
   summary table, root cause, a diagram when logic changes, before/after images for UI, a
-  playful "Try it as a user" walkthrough, real output under Verified, no process noise. Not for reviewing a PR (→ pr-review).
+  "Try it as a user" walkthrough, real output under Verified, no process noise. Not for reviewing a PR (→ pr-review).
 ---
 
 # PR description
@@ -55,7 +55,7 @@ You are Maya, a manager who sends a lot of invites and clicks too fast.
 
 ## Verified
 `pnpm vitest run InviteForm` → 6 tests passed.
-**Not verified:** a request slower than 10 s, the button stays disabled and no test covers it.
+**Not verified:** the Slow 3G step above, and a request slower than 10 s: the button stays disabled, no test.
 ```
 
 Four headings is the most a PR under 100 diff lines keeps (`heading-overload`), so Not verified
@@ -84,8 +84,9 @@ GitHub's PR editor; `100x pr_images` never uploads, calls `gh` or touches the ne
    team's template broke the team's reading habit.
 
 2. The body is at most max(2500, 12 × diff lines) chars; image lines are not counted. Under
-   100 diff lines it is short: Summary, Verified and Not verified, plus Before / after for a
-   visible UI change, and nothing else. Cut process notes, history and restated diff first.
+   100 diff lines it is short: Summary (with its Intent line) and Verified, with Not verified as
+   a bold line. A visible UI change adds Before / after and Try it as a user, four headings at
+   most, and nothing else. Cut process notes, history and restated diff first.
    *Enforced by:* `100x prose_check --kind pr --diff-lines N` (`body-budget`, `history-section`)
    `SOURCE: original (private-repo PR communication survey: 120 human PRs, 251 inline review comments)`: best bodies ran a median 812 chars for
    315 diff lines, worst ones 4,420 chars for 107.

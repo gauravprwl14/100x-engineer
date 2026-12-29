@@ -36,9 +36,9 @@ IMAGE_LINE_RX = re.compile(r"<img\b|!\[[^\]]*\]\(")   # image lines carry long U
 # A visible change shows its Before / after (docs/WRITING.md); GitHub's drag-and-drop writes
 # either an <img> tag or a bare user-attachments URL.
 IMAGE_RX = re.compile(IMAGE_LINE_RX.pattern + r"|https://github\.com/user-attachments/assets/", re.I)
-NO_UI_RX = re.compile(r"\bno (visible )?UI change", re.I)
+NO_UI_RX = re.compile(r"\bno (visible )?UI change|\bno user-facing change", re.I)
 # A visible change also says how a person tries it (docs/WRITING.md, "Try it as a user").
-TRY_IT_RX = re.compile(r"^\s{0,3}#{1,6}\s+try it\b|\bno user-facing change", re.I | re.M)
+TRY_IT_HEADING_RX = re.compile(r"^\s{0,3}#{1,6}\s+try it\b", re.I)
 # An image the body points at on disk renders as a broken icon on GitHub: no reader can
 # reach the author's machine, and a relative path resolves against nothing.
 MD_IMAGE_TARGET_RX = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]*)")
@@ -398,11 +398,14 @@ def check_narration(doc):
     return out
 
 
+def ui_files(doc):
+    """The changed files that are UI and not tests."""
+    return [f for f in doc.changed_files or [] if UI_FILE_RX.search(f) and not TEST_FILE_RX.search(f)]
+
+
 def check_ui_images(doc):
     """A PR that changes UI files shows Before / after images, or says there is no UI change."""
-    if not doc.changed_files:
-        return []
-    ui = [f for f in doc.changed_files if UI_FILE_RX.search(f) and not TEST_FILE_RX.search(f)]
+    ui = ui_files(doc)
     if not ui or IMAGE_RX.search(doc.text) or NO_UI_RX.search(doc.text):
         return []
     return [flag("ui-without-images", 1, f"{len(ui)} UI file(s) changed (e.g. {ui[0]}) but "
@@ -412,10 +415,9 @@ def check_ui_images(doc):
 def check_ui_try_it(doc):
     """A PR that changes UI files has a "Try it as a user" section, or says there is no
     user-facing change."""
-    if not doc.changed_files:
-        return []
-    ui = [f for f in doc.changed_files if UI_FILE_RX.search(f) and not TEST_FILE_RX.search(f)]
-    if not ui or TRY_IT_RX.search(doc.text) or NO_UI_RX.search(doc.text):
+    ui = ui_files(doc)
+    has_section = any(TRY_IT_HEADING_RX.match(h) for _, h in list_headings(doc))
+    if not ui or has_section or NO_UI_RX.search(doc.text):
         return []
     return [flag("ui-without-try-it", 1, f"{len(ui)} UI file(s) changed (e.g. {ui[0]}) but the "
                  "body has no \"Try it as a user\" section; add one, or write \"No user-facing change\"")]
@@ -482,7 +484,8 @@ def main(argv=None):
                         help="changed lines in the diff; enables body-budget, history and "
                              "heading checks")
     parser.add_argument("--changed-files", default=None,
-                        help="comma-separated paths the PR changes; enables ui-without-images")
+                        help="comma-separated paths the PR changes; enables ui-without-images "
+                             "and ui-without-try-it")
     parser.add_argument("--strict", action="store_true", help="exit 1 when anything is found")
     parser.add_argument("files", nargs="*", default=["-"], help="files to check, or - for stdin")
     args = parser.parse_args(argv)

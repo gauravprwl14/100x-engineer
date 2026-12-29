@@ -176,6 +176,10 @@ assert not rule(body + "\n### try it\n", ["src/Filter.tsx"]), "lower-case, deepe
 assert not rule(body + "\nNo user-facing change.\n", ["src/Filter.tsx"])
 assert not rule(body + "\nNo UI change.\n", ["src/Filter.tsx"])
 assert rule(body + "\nI will try it later.\n", ["src/Filter.tsx"]), "prose mention must not count as the section"
+assert rule(body + "\n```\n## Try it as a user\n```\n", ["src/Filter.tsx"]), "heading inside a code fence counted"
+assert rule(body + "\n<!--\n## Try it as a user\n-->\n", ["src/Filter.tsx"]), "heading inside an HTML comment counted"
+images = lambda text, files: [f for f in check_text(text, "pr", changed_files=files) if f["rule"] == "ui-without-images"]
+assert not images(body + "\nNo user-facing change.\n", ["src/Filter.tsx"]), "rule 13's phrase must also satisfy the image check"
 assert not rule(body, ["src/Filter.test.tsx", "src/__tests__/a.tsx", "e2e/f.spec.ts"])
 assert not rule(body, ["api/filter.py", "README.md"])
 assert not rule(body, None), "no file list must mean no check"
