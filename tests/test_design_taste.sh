@@ -47,6 +47,10 @@ good_brief >good.md
 expect 0 "filled brief passes" "0 errors" brief check good.md
 sed '/^- Job:/d' good.md >b1.md
 expect 1 "missing field fails" "missing field: Job" brief check b1.md
+sed 's/^- Job: .*/- Job: add a todo in under five seconds/' good.md >b2a.md
+expect 0 "a job that mentions a todo passes" "0 errors" brief check b2a.md
+sed 's/^- Job: .*/- Job: TODO/' good.md >b2b.md
+expect 1 "a bare TODO is a placeholder" "placeholder" brief check b2b.md
 sed 's/^- Job: .*/- Job: <the one thing>/' good.md >b2.md
 expect 1 "placeholder field fails" "placeholder" brief check b2.md
 sed 's/^- Frequency: .*/- Frequency: sometimes/' good.md >b3.md
@@ -66,7 +70,10 @@ expect 1 "an unfilled template fails" "placeholder" brief check new.md
 expect 2 "brief new refuses to overwrite" "exists" brief new new.md
 
 echo "taste log"
-expect 0 "log add creates DESIGN.md with the section" "added T1" log add --rule "Long lists: search first, never a wall of chips" --why "too cluttered with many tags" --source "user, 2026-12-28"
+expect 1 "log add refuses without a DESIGN.md (it would hide the default theme)" "design contract first" log add --rule "x y z" --why "w"
+[ ! -e DESIGN.md ] && ok "no DESIGN.md written" || bad "no DESIGN.md written"
+printf '%s\n' '# Design contract' '' 'Tokens live in src/theme.css.' >DESIGN.md
+expect 0 "log add creates the section in an existing DESIGN.md" "added T1" log add --rule "Long lists: search first, never a wall of chips" --why "too cluttered with many tags" --source "user, 2026-12-28"
 grep -q "^## Taste log" DESIGN.md && grep -q "| T1 | Long lists" DESIGN.md && ok "section and row written" || bad "section and row written"
 expect 0 "second rule appends T2" "added T2" log add --rule "Filters stay visible while the list scrolls" --why "filters scrolled away"
 expect 1 "near-duplicate rule refused" "already logged as T1" log add --rule "Long lists: search first, never a wall of chips please" --why "same"
@@ -76,12 +83,19 @@ printf '%s\n' '# Brand' '' '## Colour' '' 'ink #111' '' '## Taste log' '' '| id 
   '| T1 | One primary action per screen | five blue buttons | user |' '| T1 | Sentence-case headings | shouting caps |  |' \
   '| T3 | Show undo after bulk actions |  | user |' '' '## Motion' '' 'ease-out' >"$TMP/D.md"
 expect 1 "check catches a repeated id" "T1: id used twice" log check --design "$TMP/D.md"
+printf '%s\n' '## Taste log' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | One primary action | five buttons | user |' '| T2 | Errors say what to do next | dead end |' >"$TMP/bad.md"
+expect 1 "check catches a row with a missing cell" "line 6: not a" log check --design "$TMP/bad.md"
 expect 1 "check catches an empty why" "T3: empty or placeholder why" log check --design "$TMP/D.md"
 cp "$TMP/D.md" "$REPO/D2.md"
 expect 0 "add into an existing log" "added T4" log add --design D2.md --rule "Errors say what to do next" --why "dead-end error"
 awk '/^## Taste log/{t=1} /^## Motion/{m=NR} t&&/T4/{r=NR} END{exit !(r && r<m)}' D2.md && ok "row lands inside the section, before the next" || bad "row lands inside the section, before the next"
 grep -q "^ease-out" D2.md && ok "other sections kept" || bad "other sections kept"
-mkdir -p "$TMP/nogit"
+printf '%s\n' '# D' '' '## Taste Log' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | One primary action per screen | five buttons | user |' >D3.md
+expect 0 "a '## Taste Log' heading is the same section" "added T2" log add --design D3.md --rule "Errors say what to do next" --why "dead end"
+[ "$(grep -ci '^## taste log' D3.md)" -eq 1 ] && ok "no second section written" || bad "no second section written"
+printf '%s\n' '# D' '' '## Taste log' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | Show the todo count in the header | users lost track | user |' >"$TMP/todo.md"
+expect 0 "a rule that mentions a todo is not a placeholder" "1 rules, 0 problems" log check --design "$TMP/todo.md"
+mkdir -p "$TMP/nogit" && printf '# D\n' >"$TMP/nogit/DESIGN.md"
 (cd "$TMP/nogit" && "$BIN" design_taste log add --rule "x y z" --why "w" >"$TMP/out" 2>&1); [ $? -eq 2 ] && grep -q "not inside a git repository" "$TMP/out" && ok "refuses to write outside a git repo" || bad "refuses to write outside a git repo"
 
 echo "log mine"
@@ -94,21 +108,41 @@ row() { python3 -c 'import json,sys; print(json.dumps({"type":"user","timestamp"
   row 2026-12-23T10:00:00Z "$REPO" "The dashboard works. The API response is too slow"
   row 2026-12-24T10:00:00Z "$REPO" "I didn't like the colour and theme of the landing page"
 } >"$P/s.jsonl"
-expect 0 "mine finds typed rejections" "2 candidate rejections" log mine --project "$REPO" --roots "$TMP/projects"
+expect 0 "mine finds typed rejections" "2 of 2 candidates shown" log mine --project "$REPO" --roots "$TMP/projects"
 grep -q "filters are getting scrolled" "$TMP/out" && grep -q "colour and theme" "$TMP/out" && ok "both rejections shown" || bad "both rejections shown"
 grep -q "Delegated task" "$TMP/out" && bad "relayed agent turn skipped" || ok "relayed agent turn skipped"
 grep -q "API response" "$TMP/out" && bad "noun and cue in different sentences skipped" || ok "noun and cue in different sentences skipped"
-expect 0 "mine --since filters by date" "1 candidate" log mine --project "$REPO" --roots "$TMP/projects" --since 2026-12-24
+expect 0 "mine --since filters by date" "1 of 1 candidates" log mine --project "$REPO" --roots "$TMP/projects" --since 2026-12-24
 Q="$TMP/projects/elsewhere"; mkdir -p "$Q"
 {
   row 2026-12-25T10:00:00Z "$TMP/tooling" "In shopfront, I don't like the layout of the cart page"
   row 2026-12-25T11:00:00Z "$TMP/tooling" "share the draft design first before you build it"
 } >"$Q/shopfront.jsonl"
 { row 2026-12-25T12:00:00Z "$TMP/tooling" "I don't like the layout of the billing page"; } >"$Q/other.jsonl"
-expect 0 "a session started elsewhere is skipped by default" "2 candidate" log mine --project "$REPO" --roots "$TMP/projects"
-expect 0 "--mention adds sessions that name the project" "3 candidate" log mine --project "$REPO" --roots "$TMP/projects" --mention shopfront
+expect 0 "a session started elsewhere is skipped by default" "2 of 2 candidates" log mine --project "$REPO" --roots "$TMP/projects"
+expect 0 "--mention adds sessions that name the project" "3 of 3 candidates" log mine --project "$REPO" --roots "$TMP/projects" --mention shopfront
 grep -q "cart page.*(named)" "$TMP/out" && ok "a mention match is marked (named)" || bad "a mention match is marked (named)"
 grep -q "billing page" "$TMP/out" && bad "a session that never names the project stays out" || ok "a session that never names the project stays out"
+meta() { python3 -c 'import json,sys; print(json.dumps({"type":"user","isMeta":True,"timestamp":sys.argv[1],"cwd":sys.argv[2],"message":{"role":"user","content":sys.argv[3]}}))' "$@"; }
+M="$TMP/projects/listing"; mkdir -p "$M"
+{ meta 2026-12-26T09:00:00Z "$TMP/tooling" "Workspace projects: shopfront, billing-app"; row 2026-12-26T10:00:00Z "$TMP/tooling" "I don't like the layout of the invoice page"; } >"$M/s.jsonl"
+run log mine --project "$REPO" --roots "$TMP/projects" --mention shopfront
+grep -q "invoice page" "$TMP/out" && bad "a name only in an injected listing does not count" || ok "a name only in an injected listing does not count"
+asst() { python3 -c 'import json,sys; print(json.dumps({"type":"assistant","timestamp":sys.argv[1],"message":{"role":"assistant","content":[{"type":sys.argv[2],"text":sys.argv[3],"input":{"cmd":sys.argv[3]}}]}}))' "$@"; }
+T="$TMP/projects-tools"; mkdir -p "$T/p"
+{ asst 2026-12-27T09:00:00Z tool_use "ls ~/work/shopfront ~/work/billing"; row 2026-12-27T10:00:00Z "$TMP/tooling" "I don't like the layout of the refund page"; } >"$T/p/tool.jsonl"
+{ asst 2026-12-27T11:00:00Z text "I opened the shopfront checkout to compare."; row 2026-12-27T12:00:00Z "$TMP/tooling" "I don't like the layout of the coupon page"; } >"$T/p/prose.jsonl"
+run log mine --project "$REPO" --roots "$T" --mention shopfront
+grep -q "refund page" "$TMP/out" && bad "a name only in a tool call does not count" || ok "a name only in a tool call does not count"
+grep -q "coupon page.*(named)" "$TMP/out" && ok "a name in the assistant's prose counts" || bad "a name in the assistant's prose counts"
+expect 0 "--limit says how many were cut" "1 of 3 candidates shown .*other 2" log mine --project "$REPO" --roots "$TMP/projects" --mention shopfront --limit 1
+expect 2 "no session folder is an error, not zero candidates" "no session directory found" log mine --project "$REPO" --roots "$TMP/none"
+R="$TMP/projects-red/p"; mkdir -p "$R"
+row 2026-12-26T10:00:00Z "$REPO" "I don't like the header colour, mail me at someone@example.com" >"$R/s.jsonl"
+expect 0 "mine still lists a rejection holding an email" "header colour" log mine --project "$REPO" --roots "$TMP/projects-red"
+grep -q "someone@example.com" "$TMP/out" && bad "the email is redacted" || ok "the email is redacted"
+printf '%s\n' '{"type":"user","timestamp":1735000000,"cwd":"'"$REPO"'","message":{"role":"user","content":"I do not like the layout of this page"}}' >"$R/int.jsonl"
+expect 0 "a numeric timestamp does not crash the miner" "header colour" log mine --project "$REPO" --roots "$TMP/projects-red"
 expect 0 "--loose keeps standards that are not complaints" "draft design first" log mine --project "$REPO" --roots "$TMP/projects" --mention shopfront --loose
 
 echo "components"
@@ -133,6 +167,28 @@ printf '%s\n' 'export function F() { return <form><input type="checkbox" /><inpu
 expect 0 "checkbox, radio and hidden inputs are not raw text inputs" "0 files with raw" components "$TMP/chk" --strict
 printf '%s\n' 'export function G() { return <input type="text" /> }' >"$TMP/chk/pages/G.tsx"
 expect 1 "a raw text input still fails strict" "raw <input> x1 in pages/G.tsx" components "$TMP/chk" --strict
+mkdir -p "$TMP/sys/ui" && printf '%s\n' 'export function Button() { return <button /> }' >"$TMP/sys/ui/Button.tsx"
+printf '%s\n' 'export function IconButton() { return <button /> }' >"$TMP/sys/ui/IconButton.tsx"
+printf '%s\n' 'export function Card() { return null }' >"$TMP/sys/ui/Card.tsx"
+printf '%s\n' 'export function Panel() { return null }' >"$TMP/sys/ui/Panel.tsx"
+printf '%s\n' 'export function Grid() { return null }' >"$TMP/sys/ui/Grid.tsx"
+printf '%s\n' 'export function DataTable() { return null }' >"$TMP/sys/ui/DataTable.tsx"
+expect 0 "Button and IconButton, Card and Panel are not duplicates" "0 defined more than once" components "$TMP/sys" --strict
+mkdir -p "$TMP/shad/components/ui" "$TMP/shad/app"
+printf '%s\n' 'function Button(props) { return <button {...props} /> }' 'const buttonVariants = 1' 'export { Button, buttonVariants }' >"$TMP/shad/components/ui/button.tsx"
+printf '%s\n' 'import { Button } from "@/components/ui/button"' 'export function Page() { return <Button>Go</Button> }' >"$TMP/shad/app/page.tsx"
+expect 0 "a Button exported as export { Button } is the shared button" "Button \(components/ui/button.tsx, 1 uses\)" components "$TMP/shad" --strict
+mkdir -p "$TMP/arrow/ui" "$TMP/arrow/pages" && printf '%s\n' 'export const Input = (p) => <input {...p} />' >"$TMP/arrow/ui/Input.tsx"
+printf '%s\n' 'export function F({set}) { return <input onChange={(e) => set(e.target.checked)} type="checkbox" /> }' >"$TMP/arrow/pages/F.tsx"
+expect 0 "a checkbox with an arrow handler is not a raw text input" "0 files with raw" components "$TMP/arrow" --strict
+B="$TMP/based"; mkdir -p "$B/ui" "$B/pages" && (cd "$B" && git init -q . && git config user.email t@t && git config user.name t)
+printf '%s\n' 'export function Button() { return <button className="x" /> }' >"$B/ui/Button.tsx"
+printf '%s\n' 'export function Old() { return <button>old</button> }' >"$B/pages/Old.tsx"
+(cd "$B" && git add -A && git commit -qm base)
+expect 1 "without --base an old raw button fails strict" "raw <button> x1 in pages/Old.tsx" components "$B" --strict
+(cd "$B" && expect 0 "with --base an untouched old raw button passes" "0 duplicate families and 0 files" components . --strict --base HEAD)
+printf '%s\n' 'export function New() { return <button>new</button> }' >"$B/pages/New.tsx"
+(cd "$B" && expect 1 "with --base a new raw button fails" "1 files with raw elements touch" components . --strict --base HEAD)
 mkdir -p "$TMP/cls/src/node_modules/x" && printf '%s\n' 'export function Button(){return null}' >"$TMP/cls/src/node_modules/x/Button.tsx"
 run components "$TMP/cls/src"; grep -q "DUPLICATE\|^button" "$TMP/out" && bad "node_modules ignored" || ok "node_modules ignored"
 expect 0 "json output parses" "\"families\"" components "$C" --json

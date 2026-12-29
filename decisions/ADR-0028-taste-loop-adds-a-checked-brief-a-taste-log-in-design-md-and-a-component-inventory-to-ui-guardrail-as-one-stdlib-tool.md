@@ -13,7 +13,8 @@
   ],
   "affects": [
     "scripts/design_taste.py",
-    "skills/ui-guardrail/**"
+    "skills/ui-guardrail/**",
+    "skills/design-craft/scripts/theme_deal.py"
   ],
   "commit": "b7fe87b",
   "assumptions": [
@@ -34,8 +35,8 @@
     {
       "id": "A3",
       "claim": "The owner's design rejections are mostly vague ('didn't like the UI', 'very bad design'), so the agent must ask for the cause before a rule can be logged.",
-      "verify": "bin/100x design_taste log mine --project . --limit 1 >/dev/null",
-      "revisit_when": "mined rejections usually already name a cause",
+      "verify": null,
+      "revisit_when": "mined rejections usually already name a cause (checked by hand: read the `log mine --json` items and count those that name a cause)",
       "confidence": "medium"
     }
   ],
@@ -91,6 +92,8 @@ Chosen.
 
 `scripts/design_taste.py` with `brief new|check`, `log add|show|check|mine` and `components`. The taste log is a table inside DESIGN.md so the step that already reads DESIGN.md reads it. ui-guardrail rule 2 and rule 3 now name a command; rule 9 makes the agent ask for the cause of a rejection and log it.
 
+Review of PR 54 tightened four choices. `log add` refuses when there is no DESIGN.md, because a file holding only the log makes `design_theme resolve` drop the default theme; `design_theme init --force` carries an existing Taste log into the new file. `components --strict --base <ref>` fails only on files the change touched, like the sibling checkers, and a duplicate means the same component name in two files (Button and Button2), not two members of a family (Button and IconButton). `log mine --mention` counts a session only when the person typed the name, the assistant's prose names it or it ran in a folder named after it, never tool output or injected listings.
+
 ## Consequences
 
 Easy: a brief and a component check run in under a second, and every logged rule reaches the next UI task through DESIGN.md. Hard: the miner is keyword-based, so it shows candidates, not rules; a person or agent still writes each rule. A DESIGN.md that grows a long log needs pruning by `log check`'s near-duplicate test and by hand.
@@ -102,5 +105,5 @@ Easy: a brief and a component check run in under a second, and every logged rule
 | Three-directions comparison page | agent still offers one design by default | accepted, not in this change | reuse the ux-audit preview shell later |
 | Mobile-native component inventory (SwiftUI, Compose) | the inventory sees only tsx, jsx, vue and svelte | accepted, not planned | add when a native project asks |
 | The miner reads English keywords only | rejections typed in Japanese are missed | accepted | extend the keyword list when needed |
-| Whether the loop improves designs | measured 2026-12-28: +0.75 of 10 over placebo, p = 0.375 over 24 runs, so not shown yet; stored taste (the log) is obeyed by every arm | no | `research/41-findings-taste-loop-bench.md`; rerun with more runs per arm before claiming a gain |
-| Feedback typed outside the project folder | `log mine --mention --loose` finds 26 of 53 known corrections, about 1 useful line in 15 | no | `research/41-findings-taste-loop-bench.md` |
+| Whether the loop improves designs | measured 2026-12-28: +0.75 of 10 over placebo, p = 0.375 over 24 runs, so not shown yet; every arm followed the taste log, but no arm ran without one, so the log's own effect is not measured | no | `research/41-findings-taste-loop-bench.md`; rerun with more runs per arm before claiming a gain |
+| Feedback typed outside the project folder | `log mine --mention --loose` finds 25 of 53 known corrections in 99 candidates, about 1 useful line in 4 | no | `research/41-findings-taste-loop-bench.md` |

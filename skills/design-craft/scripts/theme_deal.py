@@ -409,6 +409,22 @@ def render_design_md(t):
 """
 
 
+TASTE_LOG_HEADING = re.compile(r"^#{2,3}\s*taste log\s*$", re.I | re.M)
+SECTION_START = re.compile(r"^#{1,3}\s", re.M)
+
+
+def taste_log_section(path):
+    """The '## Taste log' section of an existing DESIGN.md (written by `design_taste log add`), or ""."""
+    if path.is_symlink() or not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    start = TASTE_LOG_HEADING.search(text)
+    if not start:
+        return ""
+    nxt = SECTION_START.search(text, start.end())
+    return text[start.start():nxt.start() if nxt else len(text)].rstrip() + "\n"
+
+
 def cmd_init(args, catalog):
     t = find_theme(catalog, args.theme_id)
     if not t:
@@ -426,7 +442,14 @@ def cmd_init(args, catalog):
         out_css = _safe_write_target(args.css, base_dir, "--css")
         if out_css is None:
             return 2
-    rc = _safe_write_file(out_md, render_design_md(t), args.force, args.dry_run)
+    content = render_design_md(t)
+    kept = taste_log_section(out_md)
+    if kept and args.force:
+        # The taste log holds rules the owner taught by rejecting designs; a new theme must not erase them.
+        content = content.rstrip() + "\n\n" + kept
+    rc = _safe_write_file(out_md, content, args.force, args.dry_run)
+    if rc == 0 and kept and args.force and not args.dry_run:
+        print(f"kept the Taste log section from the previous {out_md.name}")
     if rc != 0:
         return rc
     if out_css is not None:

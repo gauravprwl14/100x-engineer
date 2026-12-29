@@ -59,8 +59,9 @@ better".
    (`100x repo_map`), then run `100x design_taste components <ui dir>`. A new primitive needs a
    stated reason; reuse Buttons, Inputs, Modals, Tables and Badges that exist, or the shared
    class (`btn-primary`) when the project styles by class.
-   *Enforced by:* `100x design_taste components <ui dir> --strict` (exits 1 on a second Button,
-   a raw `<button>` beside a shared one, or one styled one by one)
+   *Enforced by:* `100x design_taste components <ui dir> --strict --base origin/main` (exits 1
+   when the change adds a second Button, a raw `<button>` beside a shared one, or one styled one
+   by one; without `--base` it judges the whole folder)
 
 3. Write a brief before markup (`100x design_taste brief new <file>`): who uses the screen, how
    often (first-time, occasional or daily), the one job, the worst mistake, the data at empty,
@@ -111,7 +112,8 @@ better".
    colour, type, copy, flow, or a mismatch with the existing app) unless they already said it,
    then write it as a general rule: `100x design_taste log add --rule "<do or don't>" --why
    "<their words>"`. Before a new UI task in a project with past sessions, run `100x
-   design_taste log mine --mention <project name> --loose` and read what it lists: owners give
+   design_taste log mine --mention <project name> --loose --since <date of the newest logged
+   rule>` and read what it lists (it says how many it cut; raise `--limit` for the rest): owners give
    feedback from parent folders and other repos, and most of it is a standard ("show me a mock
    first"), not a complaint. Log the ones that recur.
    *Enforced by:* `100x design_taste log check` (exits 1 on an empty field, a repeated id or a
@@ -124,7 +126,7 @@ better".
 100x ui_baseline_check --base origin/main       # ~0.2s, fixed widths, zoom, missing states
 100x a11y_check --base origin/main              # ~0.3s, names, labels, focus, contrast tells
 100x design_taste brief check <brief.md>        # ~0.1s, the brief is filled, with references
-100x design_taste components <ui dir> --strict  # ~0.3s, no second Button, no one-off buttons
+100x design_taste components <ui dir> --strict --base origin/main  # ~0.3s, no new second Button or one-off button
 100x design_taste log check                     # ~0.1s, the taste log is well formed
 ```
 

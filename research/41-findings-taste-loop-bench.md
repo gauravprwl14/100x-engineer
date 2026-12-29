@@ -1,6 +1,6 @@
 # Findings: does the taste loop make agents design better?
 
-**Answer:** not measurably yet. On 4 UI tasks, 3 arms and 24 blind-judged runs, the taste-loop version of `ui-guardrail` scored 7.25 of 10 against 6.5 for a placebo prompt and 7.0 for the previous `ui-guardrail` (sign test p = 0.375 for both, 8 runs per arm). Its answers were 51% longer than placebo, which can inflate judge scores. What did move: the taste log in `DESIGN.md` is read and obeyed by every arm, so stored taste works; and the correction miner went from 1 to 26 of 53 known owner corrections once it looked past the project folder.
+**Answer:** not measurably yet. On 4 UI tasks, 3 arms and 24 blind-judged runs, the taste-loop version of `ui-guardrail` scored 7.25 of 10 against 6.5 for a placebo prompt and 7.0 for the previous `ui-guardrail` (sign test p = 0.375 for both, 8 runs per arm). Its answers were 51% longer than placebo, which can inflate judge scores. What did move: every arm read and followed the taste log in `DESIGN.md` (no arm ran without one, so its effect is not measured yet); and the correction miner went from 1 to 25 of 53 known owner corrections once it looked past the project folder.
 
 Window: 2026-12-28 (UTC). Runner model: Sonnet subagents; judges: one Sonnet subagent per task, blind to arm labels.
 
@@ -46,7 +46,7 @@ Verdict from `aggregate`: both skill versions are "no better than placebo (withi
 
 ## What the runs showed
 
-- **Stored taste works for everyone.** All 12 t1 and t2 runs avoided a chip wall, kept filters pinned and reused the shared parts, because every arm read the taste log in `DESIGN.md`. The value is in writing the log, not in the skill text that points at it.
+- **Every arm followed the stored taste.** All 12 t1 and t2 runs avoided a chip wall, kept filters pinned and reused the shared parts, as the taste log in `DESIGN.md` asks. No arm ran without the log, so its effect is not measured yet; a placebo agent might avoid a chip wall anyway.
 - **No arm built a wizard** for the daily shipping form, and all 6 t4 runs cut five primary buttons to one chosen by status.
 - **Risky defaults slipped through one taste-loop run.** One t3 taste-loop answer turned "charge customer" on by default. One placebo run did not group the form into sections.
 - **The brief was written in 7 of 8 taste-loop runs** and in no other arm, so the procedure is followed. It did not lift scores here.
@@ -67,9 +67,10 @@ Gold set: 53 owner corrections about the three apps, found by hand by a separate
 |---|---|---|
 | folder only, rejections only (before) | 1 | 1 of 53 |
 | `--mention`, rejections only | 35 | 3 of 53 |
-| `--mention --loose` | 385 | 26 of 53 |
+| `--mention --loose`, the name anywhere in the session file | 385 | 26 of 53 |
+| `--mention --loose`, the name only where the person typed it, in the assistant's prose or in the folder path (current) | 99 | 25 of 53 |
 
-Only 4 of the 53 corrections contain a complaint phrase; most are standards ("share the draft design first", "add screenshots to the PRs"). So `--loose` lists every design remark in a session that names the project and leaves the distilling to the agent. That is about 1 useful line in 15.
+Only 4 of the 53 corrections contain a complaint phrase; most are standards ("share the draft design first", "add screenshots to the PRs"). So `--loose` lists every design remark in a session that names the project and leaves the distilling to the agent. Counting the name anywhere in the file pulled in tool output and injected workspace listings that name every project: 1 useful line in 15. Counting only typed text, the assistant's prose and the folder path keeps 25 of the 26 at a quarter of the candidates, about 1 useful line in 4.
 
 ## Limits
 
@@ -78,3 +79,4 @@ Only 4 of the 53 corrections contain a complaint phrase; most are standards ("sh
 - Answers that mention a brief or a cold reviewer hint at their arm, though labels were shuffled.
 - Three probes were wrong and were fixed by hand before judging: a regex that missed "Add 3 tags to 12 posts", one that read two mutually exclusive primary buttons as two, and one that missed a `<Section>` component.
 - The fixtures are small and synthetic; no answer was rendered in a browser.
+- Miner recall was measured on the same 53 corrections used to choose the `--mention` rule, so it is an upper bound for new projects.
