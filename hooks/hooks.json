@@ -40,6 +40,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ux_pattern_hook.py\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreToolUse": [

@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Regression suite for scripts/ux_pattern.py & scripts/data/ux_patterns.json:
+# asserts schema validation, clean lookup/resolution across agentic & traditional
+# archetypes + cardinality modules, DESIGN.md taste parsing, project overrides,
+# and rejection of invalid inputs.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+U="$ROOT/scripts/ux_pattern.py"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+OUT="$TMP/out"; ERR="$TMP/err"
+PASS=0; FAIL=0
+ok()   { PASS=$((PASS+1)); printf '  ok   %-62s\n' "$1"; }
+bad()  { FAIL=$((FAIL+1)); printf '  FAIL %-62s\n' "$1"; [ -s "$OUT" ] && sed 's/^/       /' "$OUT" | head -6; [ -s "$ERR" ] && sed 's/^/       /' "$ERR" | head -6; }
+rc_is(){ [ "$2" -eq "$1" ] && ok "$3" || bad "$3 (exit exp=$1 got=$2)"; }
+has()  { grep -qF -- "$2" "$1" && ok "reports: $2" || bad "does NOT report: $2"; }
+no()   { grep -qF -- "$2" "$1" && bad "false positive: $2" || ok "absent: $2"; }
+
+# ---------- 1. Shipped registry is valid ----------
+python3 "$U" lint >"$OUT" 2>"$ERR"
+rc_is 0 $? "lint: shipped ux_patterns.json is valid"
+has "$OUT" "8 archetypes, 6 modules"
+
+# ---------- 2. Malformed registries are rejected ----------
+mutate() {
+  python3 - "$ROOT/scripts/data/ux_patterns.json" "$TMP/bad.json" "$1" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+exec(sys.argv[3])
+json.dump(d, open(sys.argv[2], "w"))
+PY
+  python3 "$U" --file "$TMP/bad.json" lint >"$OUT" 2>"$ERR"
+}
+mutate 'd["schema"] = 9'
+rc_is 1 $? "lint rejects wrong schema"
+has "$ERR" "schema must be 1"
+
+mutate 'd["archetypes"][0]["world"] = "alien"'
+rc_is 1 $? "lint rejects unknown world"
+has "$ERR" "world must be one of"
+
+mutate 'd["archetypes"][0]["default_modules"] = ["no-such-mod"]'
+rc_is 1 $? "lint rejects unknown default_module"
+has "$ERR" "unknown default_module"
+
+mutate 'd["modules"][0]["references"] = [{"name": "Bad", "url": "not-a-url"}]'
+rc_is 1 $? "lint rejects non-http reference URL"
+has "$ERR" "invalid reference"
+
+mutate 'd["modules"].append(dict(d["modules"][0]))'
+rc_is 1 $? "lint rejects duplicate module id"
+has "$ERR" "duplicate id"
+
+# ---------- 3. list & show ----------
+python3 "$U" list --world agentic >"$OUT" 2>"$ERR"
+rc_is 0 $? "list --world agentic succeeds"
+has "$OUT" "agentic-chat-artifact"
+has "$OUT" "agentic-workspace-ide"
+no "$OUT" "catalog-commerce-browse"
+
+python3 "$U" show --app catalog-commerce-browse --modules filters-and-tags >"$OUT" 2>"$ERR"
+rc_is 0 $? "show returns targeted archetype + module"
+has "$OUT" "Myntra"
+has "$OUT" "16-500+ options"
+no "$OUT" "## App Archetype: \`agentic-chat-artifact\`"
+
+python3 "$U" show --app nope >"$OUT" 2>"$ERR"
+rc_is 2 $? "show rejects unknown archetype with exit 2"
+has "$ERR" "unknown archetype"
+
+python3 "$U" show --modules nope >"$OUT" 2>"$ERR"
+rc_is 2 $? "show rejects unknown module with exit 2"
+has "$ERR" "unknown module"
+
+# ---------- 4. resolve (token-efficient routing) ----------
+python3 "$U" resolve "Redesign Idea Library filters with 50 tags like Myntra" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve: Myntra high-cardinality filter query"
+has "$OUT" "catalog-commerce-browse"
+has "$OUT" "filters-and-tags"
+[ "$(wc -c < "$OUT")" -lt 6000 ] && ok "resolve stays compact (<6000 chars)" || bad "resolve output bloated"
+
+python3 "$U" resolve "Build a multi-agent Showrunner workspace like T3 and Cursor" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve: agentic workspace query"
+has "$OUT" "agentic-workspace-ide"
+has "$OUT" "agentic-control-hitl"
+
+# ---------- 5. DESIGN.md taste parsing (bullet and table formats) ----------
+cat > "$TMP/DESIGN.md" <<'MD'
+# Design Taste Log
+| ID | Rule |
+|---|---|
+| T1 | Ship redesigns as a switchable preview beside current UI |
+| T2 | Never blur sibling cards on hover |
+
+- **T3 — Copy truth:** Labels must match backend behaviour
+MD
+python3 "$U" taste "$TMP/DESIGN.md" --json >"$OUT" 2>"$ERR"
+rc_is 0 $? "taste parses table and bullet T<n> rules"
+python3 - "$OUT" <<'PY' && ok "taste JSON carries T1, T2, T3 in order" || bad "taste JSON mismatch"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert [r["id"] for r in d["rules"]] == ["T1", "T2", "T3"], d
+PY
+
+# ---------- 6. Project-local override in <records root>/ux_patterns.json ----------
+PROJ="$TMP/proj"; mkdir -p "$PROJ/docs/engineering"
+git -C "$PROJ" init -q && git -C "$PROJ" commit -q --allow-empty -m init
+cat > "$PROJ/docs/engineering/ux_patterns.json" <<'JSON'
+{
+  "archetypes": [{
+    "id": "custom-pos",
+    "world": "traditional",
+    "name": "Point of Sale",
+    "summary": "Fast touch register",
+    "triggers": ["pos", "register"],
+    "when_to_use": "In-store checkout",
+    "avoid_when": "Long web forms",
+    "attention_rule": "Big touch keys only",
+    "journey": ["Scan", "Charge"],
+    "default_modules": ["async-and-destructive"],
+    "decision_rules": [{"condition": "Tap", "rule": ">=56px targets"}, {"condition": "Fail", "rule": "Offline queue"}],
+    "anti_patterns": ["Tiny hover menus"],
+    "references": [{"name": "Open UI", "url": "https://open-ui.org/", "why": "Control ergonomics"}]
+  }]
+}
+JSON
+(cd "$PROJ" && python3 "$U" resolve "Build a fast POS register screen") >"$OUT" 2>"$ERR"
+rc_is 0 $? "project override archetype resolves inside consumer repo"
+has "$OUT" "custom-pos"
+
+echo
+echo "ux-pattern: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]
