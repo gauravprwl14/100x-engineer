@@ -37,6 +37,8 @@ IMAGE_LINE_RX = re.compile(r"<img\b|!\[[^\]]*\]\(")   # image lines carry long U
 # either an <img> tag or a bare user-attachments URL.
 IMAGE_RX = re.compile(IMAGE_LINE_RX.pattern + r"|https://github\.com/user-attachments/assets/", re.I)
 NO_UI_RX = re.compile(r"\bno (visible )?UI change", re.I)
+# A visible change also says how a person tries it (docs/WRITING.md, "Try it as a user").
+TRY_IT_RX = re.compile(r"^\s{0,3}#{1,6}\s+try it\b|\bno user-facing change", re.I | re.M)
 # An image the body points at on disk renders as a broken icon on GitHub: no reader can
 # reach the author's machine, and a relative path resolves against nothing.
 MD_IMAGE_TARGET_RX = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]*)")
@@ -407,6 +409,18 @@ def check_ui_images(doc):
                  "the body has no Before / after image; attach them, or write \"No UI change\"")]
 
 
+def check_ui_try_it(doc):
+    """A PR that changes UI files has a "Try it as a user" section, or says there is no
+    user-facing change."""
+    if not doc.changed_files:
+        return []
+    ui = [f for f in doc.changed_files if UI_FILE_RX.search(f) and not TEST_FILE_RX.search(f)]
+    if not ui or TRY_IT_RX.search(doc.text) or NO_UI_RX.search(doc.text):
+        return []
+    return [flag("ui-without-try-it", 1, f"{len(ui)} UI file(s) changed (e.g. {ui[0]}) but the "
+                 "body has no \"Try it as a user\" section; add one, or write \"No user-facing change\"")]
+
+
 def find_local_images(text):
     """[(line number, target)] for each image whose target is not an http(s) URL; images
     in code fences, code spans and HTML comments are not rendered, so they are skipped."""
@@ -434,7 +448,7 @@ SHORT = (check_answer_first, check_unexplained_id)     # short text read on its 
 BY_KIND = {
     "doc": COMMON + (check_summary_first, check_history, check_heading_count),
     "pr": COMMON + (check_budget, check_ticked, check_history, check_heading_count, check_issue_link,
-                    check_ui_images, check_local_images),
+                    check_ui_images, check_ui_try_it, check_local_images),
     "commit": COMMON,
     "chat": COMMON + SHORT,
     "review-comment": COMMON + SHORT + (check_review_comment,),
