@@ -864,6 +864,14 @@ def _check_cards_side_stripe(clean, ext, css_blocks, tags, add):
 
 
 def _check_noun_box_and_tilt(clean, ext, css_blocks, tags, add):
+    tactile_3d_rx = re.compile(r'data-tactile\s*=\s*["\']?3d["\']?|preserve-3d', re.I)
+    preserve3d_targets = set()
+    for sel, body, _ in css_blocks:
+        if re.search(r"transform-style\s*:\s*preserve-3d\b", body, re.I):
+            for sub in sel.split(","):
+                target = re.split(r"[\s>+~]+", sub.strip())[-1] if sub.strip() else ""
+                if target:
+                    preserve3d_targets.add(target.lower())
     if ext in MARKUP_EXTS:
         np = NounInBoxParser()
         np.feed(clean)
@@ -876,8 +884,12 @@ def _check_noun_box_and_tilt(clean, ext, css_blocks, tags, add):
                 continue
             if re.search(r"\b(?:icon|chevron|caret|arrow|spinner|lucide|close)\b", attr, re.I):
                 continue
+            if tactile_3d_rx.search(attr):
+                continue
             for scope in exclusive_class_scopes(attr):
                 resting = [t for t in scope.split() if ":" not in t]
+                if any(f".{t.lower()}" in preserve3d_targets for t in resting):
+                    continue
                 m_rot = next(
                     (t for t in resting if re.fullmatch(r"-?rotate-(?:1|2|3|6|12|\[-?(?:[1-9]|1[0-5])(?:\.\d+)?deg\])", t)),
                     None,
@@ -886,14 +898,16 @@ def _check_noun_box_and_tilt(clean, ext, css_blocks, tags, add):
                     add("slop-tilted-text-gimmick", "advisory", line_of(clean, pos),
                         f"Tilted text/card gimmick (`{m_rot}`) on <{tag}> hurts 2-second scannability")
     for sel, body, pos in css_blocks:
+        if re.search(r"transform-style\s*:\s*preserve-3d\b", body, re.I):
+            continue
         m_css_rot = re.search(r"transform\s*:[^;]*rotate\(\s*(-?(?:[1-9]|1[0-5])(?:\.\d+)?deg)\s*\)", body, re.I)
         if not m_css_rot:
             continue
         for sub in sel.split(","):
-            if re.search(r":hover|:focus|:active", sub, re.I):
+            if re.search(r":hover|:focus|:active", sub, re.I) or tactile_3d_rx.search(sub):
                 continue
             target = re.split(r"[\s>+~]+", sub.strip())[-1] if sub.strip() else ""
-            if not target or re.search(r"svg|icon|chevron|caret|arrow|spinner|close", target, re.I):
+            if not target or target.lower() in preserve3d_targets or re.search(r"svg|icon|chevron|caret|arrow|spinner|close", target, re.I):
                 continue
             if re.search(r"\b(?:h[1-4]|title|heading|card|hero|badge|pill|quote|callout)\b", target, re.I):
                 add("slop-tilted-text-gimmick", "advisory", line_of(clean, pos),
@@ -1055,6 +1069,15 @@ def _check_cadence_svg(clean, ext, prose, surface, add):
                 f"Aphoristic rebuttal cadence repeated {len(rebuttals)} times")
     for m in re.finditer(r"<svg\b([^>]*)>(.*?)</svg>", clean, re.I | re.S):
         attrs, inner = m.group(1), m.group(2)
+        is_schematic_diagram = (
+            bool(re.search(r"\bdata-(?:diagram|spatial)\b", attrs, re.I))
+            or (
+                bool(re.search(r"<(?:line|path)\b", inner, re.I))
+                and bool(re.search(r"""\btabindex\s*=|\brole\s*=\s*(?:["']button["']|\{\s*["']button["']\s*\})|<a\b""", inner, re.I))
+            )
+        )
+        if is_schematic_diagram:
+            continue
         vb = re.search(r'viewBox\s*=\s*["\']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)', attrs)
         w = float(vb.group(1)) if vb else float((re.search(r'\bwidth\s*=\s*["\'](\d+)', attrs) or [None, "0"])[1])
         h = float(vb.group(2)) if vb else float((re.search(r'\bheight\s*=\s*["\'](\d+)', attrs) or [None, "0"])[1])

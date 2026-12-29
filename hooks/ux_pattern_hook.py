@@ -15,6 +15,8 @@ import json, os, pathlib, re, sys
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "scripts"
 MAX_CHARS = 8000
+MIN_PROMPT_CHARS = 15
+MAX_SKIP_CHARS = 120
 FENCE = re.compile(r"```.*?```", re.S)
 PASTED = re.compile(r"<pasted_content\b.*?</pasted_content[^>]*>", re.S | re.I)
 
@@ -53,9 +55,9 @@ def should_fire(prompt):
     if not stripped or stripped.startswith("/"):
         return False
     cleaned = PASTED.sub("", FENCE.sub("", stripped))
-    if len(cleaned) > MAX_CHARS or len(cleaned.strip()) < 15:
+    if len(cleaned) > MAX_CHARS or len(cleaned.strip()) < MIN_PROMPT_CHARS:
         return False
-    if SKIP_RX.match(cleaned) and len(cleaned.strip()) < 120:
+    if SKIP_RX.match(cleaned) and len(cleaned.strip()) < MAX_SKIP_CHARS:
         return False
     return bool(INTENT_RX.search(cleaned) and SURFACE_RX.search(cleaned))
 
@@ -102,6 +104,6 @@ if __name__ == "__main__":
         out = main(payload)
         if out:
             print(json.dumps(out))
-    except Exception:
+    except Exception:  # fail-open: a prompt hook that crashes would block every message
         pass
     sys.exit(0)

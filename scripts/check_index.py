@@ -459,6 +459,7 @@ SKILL_PHASES = {
     "session-alias": "6 meta", "session-find": "6 meta", "thread-settle": "6 meta",
     "work-doctor": "6 meta", "workspace": "6 meta",
     "ux-audit": "3 before shipping", "ui-guardrail": "2 while writing",
+    "design-dissect": "5 understanding",
 }
 
 

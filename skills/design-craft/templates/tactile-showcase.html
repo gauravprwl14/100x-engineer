@@ -1,0 +1,2003 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="terracotta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redhook Systems Press — Tactile Showcase Reference</title>
+  <style>
+    :root {
+      /* Domain accent palette seeds (centralized in :root; zero hex sprawl outside) */
+      --seed-terracotta: #a63d1f;
+      --seed-cobalt: #14539a;
+      --seed-forest: #1e6b43;
+      --seed-paper: #f8f5f0;
+      --seed-obsidian: #151412;
+
+      /* Active domain tokens (default: Terracotta Systems) */
+      --color-accent: var(--seed-terracotta);
+      --color-bg: color-mix(in oklch, var(--seed-paper) 96%, var(--color-accent) 4%);
+      --color-surface-1: color-mix(in oklch, var(--seed-paper) 91%, var(--color-accent) 9%);
+      --color-surface-2: color-mix(in oklch, var(--seed-paper) 84%, var(--color-accent) 16%);
+      --color-deep: color-mix(in oklch, var(--seed-obsidian) 88%, var(--color-accent) 12%);
+      --color-deep-elevated: color-mix(in oklch, var(--seed-obsidian) 79%, var(--color-accent) 21%);
+      --color-ink: color-mix(in oklch, var(--seed-obsidian) 93%, var(--color-accent) 7%);
+      --color-ink-muted: color-mix(in oklch, var(--seed-obsidian) 73%, var(--seed-paper) 27%);
+      --color-on-accent: color-mix(in oklch, var(--seed-paper) 98%, var(--color-accent) 2%);
+      --color-on-deep: color-mix(in oklch, var(--seed-paper) 96%, var(--color-accent) 4%);
+      --color-on-deep-muted: color-mix(in oklch, var(--seed-paper) 80%, var(--color-deep) 20%);
+      --color-border: color-mix(in oklch, var(--color-ink) 16%, transparent);
+      --color-border-deep: color-mix(in oklch, var(--color-on-deep) 22%, transparent);
+
+      /* Spine tonal steps (derived from tokens, no raw hex) */
+      --spine-a: color-mix(in oklch, var(--color-deep) 82%, var(--color-accent) 18%);
+      --spine-b: color-mix(in oklch, var(--color-deep) 64%, var(--color-accent) 36%);
+      --spine-c: color-mix(in oklch, var(--color-ink) 86%, var(--seed-paper) 14%);
+
+      /* Typography (3 intentional non-monoculture stacks) */
+      --font-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+      --font-body: 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+      /* Motion curves (compositor-only, non-overshoot) */
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+      /* Layout geometry */
+      --wrap-max: 1240px;
+      --header-h: 72px;
+      --radius-sm: 4px;
+      --radius-md: 10px;
+      --radius-pill: 999px;
+    }
+
+    html[data-theme="cobalt"] {
+      --color-accent: var(--seed-cobalt);
+    }
+
+    html[data-theme="forest"] {
+      --color-accent: var(--seed-forest);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-h) + 28px);
+      overflow-x: clip;
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      scrollbar-color: var(--color-ink-muted) var(--color-surface-1);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.6;
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      overflow-x: clip;
+      caret-color: var(--color-accent);
+      text-wrap: pretty;
+    }
+
+    ::selection {
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+
+    [data-surface="dark"] :focus-visible,
+    .hero :focus-visible,
+    .bento-menu :focus-visible {
+      outline: 2px solid var(--color-on-deep);
+      outline-offset: 3px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: var(--wrap-max);
+      margin-inline: auto;
+      padding-inline: clamp(16px, 3vw, 36px);
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 200;
+      padding: 10px 16px;
+      min-height: 40px;
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      font-weight: 600;
+      transform: translateY(-160%);
+      transition: transform 160ms var(--ease-out);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      min-height: var(--header-h);
+      background-color: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: var(--header-h);
+      flex-wrap: wrap;
+      padding-block: 8px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      color: var(--color-ink);
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-accent);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .theme-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-surface-1);
+      border: 1px solid var(--color-border);
+    }
+
+    .theme-btn {
+      appearance: none;
+      border: 0;
+      background-color: transparent;
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 500;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, transform 120ms var(--ease-out);
+    }
+
+    .theme-btn:hover {
+      background-color: var(--color-surface-2);
+    }
+
+    .theme-btn:active {
+      transform: scale(0.97);
+    }
+
+    .theme-btn[aria-pressed="true"] {
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+    }
+
+    .menu-fab {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--color-border);
+      background-color: var(--color-surface-1);
+      color: var(--color-ink);
+      cursor: pointer;
+      transition: background-color 180ms ease, transform 140ms var(--ease-out);
+    }
+
+    .menu-fab:hover {
+      background-color: var(--color-surface-2);
+    }
+
+    .menu-fab:active {
+      transform: scale(0.96);
+    }
+
+    /* Full-screen circular clip-path bento menu */
+    .bento-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      padding: 28px clamp(16px, 4vw, 48px) 48px;
+      overflow-y: auto;
+      clip-path: circle(0% at calc(100% - 44px) 36px);
+      transition: clip-path 380ms var(--ease-out);
+    }
+
+    .bento-menu.is-open {
+      clip-path: circle(150% at calc(100% - 44px) 36px);
+    }
+
+    .bento-menu[hidden] {
+      display: none;
+    }
+
+    .bento-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--color-border-deep);
+      margin-bottom: 28px;
+    }
+
+    .bento-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      letter-spacing: -0.025em;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .bento-tile {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 24px;
+      min-height: 152px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-deep-elevated);
+      border: 1px solid var(--color-border-deep);
+      color: var(--color-on-deep);
+      text-decoration: none;
+      transition: transform 180ms var(--ease-out), border-color 180ms ease;
+    }
+
+    .bento-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--color-on-deep);
+    }
+
+    .bento-tile strong {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }
+
+    .bento-tile span {
+      color: var(--color-on-deep-muted);
+      font-size: 0.95rem;
+    }
+
+    /* Poster-first ambient hero */
+    .hero {
+      position: relative;
+      min-height: min(76svh, 660px);
+      display: flex;
+      align-items: center;
+      background-color: var(--color-deep);
+      background-image: radial-gradient(
+        115% 95% at 80% 15%,
+        color-mix(in oklch, var(--color-deep) 74%, var(--color-accent) 26%) 0%,
+        var(--color-deep) 68%
+      );
+      color: var(--color-on-deep);
+      overflow: clip;
+      padding-block: clamp(44px, 7svh, 88px);
+    }
+
+    .hero-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      max-width: 780px;
+    }
+
+    .hero h1 {
+      margin: 0 0 18px;
+      font-family: var(--font-display);
+      font-size: clamp(2.5rem, 5.2vw, 4.25rem);
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      font-weight: 700;
+      text-wrap: balance;
+      color: var(--color-on-deep);
+    }
+
+    .hero-sub {
+      margin: 0 0 28px;
+      max-width: 54ch;
+      font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+      line-height: 1.55;
+      color: var(--color-on-deep-muted);
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost-dark {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms var(--ease-out);
+    }
+
+    .btn-primary {
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+      border: 1px solid var(--color-accent);
+    }
+
+    .btn-primary:hover {
+      background-color: color-mix(in oklch, var(--color-accent) 88%, var(--seed-obsidian) 12%);
+    }
+
+    .btn-primary:active,
+    .btn-secondary:active,
+    .btn-ghost-dark:active {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost-dark {
+      background-color: var(--color-deep-elevated);
+      color: var(--color-on-deep);
+      border: 1px solid var(--color-border-deep);
+    }
+
+    .btn-ghost-dark:hover {
+      border-color: var(--color-on-deep);
+    }
+
+    .btn-secondary {
+      background-color: var(--color-surface-1);
+      color: var(--color-ink);
+      border: 1px solid var(--color-border);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--color-surface-2);
+    }
+
+    .hero-meta {
+      margin-top: 34px;
+      padding-top: 20px;
+      border-top: 1px solid var(--color-border-deep);
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      color: var(--color-on-deep-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sections */
+    .band {
+      padding-block: clamp(56px, 8svh, 96px);
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+    }
+
+    .band-tinted {
+      background-color: var(--color-surface-1);
+      border-top: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .band-dark {
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+    }
+
+    .section-lead {
+      margin: 10px 0 0;
+      max-width: 56ch;
+      color: var(--color-ink-muted);
+    }
+
+    .band-dark .section-lead {
+      color: var(--color-on-deep-muted);
+    }
+
+    /* Section 1: Visitor Lens Picker */
+    .lens-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding: 20px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-surface-1);
+      border: 1px solid var(--color-border);
+      margin-bottom: 24px;
+    }
+
+    .lens-fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      min-width: 0;
+    }
+
+    .lens-fieldset legend {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      margin-bottom: 10px;
+      padding: 0;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      appearance: none;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms var(--ease-out);
+    }
+
+    .choice-btn:hover {
+      background-color: var(--color-surface-2);
+    }
+
+    .choice-btn:active {
+      transform: scale(0.97);
+    }
+
+    .choice-btn[aria-pressed="true"] {
+      background-color: var(--color-accent);
+      border-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .rec-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .rec-row {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .rec-code {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rec-body h3 {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .rec-body p {
+      margin: 0;
+      color: var(--color-ink-muted);
+      font-size: 0.95rem;
+    }
+
+    .rec-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .rec-pages {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Section 2: Tactile preserve-3d Artifact Shelf */
+    .shelf-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .search-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 280px;
+      max-width: 420px;
+    }
+
+    .search-field label {
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+    }
+
+    .shelf-count {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shelf-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .shelf-stage {
+      perspective: 1100px;
+      padding: 28px 20px 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-border);
+    }
+
+    .shelf-rack {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      min-height: 292px;
+      padding-bottom: 14px;
+      border-bottom: 6px solid var(--color-surface-2);
+      transform-style: preserve-3d;
+    }
+
+    .spine {
+      position: relative;
+      flex: 1 1 0;
+      min-width: 46px;
+      height: var(--spine-h, 240px);
+      padding: 14px 6px;
+      border-radius: 4px 4px 2px 2px;
+      border: 1px solid var(--color-border-deep);
+      background-color: var(--spine-bg, var(--spine-a));
+      color: var(--color-on-deep);
+      font-family: var(--font-body);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      transform-style: preserve-3d;
+      transform: translate3d(0, 0, 0) rotateY(0deg);
+      transition: transform 240ms var(--ease-out), opacity 220ms var(--ease-out), border-color 180ms ease;
+    }
+
+    .spine::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: -8px;
+      width: 8px;
+      height: 100%;
+      background-color: var(--color-surface-2);
+      border-top: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+      transform-origin: left center;
+      transform: rotateY(76deg);
+      pointer-events: none;
+    }
+
+    .spine[data-tone="b"] {
+      --spine-bg: var(--spine-b);
+    }
+
+    .spine[data-tone="c"] {
+      --spine-bg: var(--spine-c);
+    }
+
+    .spine:hover {
+      transform: translate3d(0, -10px, 14px) rotateY(-8deg);
+    }
+
+    .spine[aria-pressed="true"] {
+      transform: translate3d(0, -14px, 22px) rotateY(-12deg);
+      border-color: var(--color-on-deep);
+    }
+
+    .spine.is-dimmed {
+      opacity: 0.28;
+      transform: translate3d(0, 2px, -12px) rotateY(0deg);
+    }
+
+    .spine.is-match {
+      transform: translate3d(0, -12px, 18px) rotateY(-6deg);
+    }
+
+    .spine-code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spine-label {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      max-height: 165px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .spine-inspector {
+      padding: 24px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-border);
+    }
+
+    .inspector-code {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--color-ink-muted);
+      margin: 0 0 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spine-inspector h3 {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+
+    .inspector-summary {
+      margin: 0 0 18px;
+      color: var(--color-ink-muted);
+    }
+
+    .inspector-specs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0 0 18px;
+      padding: 14px 0;
+      border-top: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .inspector-specs dt {
+      font-size: 0.8rem;
+      color: var(--color-ink-muted);
+    }
+
+    .inspector-specs dd {
+      margin: 2px 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chapter-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--color-ink);
+      font-size: 0.92rem;
+    }
+
+    .chapter-list li + li {
+      margin-top: 6px;
+    }
+
+    /* Section 3: Isometric Architecture Composer */
+    .composer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .diagram-panel {
+      padding: 20px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-deep-elevated);
+      border: 1px solid var(--color-border-deep);
+    }
+
+    .systems-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      color: var(--color-on-deep);
+    }
+
+    .composer-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .slot-group {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-deep-elevated);
+      border: 1px solid var(--color-border-deep);
+    }
+
+    .slot-group h3 {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      letter-spacing: -0.015em;
+      color: var(--color-on-deep);
+    }
+
+    .dark-choice {
+      appearance: none;
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border-deep);
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 120ms var(--ease-out);
+    }
+
+    .dark-choice:hover {
+      border-color: var(--color-on-deep);
+    }
+
+    .dark-choice:active {
+      transform: scale(0.97);
+    }
+
+    .dark-choice[aria-pressed="true"] {
+      background-color: var(--color-accent);
+      border-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .config-box {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-deep-elevated);
+      border: 1px solid var(--color-border-deep);
+    }
+
+    .config-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .config-top strong {
+      font-size: 0.9rem;
+      color: var(--color-on-deep);
+    }
+
+    .config-pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .arch-note {
+      margin: 12px 0 0;
+      font-size: 0.9rem;
+      color: var(--color-on-deep-muted);
+    }
+
+    /* Context-inverting floating bottom dock */
+    .float-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      z-index: 100;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      border: 1px solid var(--color-border-deep);
+      transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, transform 220ms var(--ease-out);
+    }
+
+    .float-dock[hidden] {
+      display: none;
+    }
+
+    .float-dock.inv {
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      border-color: var(--color-border);
+    }
+
+    .dock-link,
+    .dock-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      border: 0;
+      background-color: transparent;
+      color: inherit;
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms ease;
+    }
+
+    .dock-link:hover,
+    .dock-btn:hover {
+      background-color: color-mix(in oklch, currentColor 14%, transparent);
+    }
+
+    .dock-kbd {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in oklch, currentColor 32%, transparent);
+    }
+
+    /* Search modal (zero animation for 100+/day command palette) */
+    .search-dialog {
+      width: min(580px, calc(100% - 24px));
+      padding: 0;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+    }
+
+    .search-dialog::backdrop {
+      background-color: color-mix(in oklch, var(--seed-obsidian) 65%, transparent);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .dialog-results {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .dialog-item-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background-color: transparent;
+      color: var(--color-ink);
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .dialog-item-btn:hover,
+    .dialog-item-btn[aria-selected="true"] {
+      background-color: var(--color-surface-1);
+    }
+
+    .dialog-tag {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--color-ink-muted);
+    }
+
+    /* Footer */
+    .site-footer {
+      padding-block: 40px 88px;
+      background-color: var(--color-bg);
+      border-top: 1px solid var(--color-border);
+      color: var(--color-ink-muted);
+      font-size: 0.9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      color: var(--color-ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    @media (max-width: 900px) {
+      .lens-controls,
+      .shelf-layout,
+      .composer-grid,
+      .bento-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .rec-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+      }
+
+      .shelf-rack {
+        flex-direction: column;
+        align-items: stretch;
+        min-height: 0;
+        border-bottom: 0;
+        gap: 8px;
+      }
+
+      .spine {
+        height: auto;
+        min-height: 48px;
+        flex-direction: row;
+        padding: 12px 14px;
+        justify-content: space-between;
+      }
+
+      .spine::after {
+        display: none;
+      }
+
+      .spine-label {
+        writing-mode: horizontal-tb;
+        transform: none;
+        max-height: none;
+      }
+
+      .float-dock {
+        max-width: calc(100% - 20px);
+        overflow-x: auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      .bento-menu,
+      .bento-menu.is-open {
+        clip-path: none;
+      }
+
+      .spine,
+      .spine:hover,
+      .spine[aria-pressed="true"],
+      .spine.is-match,
+      .spine.is-dimmed {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand-link" href="#top">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Redhook Systems Press</span>
+      </a>
+
+      <div class="header-controls">
+        <div class="theme-group" role="group" aria-label="Domain palette">
+          <button type="button" class="theme-btn" data-set-theme="terracotta" aria-pressed="true">Terracotta</button>
+          <button type="button" class="theme-btn" data-set-theme="cobalt" aria-pressed="false">Cobalt</button>
+          <button type="button" class="theme-btn" data-set-theme="forest" aria-pressed="false">Forest</button>
+        </div>
+
+        <button
+          type="button"
+          class="menu-fab"
+          id="open-bento-btn"
+          aria-label="Open section overview"
+          aria-expanded="false"
+          aria-controls="bento-menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="bento-menu" id="bento-menu" role="dialog" aria-modal="true" aria-labelledby="bento-heading" aria-hidden="true" hidden>
+    <div class="wrap">
+      <div class="bento-top">
+        <h2 class="bento-title" id="bento-heading">Workshop Index</h2>
+        <button type="button" class="btn-ghost-dark" id="close-bento-btn" aria-label="Close section overview">Close</button>
+      </div>
+      <div class="bento-grid">
+        <a class="bento-tile" href="#top">
+          <strong>01 Masthead</strong>
+          <span>Ambient wave poster and domain theme palette switcher.</span>
+        </a>
+        <a class="bento-tile" href="#start">
+          <strong>02 Reading Track</strong>
+          <span>Filter three starting monographs by engineering role and depth.</span>
+        </a>
+        <a class="bento-tile" href="#shelf">
+          <strong>03 Monograph Shelf</strong>
+          <span>Inspect eight tactile spines with instant volume highlighting.</span>
+        </a>
+        <a class="bento-tile" href="#systems">
+          <strong>04 Architecture Composer</strong>
+          <span>Swap runtime, queue, and storage layers to inspect config output.</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <main id="main-content">
+    <section class="hero" id="top" data-surface="dark">
+      <canvas class="hero-canvas" id="hero-silk" aria-hidden="true"></canvas>
+      <div class="wrap hero-content">
+        <h1>Field manuals for dependable systems.</h1>
+        <p class="hero-sub">
+          Eight print monographs and runnable lab blueprints covering write-ahead logs, page caches, and bounded worker pools.
+        </p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="#start">Pick a reading track</a>
+          <button type="button" class="btn-ghost-dark" id="motion-toggle" aria-pressed="false">
+            Pause ambient motion
+          </button>
+          <button type="button" class="btn-ghost-dark" id="hero-search-btn">
+            Search catalog
+          </button>
+        </div>
+        <div class="hero-meta">
+          <span>Portland Systems Lab</span>
+          <span>Edition 2026</span>
+          <span>8 print volumes</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="start">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2>Start with your track</h2>
+            <p class="section-lead">
+              Select your discipline and technical depth to narrow the shelf to three focused starting volumes.
+            </p>
+          </div>
+        </div>
+
+        <div class="lens-controls">
+          <fieldset class="lens-fieldset">
+            <legend>Engineering role</legend>
+            <div class="pill-row" role="group" aria-label="Engineering role">
+              <button type="button" class="choice-btn" data-role="storage" aria-pressed="true">Storage</button>
+              <button type="button" class="choice-btn" data-role="runtime" aria-pressed="false">Runtime</button>
+              <button type="button" class="choice-btn" data-role="hardware" aria-pressed="false">Hardware</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="lens-fieldset">
+            <legend>Reading depth</legend>
+            <div class="pill-row" role="group" aria-label="Reading depth">
+              <button type="button" class="choice-btn" data-depth="foundations" aria-pressed="true">Foundations</button>
+              <button type="button" class="choice-btn" data-depth="production" aria-pressed="false">Production</button>
+              <button type="button" class="choice-btn" data-depth="internals" aria-pressed="false">Internals</button>
+            </div>
+          </fieldset>
+        </div>
+
+        <ol class="rec-list" id="recommended-list" aria-live="polite"></ol>
+      </div>
+    </section>
+
+    <section class="band band-tinted" id="shelf">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2>Monograph shelf</h2>
+            <p class="section-lead">
+              Filter by topic to bring matching spines forward, or select any volume to inspect its table of contents.
+            </p>
+          </div>
+        </div>
+
+        <div class="shelf-toolbar">
+          <div class="search-field">
+            <label for="shelf-filter">Highlight volumes</label>
+            <input
+              type="search"
+              id="shelf-filter"
+              class="search-input"
+              placeholder="Try wal, cache, io, queue, clock..."
+              autocomplete="off"
+            >
+          </div>
+          <span class="shelf-count" id="shelf-count" aria-live="polite">Showing 8 of 8 volumes</span>
+        </div>
+
+        <div class="shelf-layout">
+          <div class="shelf-stage">
+            <div class="shelf-rack" id="shelf-rack" data-tactile="3d" role="group" aria-label="Monograph spines"></div>
+          </div>
+
+          <article class="spine-inspector" id="spine-inspector" aria-live="polite">
+            <p class="inspector-code" id="insp-code">VOL-01</p>
+            <h3 id="insp-title">Write-Ahead Log Geometry</h3>
+            <p class="inspector-summary" id="insp-summary"></p>
+            <dl class="inspector-specs">
+              <div>
+                <dt>Length</dt>
+                <dd id="insp-pages">184 pages</dd>
+              </div>
+              <div>
+                <dt>Primary track</dt>
+                <dd id="insp-role">Storage</dd>
+              </div>
+              <div>
+                <dt>Depth</dt>
+                <dd id="insp-depth">Foundations</dd>
+              </div>
+              <div>
+                <dt>Lab fixture</dt>
+                <dd id="insp-lab">wal-replay-c</dd>
+              </div>
+            </dl>
+            <ol class="chapter-list" id="insp-chapters"></ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band band-dark" id="systems" data-surface="dark">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2>Architecture composer</h2>
+            <p class="section-lead">
+              Swap ingress, worker runtime, and storage engine blocks to compare recovery semantics and runnable config.
+            </p>
+          </div>
+        </div>
+
+        <div class="composer-grid">
+          <div class="diagram-panel">
+            <svg
+              class="systems-svg"
+              data-diagram="systems"
+              viewBox="0 0 640 340"
+              role="img"
+              aria-labelledby="diagram-title"
+            >
+              <title id="diagram-title">Interactive three-stage systems schematic connecting queue, runtime, and storage</title>
+              <defs>
+                <pattern id="bp-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <rect x="0" y="0" width="640" height="340" fill="url(#bp-grid)"/>
+
+              <!-- Isometric flow connectors -->
+              <path d="M 192 162 L 246 162" fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <path d="M 406 162 L 458 162" fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <path d="M 530 226 L 530 278 L 116 278 L 116 226" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5"/>
+
+              <!-- Stage 1: Queue -->
+              <g>
+                <path d="M 42 126 L 116 94 L 190 126 L 116 158 Z" fill="var(--color-deep)" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M 42 126 L 42 206 L 116 238 L 116 158 Z" fill="var(--color-deep-elevated)" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M 190 126 L 190 206 L 116 238 L 116 158 Z" fill="var(--color-deep)" stroke="currentColor" stroke-width="1.5"/>
+                <text x="116" y="78" text-anchor="middle" fill="currentColor" font-size="12" font-family="var(--font-mono)">01 QUEUE</text>
+                <text x="116" y="131" text-anchor="middle" fill="currentColor" font-size="12" font-weight="600" id="svg-queue-label">WAL Ring</text>
+              </g>
+
+              <!-- Stage 2: Runtime -->
+              <g>
+                <path d="M 248 126 L 326 94 L 404 126 L 326 158 Z" fill="var(--color-deep)" stroke="var(--color-accent)" stroke-width="2"/>
+                <path d="M 248 126 L 248 206 L 326 238 L 326 158 Z" fill="var(--color-deep-elevated)" stroke="var(--color-accent)" stroke-width="1.5"/>
+                <path d="M 404 126 L 404 206 L 326 238 L 326 158 Z" fill="var(--color-deep)" stroke="var(--color-accent)" stroke-width="1.5"/>
+                <text x="326" y="78" text-anchor="middle" fill="currentColor" font-size="12" font-family="var(--font-mono)">02 RUNTIME</text>
+                <text x="326" y="131" text-anchor="middle" fill="currentColor" font-size="12" font-weight="600" id="svg-runtime-label">Rust Async</text>
+              </g>
+
+              <!-- Stage 3: Storage -->
+              <g>
+                <path d="M 460 126 L 534 94 L 608 126 L 534 158 Z" fill="var(--color-deep)" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M 460 126 L 460 206 L 534 238 L 534 158 Z" fill="var(--color-deep-elevated)" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M 608 126 L 608 206 L 534 238 L 534 158 Z" fill="var(--color-deep)" stroke="currentColor" stroke-width="1.5"/>
+                <text x="534" y="78" text-anchor="middle" fill="currentColor" font-size="12" font-family="var(--font-mono)">03 STORAGE</text>
+                <text x="534" y="131" text-anchor="middle" fill="currentColor" font-size="12" font-weight="600" id="svg-storage-label">LSM Segments</text>
+              </g>
+
+              <text x="326" y="302" text-anchor="middle" fill="currentColor" fill-opacity="0.82" font-size="12" font-family="var(--font-mono)" id="svg-ack-label">
+                fsync ack path: durable commit before ack
+              </text>
+            </svg>
+            <p class="arch-note" id="arch-summary" aria-live="polite"></p>
+          </div>
+
+          <div class="composer-controls">
+            <div class="slot-group">
+              <h3>Queue buffer</h3>
+              <div class="pill-row" role="group" aria-label="Queue buffer">
+                <button type="button" class="dark-choice" data-slot="queue" data-val="wal-ring" aria-pressed="true">WAL Ring</button>
+                <button type="button" class="dark-choice" data-slot="queue" data-val="part-log" aria-pressed="false">Partitioned Log</button>
+                <button type="button" class="dark-choice" data-slot="queue" data-val="sqlite-outbox" aria-pressed="false">SQLite Outbox</button>
+              </div>
+            </div>
+
+            <div class="slot-group">
+              <h3>Runtime worker</h3>
+              <div class="pill-row" role="group" aria-label="Runtime worker">
+                <button type="button" class="dark-choice" data-slot="runtime" data-val="rust-async" aria-pressed="true">Rust Async</button>
+                <button type="button" class="dark-choice" data-slot="runtime" data-val="go-pool" aria-pressed="false">Go Worker Pool</button>
+                <button type="button" class="dark-choice" data-slot="runtime" data-val="c99-loop" aria-pressed="false">C99 Event Loop</button>
+              </div>
+            </div>
+
+            <div class="slot-group">
+              <h3>Storage engine</h3>
+              <div class="pill-row" role="group" aria-label="Storage engine">
+                <button type="button" class="dark-choice" data-slot="storage" data-val="lsm" aria-pressed="true">LSM Segments</button>
+                <button type="button" class="dark-choice" data-slot="storage" data-val="btree" aria-pressed="false">B-Tree Page File</button>
+                <button type="button" class="dark-choice" data-slot="storage" data-val="ledger" aria-pressed="false">Append Ledger</button>
+              </div>
+            </div>
+
+            <div class="config-box">
+              <div class="config-top">
+                <strong>Generated workshop.toml</strong>
+                <button type="button" class="dark-choice" id="copy-config-btn">Copy config</button>
+              </div>
+              <pre class="config-pre"><code id="config-output"></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="float-dock" id="float-dock" aria-label="Quick section dock" aria-hidden="true" hidden>
+    <a class="dock-link" href="#start">Track</a>
+    <a class="dock-link" href="#shelf">Shelf</a>
+    <a class="dock-link" href="#systems">Systems</a>
+    <button type="button" class="dock-btn" id="dock-search-btn">
+      <span>Search</span>
+      <span class="dock-kbd">⌘K</span>
+    </button>
+  </nav>
+
+  <dialog class="search-dialog" id="search-modal" aria-labelledby="search-modal-title">
+    <div class="dialog-head">
+      <label id="search-modal-title" for="modal-search-input" class="sr-label">Catalog</label>
+      <input
+        type="search"
+        id="modal-search-input"
+        class="search-input"
+        placeholder="Jump to a volume or system layer..."
+        autocomplete="off"
+      >
+      <button type="button" class="btn-secondary" id="close-search-btn" aria-label="Close search">Close</button>
+    </div>
+    <ul class="dialog-results" id="modal-results" role="listbox" aria-label="Matching entries"></ul>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>Redhook Systems Press, Portland. Zero-dependency reference starter.</span>
+      <div class="footer-links">
+        <a href="#top">Back to top</a>
+        <a href="#start">Reading tracks</a>
+        <a href="#shelf">Monograph shelf</a>
+        <a href="#systems">Architecture composer</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const VOLUMES = [
+        {
+          id: "vol-01",
+          code: "VOL-01",
+          title: "Write-Ahead Log Geometry",
+          role: "storage",
+          depth: "foundations",
+          pages: 184,
+          lab: "wal-replay-c",
+          tone: "a",
+          height: 256,
+          tags: ["wal", "durability", "fsync", "recovery", "storage"],
+          summary: "Framing records, CRC32C checksums, torn-write detection, and deterministic crash replay.",
+          chapters: [
+            "Record headers and alignment on 4 KiB blocks",
+            "Group commit queues under concurrent writers",
+            "Checkpoint truncation without blocking readers"
+          ]
+        },
+        {
+          id: "vol-02",
+          code: "VOL-02",
+          title: "Bounded Worker Queues",
+          role: "runtime",
+          depth: "foundations",
+          pages: 162,
+          lab: "ring-backpressure",
+          tone: "b",
+          height: 236,
+          tags: ["queue", "backpressure", "runtime", "scheduling"],
+          summary: "Applying explicit queue capacities, load shedding thresholds, and fair work stealing.",
+          chapters: [
+            "Memory ceilings on ring buffers",
+            "Cancellation propagation across worker pools",
+            "Measuring tail latency under saturation"
+          ]
+        },
+        {
+          id: "vol-03",
+          code: "VOL-03",
+          title: "NVMe Page Cache Layout",
+          role: "hardware",
+          depth: "foundations",
+          pages: 208,
+          lab: "direct-io-bench",
+          tone: "c",
+          height: 266,
+          tags: ["nvme", "io", "cache", "hardware", "storage"],
+          summary: "Aligning direct I/O submissions with device queues and avoiding double buffering.",
+          chapters: [
+            "Submission queues and interrupt coalescing",
+            "Fixed-size buffer pools with clock eviction",
+            "Thermal throttling effects on write latency"
+          ]
+        },
+        {
+          id: "vol-04",
+          code: "VOL-04",
+          title: "LSM Compaction Budgets",
+          role: "storage",
+          depth: "production",
+          pages: 224,
+          lab: "lsm-level-sim",
+          tone: "b",
+          height: 248,
+          tags: ["lsm", "compaction", "storage", "bloom"],
+          summary: "Balancing write amplification, bloom filter bits, and leveled merge pacing in production.",
+          chapters: [
+            "Size-tiered vs leveled compaction schedules",
+            "Prefix bloom filters for range scans",
+            "Rate-limiting background merges during traffic spikes"
+          ]
+        },
+        {
+          id: "vol-05",
+          code: "VOL-05",
+          title: "Cooperative Async Runtimes",
+          role: "runtime",
+          depth: "production",
+          pages: 196,
+          lab: "epoll-executor",
+          tone: "a",
+          height: 242,
+          tags: ["async", "runtime", "io", "scheduler", "epoll"],
+          summary: "Preventing starvation when CPU-heavy loops share an evented socket poll thread.",
+          chapters: [
+            "Task budgets and cooperative yield points",
+            "Separating blocking disk calls from socket loops",
+            "Structured task trees and graceful drain"
+          ]
+        },
+        {
+          id: "vol-06",
+          code: "VOL-06",
+          title: "Clock Drift and Leases",
+          role: "hardware",
+          depth: "production",
+          pages: 174,
+          lab: "monotonic-lease",
+          tone: "c",
+          height: 228,
+          tags: ["clock", "lease", "hardware", "ntp", "consensus"],
+          summary: "Using monotonic timers, oscillator skew bounds, and fencing tokens across racks.",
+          chapters: [
+            "Why wall clocks jump backward during NTP slews",
+            "Computing conservative leader lease intervals",
+            "Hardware timestamping on Linux NICs"
+          ]
+        },
+        {
+          id: "vol-07",
+          code: "VOL-07",
+          title: "B-Tree Latch Coupling",
+          role: "storage",
+          depth: "internals",
+          pages: 246,
+          lab: "btree-crabbing",
+          tone: "a",
+          height: 272,
+          tags: ["btree", "latch", "concurrency", "storage", "pages"],
+          summary: "Optimistic lock coupling, page splits under contention, and crash-safe sibling pointers.",
+          chapters: [
+            "Pessimistic crabbing vs optimistic version counters",
+            "Handling structural splits during concurrent scans",
+            "Slotted page compaction and free-space maps"
+          ]
+        },
+        {
+          id: "vol-08",
+          code: "VOL-08",
+          title: "Zero-Copy Packet Rings",
+          role: "runtime",
+          depth: "internals",
+          pages: 214,
+          lab: "ring-dma-lab",
+          tone: "b",
+          height: 252,
+          tags: ["packet", "ring", "hardware", "runtime", "io"],
+          summary: "Descriptor ownership, cache-line padding, and memory barriers between producer and NIC.",
+          chapters: [
+            "Eliminating false sharing on head and tail indices",
+            "Acquire-release fences across ARM64 and x86-64",
+            "Batching completions to amortize syscall overhead"
+          ]
+        }
+      ];
+
+      const ARCH_OPTIONS = {
+        queue: {
+          "wal-ring": { label: "WAL Ring", cfg: 'mode = "wal_ring"\ncapacity_mb = 256', note: "Bounded disk-backed ring absorbs burst writes with predictable memory." },
+          "part-log": { label: "Partitioned Log", cfg: 'mode = "partitioned_log"\npartitions = 8', note: "Per-key ordering across eight independent append streams." },
+          "sqlite-outbox": { label: "SQLite Outbox", cfg: 'mode = "sqlite_outbox"\njournal = "WAL"', note: "Single-file transactional outbox suited for local-first nodes." }
+        },
+        runtime: {
+          "rust-async": { label: "Rust Async", cfg: 'executor = "rust_async"\nworker_threads = 4', note: "Cooperative poll loop with explicit task budgets." },
+          "go-pool": { label: "Go Worker Pool", cfg: 'executor = "go_pool"\nmax_workers = 64', note: "Bounded goroutine pool with context cancellation." },
+          "c99-loop": { label: "C99 Event Loop", cfg: 'executor = "c99_epoll"\nring_depth = 1024', note: "Single-threaded epoll reactor with zero heap allocation on hot path." }
+        },
+        storage: {
+          lsm: { label: "LSM Segments", cfg: 'engine = "lsm"\ncompaction = "leveled"', ack: "fsync ack path: memtable + WAL commit before ack" },
+          btree: { label: "B-Tree Page File", cfg: 'engine = "btree"\npage_bytes = 8192', ack: "fsync ack path: redo log flush then page checkpoint" },
+          ledger: { label: "Append Ledger", cfg: 'engine = "append_ledger"\nsegment_mb = 128', ack: "fsync ack path: sequential CRC frame append" }
+        }
+      };
+
+      const state = {
+        role: "storage",
+        depth: "foundations",
+        selectedVol: VOLUMES[0].id,
+        filter: "",
+        arch: { queue: "wal-ring", runtime: "rust-async", storage: "lsm" },
+        motionPaused: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      };
+
+      // 1. Domain-Chameleon Palette Engine
+      const themeBtns = document.querySelectorAll("[data-set-theme]");
+      themeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-set-theme");
+          document.documentElement.setAttribute("data-theme", next);
+          themeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          drawSilkFrame(0);
+        });
+      });
+
+      // 2. Poster-first Ambient Hero Canvas
+      const canvas = document.getElementById("hero-silk");
+      const ctx = canvas.getContext("2d");
+      const motionBtn = document.getElementById("motion-toggle");
+      let rafId = 0;
+      let phase = 0;
+
+      function updateMotionButton() {
+        motionBtn.setAttribute("aria-pressed", String(state.motionPaused));
+        motionBtn.textContent = state.motionPaused ? "Resume ambient motion" : "Pause ambient motion";
+      }
+
+      function sizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawSilkFrame(t) {
+        if (!ctx) return;
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width || 800;
+        const h = rect.height || 520;
+        ctx.clearRect(0, 0, w, h);
+        const styles = getComputedStyle(document.documentElement);
+        const accent = styles.getPropertyValue("--color-accent").trim() || "currentColor";
+        const light = styles.getPropertyValue("--color-on-deep").trim() || "currentColor";
+
+        for (let i = 0; i < 7; i++) {
+          ctx.beginPath();
+          const yBase = h * (0.2 + i * 0.11);
+          const amp = 16 + i * 4;
+          for (let x = 0; x <= w; x += 28) {
+            const y = yBase + Math.sin(x * 0.0045 + t * 0.65 + i * 0.7) * amp + Math.cos(x * 0.002 - t * 0.35 + i) * 10;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = i % 2 === 0 ? accent : light;
+          ctx.globalAlpha = i % 2 === 0 ? 0.38 : 0.14;
+          ctx.lineWidth = i % 2 === 0 ? 1.5 : 1;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function tick() {
+        if (state.motionPaused) return;
+        phase += 0.012;
+        drawSilkFrame(phase);
+        rafId = requestAnimationFrame(tick);
+      }
+
+      motionBtn.addEventListener("click", () => {
+        state.motionPaused = !state.motionPaused;
+        updateMotionButton();
+        cancelAnimationFrame(rafId);
+        if (!state.motionPaused) tick();
+      });
+
+      window.addEventListener("resize", () => {
+        sizeCanvas();
+        drawSilkFrame(phase);
+      });
+
+      sizeCanvas();
+      updateMotionButton();
+      drawSilkFrame(0);
+      if (!state.motionPaused) tick();
+
+      // 3. Visitor Lens Picker
+      const recList = document.getElementById("recommended-list");
+      function renderRecommendations() {
+        const scored = VOLUMES.map((v) => {
+          const score = (v.role === state.role ? 2 : 0) + (v.depth === state.depth ? 2 : 0);
+          return { v, score };
+        }).sort((a, b) => b.score - a.score).slice(0, 3);
+
+        recList.innerHTML = "";
+        scored.forEach(({ v }) => {
+          const li = document.createElement("li");
+          li.className = "rec-row";
+          li.innerHTML = `
+            <span class="rec-code">${v.code}</span>
+            <div class="rec-body">
+              <h3>${v.title}</h3>
+              <p>${v.summary}</p>
+            </div>
+            <div class="rec-meta">
+              <span class="rec-pages">${v.pages} pp</span>
+              <button type="button" class="btn-secondary" data-jump-vol="${v.id}">Inspect volume</button>
+            </div>
+          `;
+          recList.appendChild(li);
+        });
+
+        recList.querySelectorAll("[data-jump-vol]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectVolume(btn.getAttribute("data-jump-vol"));
+            document.getElementById("shelf").scrollIntoView();
+          });
+        });
+      }
+
+      document.querySelectorAll("[data-role]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.role = btn.getAttribute("data-role");
+          document.querySelectorAll("[data-role]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderRecommendations();
+        });
+      });
+
+      document.querySelectorAll("[data-depth]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.depth = btn.getAttribute("data-depth");
+          document.querySelectorAll("[data-depth]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderRecommendations();
+        });
+      });
+
+      // 4. Tactile 3D Monograph Shelf
+      const shelfRack = document.getElementById("shelf-rack");
+      const shelfFilter = document.getElementById("shelf-filter");
+      const shelfCount = document.getElementById("shelf-count");
+
+      function renderShelf() {
+        const q = state.filter.trim().toLowerCase();
+        let matches = 0;
+        shelfRack.innerHTML = "";
+
+        VOLUMES.forEach((v) => {
+          const hay = `${v.code} ${v.title} ${v.role} ${v.depth} ${v.tags.join(" ")} ${v.summary}`.toLowerCase();
+          const isMatch = !q || hay.includes(q);
+          if (isMatch) matches += 1;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "spine";
+          if (q) btn.classList.add(isMatch ? "is-match" : "is-dimmed");
+          btn.setAttribute("data-tone", v.tone);
+          btn.style.setProperty("--spine-h", `${v.height}px`);
+          btn.setAttribute("aria-pressed", String(v.id === state.selectedVol));
+          btn.innerHTML = `<span class="spine-code">${v.code}</span><span class="spine-label">${v.title}</span>`;
+          btn.addEventListener("click", () => selectVolume(v.id));
+          shelfRack.appendChild(btn);
+        });
+
+        shelfCount.textContent = q
+          ? `Highlighted ${matches} of ${VOLUMES.length} volumes`
+          : `Showing ${VOLUMES.length} of ${VOLUMES.length} volumes`;
+      }
+
+      function selectVolume(id) {
+        const vol = VOLUMES.find((v) => v.id === id) || VOLUMES[0];
+        state.selectedVol = vol.id;
+        document.getElementById("insp-code").textContent = vol.code;
+        document.getElementById("insp-title").textContent = vol.title;
+        document.getElementById("insp-summary").textContent = vol.summary;
+        document.getElementById("insp-pages").textContent = `${vol.pages} pages`;
+        document.getElementById("insp-role").textContent = vol.role[0].toUpperCase() + vol.role.slice(1);
+        document.getElementById("insp-depth").textContent = vol.depth[0].toUpperCase() + vol.depth.slice(1);
+        document.getElementById("insp-lab").textContent = vol.lab;
+        const ch = document.getElementById("insp-chapters");
+        ch.innerHTML = "";
+        vol.chapters.forEach((c) => {
+          const li = document.createElement("li");
+          li.textContent = c;
+          ch.appendChild(li);
+        });
+        renderShelf();
+      }
+
+      shelfFilter.addEventListener("input", (e) => {
+        state.filter = e.target.value;
+        renderShelf();
+      });
+
+      // 5. Interactive Architecture Composer
+      function renderArch() {
+        const q = ARCH_OPTIONS.queue[state.arch.queue];
+        const r = ARCH_OPTIONS.runtime[state.arch.runtime];
+        const s = ARCH_OPTIONS.storage[state.arch.storage];
+
+        document.getElementById("svg-queue-label").textContent = q.label;
+        document.getElementById("svg-runtime-label").textContent = r.label;
+        document.getElementById("svg-storage-label").textContent = s.label;
+        document.getElementById("svg-ack-label").textContent = s.ack;
+        document.getElementById("arch-summary").textContent = `${q.note} ${r.note}`;
+        document.getElementById("config-output").textContent = `[queue]\n${q.cfg}\n\n[runtime]\n${r.cfg}\n\n[storage]\n${s.cfg}`;
+      }
+
+      document.querySelectorAll("[data-slot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const slot = btn.getAttribute("data-slot");
+          state.arch[slot] = btn.getAttribute("data-val");
+          document.querySelectorAll(`[data-slot="${slot}"]`).forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderArch();
+        });
+      });
+
+      const copyBtn = document.getElementById("copy-config-btn");
+      copyBtn.addEventListener("click", () => {
+        const text = document.getElementById("config-output").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        copyBtn.textContent = "Copied";
+        setTimeout(() => { copyBtn.textContent = "Copy config"; }, 1400);
+      });
+
+      // 6. Full-screen Circular Clip-Path Bento Menu
+      const bentoMenu = document.getElementById("bento-menu");
+      const openBentoBtn = document.getElementById("open-bento-btn");
+      const closeBentoBtn = document.getElementById("close-bento-btn");
+
+      function setBentoOpen(open) {
+        openBentoBtn.setAttribute("aria-expanded", String(open));
+        if (open) {
+          bentoMenu.hidden = false;
+          bentoMenu.setAttribute("aria-hidden", "false");
+          requestAnimationFrame(() => bentoMenu.classList.add("is-open"));
+          closeBentoBtn.focus();
+        } else {
+          bentoMenu.classList.remove("is-open");
+          bentoMenu.setAttribute("aria-hidden", "true");
+          bentoMenu.hidden = true;
+          openBentoBtn.focus();
+        }
+      }
+
+      openBentoBtn.addEventListener("click", () => setBentoOpen(true));
+      closeBentoBtn.addEventListener("click", () => setBentoOpen(false));
+      bentoMenu.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => setBentoOpen(false));
+      });
+
+      // 7. Context-Inverting Floating Bottom Dock
+      const dock = document.getElementById("float-dock");
+      function updateDockVisibility() {
+        const show = window.scrollY > 220;
+        dock.hidden = !show;
+        dock.setAttribute("aria-hidden", String(!show));
+      }
+      window.addEventListener("scroll", updateDockVisibility, { passive: true });
+      updateDockVisibility();
+
+      if ("IntersectionObserver" in window) {
+        const darkSections = document.querySelectorAll('[data-surface="dark"]');
+        const visibleDark = new Set();
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) visibleDark.add(entry.target);
+            else visibleDark.delete(entry.target);
+          });
+          dock.classList.toggle("inv", visibleDark.size > 0);
+        }, { rootMargin: "-75% 0px -5% 0px" });
+        darkSections.forEach((sec) => obs.observe(sec));
+      }
+
+      // 8. Instant Search Overlay (Cmd/Ctrl+K or /)
+      const modal = document.getElementById("search-modal");
+      const modalInput = document.getElementById("modal-search-input");
+      const modalResults = document.getElementById("modal-results");
+      let activeIdx = 0;
+
+      function openSearch() {
+        if (!modal.open) modal.showModal();
+        modalInput.value = "";
+        activeIdx = 0;
+        renderModalResults("");
+        modalInput.focus();
+      }
+
+      function renderModalResults(query) {
+        const q = query.trim().toLowerCase();
+        const items = VOLUMES.filter((v) => !q || `${v.code} ${v.title} ${v.tags.join(" ")}`.toLowerCase().includes(q));
+        modalResults.innerHTML = "";
+        items.forEach((v, idx) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dialog-item-btn";
+          btn.setAttribute("role", "option");
+          btn.setAttribute("aria-selected", String(idx === activeIdx));
+          btn.innerHTML = `<span>${v.title}</span><span class="dialog-tag">${v.code}</span>`;
+          btn.addEventListener("click", () => {
+            selectVolume(v.id);
+            modal.close();
+            document.getElementById("shelf").scrollIntoView();
+          });
+          li.appendChild(btn);
+          modalResults.appendChild(li);
+        });
+      }
+
+      modalInput.addEventListener("input", (e) => {
+        activeIdx = 0;
+        renderModalResults(e.target.value);
+      });
+
+      modalInput.addEventListener("keydown", (e) => {
+        const btns = modalResults.querySelectorAll(".dialog-item-btn");
+        if (!btns.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % btns.length;
+          btns.forEach((b, i) => b.setAttribute("aria-selected", String(i === activeIdx)));
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + btns.length) % btns.length;
+          btns.forEach((b, i) => b.setAttribute("aria-selected", String(i === activeIdx)));
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          btns[activeIdx].click();
+        }
+      });
+
+      document.getElementById("dock-search-btn").addEventListener("click", openSearch);
+      document.getElementById("hero-search-btn").addEventListener("click", openSearch);
+      document.getElementById("close-search-btn").addEventListener("click", () => modal.close());
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          openSearch();
+        } else if (e.key === "/" && !e.target.matches("input,textarea") && !modal.open) {
+          e.preventDefault();
+          openSearch();
+        } else if (e.key === "Escape" && !bentoMenu.hidden) {
+          setBentoOpen(false);
+        }
+      });
+
+      renderRecommendations();
+      selectVolume(VOLUMES[0].id);
+      renderArch();
+    })();
+  </script>
+</body>
+</html>

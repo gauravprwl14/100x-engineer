@@ -55,7 +55,7 @@ Scanning all 146 `creator-os` / `content` JSONL transcripts created between Dec 
 | **Skill tool (all planning & UI skills)** | `requirements-intake`, `feature-planning`, `solution-architecture`, `ui-guardrail`, `ui-baseline`, `ux-audit`, `qa-strategy` | **0** | **0% passive activation** |
 | Bash CLI (hook/workflow-driven) | `plan_feature` | 30 | **Ran because the pipeline calls it** |
 | Bash CLI | `plan_dag` (10), `agent_report` (7), `ui_baseline` (5), `prd` (3), `design_slop` (2) | 27 | Mechanical gates actually execute |
-| Bash CLI | `ux_audit` (0), `testplan` (0), `design_taste` (0) | 0 | **Bonus defect:** `creator-os/DESIGN.md` cites `100x design_taste`, which does not exist in `100x` |
+| Bash CLI | `ux_audit` (0), `testplan` (0), `design_taste` (0) | 0 | **Bonus defect:** `creator-os/DESIGN.md` cited `100x design_taste` before it existed on `main` *(update: PR #54 subsequently merged `scripts/design_taste.py` onto `main`)* |
 
 **Key lesson:** Any new PM guidance that lives only in a standalone `SKILL.md` relying on model self-selection will inherit this **0/146 activation rate**. Gates only protect users when wired into tools that already fire (`plan_feature`, `plan_dag`, `agent_report`, `ui_baseline`/`pre_pr`).
 
@@ -132,7 +132,21 @@ To test Options A, B, and C without confirmation bias, we ran two placebo-contro
 | `r2-t2-library-redesign` *(ceiling warn)* | **9.0 `[9, 9]`** (recall 9.0) | 8.0 `[8, 8]` (recall 9.0) | 8.5 `[9, 8]` (recall 9.0) | Prompt context already named `DESIGN.md`, `<ProviderModelPicker />`, and sync `/api/radar/scan`, pushing placebo to ceiling (`9.0`). `current-100x` lost points for Class A/B/C + N/A boilerplate and Playwright/320px sprawl. |
 | `r2-t3-podcast-repurposer` *(non-ceiling)* | 7.0 `[7, 7]` (recall 6.0) | 5.5 `[5, 6]` (recall 5.0) | **9.0 `[9, 9]` (recall 9.0)** | Only `pm-gate-v2` reliably challenged 1-to-1 -> 1-to-many (`1..N` multi-package angles), added pre-ffmpeg HITL + opt-in Express mode, replaced text-only slides with selectable templates + hooks, and required unmocked `localhost:8766` verification. |
 
-### 4.3 Combined Empirical Takeaways Across All 50 Runs
+### 4.3 Round 3 — Post-PR-#54 Head-to-Head Verification Bench (18 Runs, 3 Blind Judges, `seed=20261231`)
+
+After PR #54 (`design_taste`) and PR #61 (`design-dissect`) landed on `main` and were merged into this branch, a third blind head-to-head benchmark tested whether the merged PR #57 stack (`ux_pattern` + `design_taste` + solo-tier intake pruning) improves over post-PR-#54 `origin/main` without degrading precision, concision, or accuracy.
+
+**Design:** 3 realistic tasks covering high-cardinality tag filtering (`v3-t1-myntra-tag-filters`, 45→300+ tags, 375px mobile, 400ms queries), multi-agent Showrunner workflow (`v3-t2-agentic-showrunner-flow`), and chat-vs-catalog archetype boundaries (`v3-t3-chat-vs-catalog-boundary`) × 3 arms (`placebo`, `origin_main` [post-PR-#54 `requirements-intake` + `ui-guardrail`/`design_taste`], `pr57_merged` [PR #57 merged with `design_taste` + `ux_pattern`]) × 2 reps = **18 isolated runs** scored by 3 independent blind judges (`prompt_bench.py`, zero warnings, zero arm leaks).
+
+| Arm | Formal Verdict vs Placebo | Overall | Correctness | Recall | Precision | Surgical | Usefulness | Concision | Wrong Claims | Length vs Placebo | Sign Test vs Placebo |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `placebo` | reference | **6.67** | 8.67 | 5.67 | 8.17 | 7.67 | 7.67 | 6.17 | 0.00 | — | — |
+| `origin_main` (post-PR-#54) | no better (noise) | **5.33** (-1.34) | 7.83 | 5.17 | 4.83 | 5.33 | 6.33 | 5.67 | 0.17 | +19.7% | 0/1/5 (`p = 0.0625`) |
+| **`pr57_merged`** | **better than placebo** | **8.67 (+2.00)** | **9.00** | **8.67** | **8.67** | **8.33** | **9.00** | **8.67** | **0.00** | **-28.0%** | **6/0/0 (`p = 0.0312`)** |
+
+**Per-task overall means:** `v3-t1-myntra-tag-filters` (`placebo` 6.5, `origin_main` 5.5, `pr57_merged` **9.0**); `v3-t2-agentic-showrunner-flow` (`placebo` 6.5, `origin_main` 4.5, `pr57_merged` **8.0**); `v3-t3-chat-vs-catalog-boundary` (`placebo` 7.0, `origin_main` 6.0, `pr57_merged` **9.0**). `pr57_merged` beat both `placebo` (`+2.00`, `p = 0.0312`, 6/0/0) and post-PR-#54 `origin_main` (`+3.34`, 6/0/0) on **every dimension** while cutting answer length by **28.0%** vs `placebo` and **41%** vs `origin_main` (2,544 vs 4,286 words), resolving Round 2's `+30%` length warning completely.
+
+### 4.4 Combined Empirical Takeaways Across All 68 Runs
 
 1. **`current-100x` has a real, statistically significant solo-tier penalty:** Across both rounds combined, `current-100x` lost **0/0/14** matched runs against placebo (exact two-sided sign test `p = 0.00012`), with `+34%` to `+44%` answer bloat and lowest recall (`6.67` in Round 2). Bolting more checklists onto it without removing solo-tier ceremony will fail.
 2. **PM personas actively hurt (`0/0/8`, `p = 0.0078`):** Named PM frameworks (JTBD, OST, Cagan, LNO, Shape Up) create jargon headers and volume without catching a single extra defect.
@@ -212,4 +226,4 @@ Whenever `plan_feature new --work ...` includes `ui` or `workflow` (any user-fac
 - `100x` repo audit: `skills/INDEX.md`, `skills/100x/SKILL.md`, `skills/requirements-intake/SKILL.md`, `skills/feature-planning/SKILL.md`, `skills/solution-architecture/SKILL.md`, `skills/design-craft/SKILL.md`, `skills/ui-guardrail/SKILL.md`, `skills/ux-audit/SKILL.md`, `skills/orchestrate/SKILL.md`, `agents/requirements-analyst.md`, `agents/solution-architect.md`, `agents/frontend-engineer.md`, `agents/qa-engineer.md`, `scripts/data/edge_cases_ui.json`, `scripts/data/baseline.json`.
 - `creator-os` audit (`2026-12-23` to `2026-12-29`): `/Users/gauravporwal/Sites/projects/gp/content/creator-os/DESIGN.md` (T1–T12), git commits (`7186a649`, `49a174c2`, `13647162`, `02670d0f`, `39cd9385`, `be36dc3e`, `c3f0813c`, `1cf866b8`, `5e7010ce`, `bc409539`), and 146 local session transcripts (`1f7873ac`, `67f26b3f`, `e6f075dd`, `1d21a776`, `4ed36ba4`, `bc245c4d`).
 - External PM & UX craft literature: Marty Cagan, *Four Big Risks* (SVPG, `svpg.com/four-big-risks`); Ryan Singer, *Shape Up — Chapter 4: Find the Elements (Breadboarding)* (`basecamp.com/shapeup`); Wharton, Rieman, Lewis & Polson (1994), *The Cognitive Walkthrough Method* & NN/g Cognitive Walkthrough guide; Teresa Torres, *Opportunity Solution Trees* (*Continuous Discovery Habits*); Shreyas Doshi, *LNO Effectiveness Framework* & *Pre-Mortems*; Linear Method (*Principles & Practices*, `linear.app/method`); Hong et al. (2023/2024), *MetaGPT* & Qian et al. (2024), *ChatDev* multi-agent analyses.
-- Blind benchmark studies: `SOURCE: original` — Round 1 (`pm-bench`, 32 runs, `seed=20261229`) and Round 2 (`pm-bench-r2`, 18 runs, `seed=20261230`) executed via `scripts/prompt_bench.py`.
+- Blind benchmark studies: `SOURCE: original` — Round 1 (`pm-bench`, 32 runs, `seed=20261229`), Round 2 (`pm-bench-r2`, 18 runs, `seed=20261230`), and Round 3 (`pm-bench-v3-run`, 18 runs, `seed=20261231`, post-PR-#54 head-to-head) executed via `scripts/prompt_bench.py`.
