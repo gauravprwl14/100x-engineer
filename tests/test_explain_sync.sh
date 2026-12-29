@@ -14,7 +14,7 @@ has()  { grep -qF -- "$1" "${2:-$TMP/out}" && ok "has: $1" || bad "missing: $1";
 no()   { grep -qF -- "$1" "${2:-$TMP/out}" && bad "false positive: $1" || ok "absent: $1"; }
 run()  { python3 "$ES" "$@" --repo "$R" > "$TMP/out" 2>&1; }
 
-R="$TMP/repo"; mkdir -p "$R/src" "$R/other" "$R/explain/alpha"; cd "$R"
+R="$TMP/repo"; mkdir -p "$R/src" "$R/other" "$R/explain/alpha"; cd "$R" || exit 1
 git init -q -b main; git config user.email e@e; git config user.name e
 printf 'def greet():\n    return "hello"\n' > src/app.py
 printf 'x = 1\n' > other/util.py
@@ -92,6 +92,23 @@ p = sys.argv[1]; d = json.load(open(p)); d["pin"] = sys.argv[2]; json.dump(d, op
 PY
 run status; rc_is 2 $? "pin not on main's history exits 2"
 has "history was rewritten"
+run pin; rc_is 2 $? "pin without --force refuses on rewritten history"
+run pin --force; rc_is 0 $? "pin --force recovers from non-ancestor pin"
+has "pinned "
+
+echo "== rewritten history via git reset --hard + new commit =="
+git add explain/.sync.json; git commit -qm "pin before reset"
+cp explain/.sync.json "$TMP/sync.bak"
+git reset --hard -q HEAD~2
+echo 'z = 3' >> other/util.py
+git commit -qam "rewritten commit"
+cp "$TMP/sync.bak" explain/.sync.json
+run status; rc_is 2 $? "status after git reset --hard exits 2"
+has "history was rewritten"
+run pin --force; rc_is 0 $? "pin --force recovers after git reset --hard + new commit"
+has "pinned "
+new_tip=$(git rev-parse HEAD)
+grep -qF "$new_tip" explain/.sync.json && ok "pin updated to new HEAD" || bad "pin not updated to new HEAD"
 
 echo "explain_sync: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
