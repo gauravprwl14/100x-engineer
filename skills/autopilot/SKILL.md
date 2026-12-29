@@ -156,8 +156,8 @@ flowchart TD
 8. Done needs an audit with no skipped step: every step the size requires ran, or was
    skipped with a recorded reason (AP-DONE).
    *Enforced by:* `100x autopilot audit --run <id>` exits 1 while a step is skipped
-9. An active autopilot run persists across turns and `/compact` until explicitly closed.
-   *Enforced by:* `hooks/session_start.py` injects active runs from `100x autopilot active` until `100x autopilot finish --run <id>`
+9. An active autopilot run persists across `/compact` until explicitly closed.
+   *Enforced by:* `hooks/session_start.py` injects active runs on `compact` via `session_start_line` until `100x autopilot finish --run <id>`
 
 ## Evolving the rules
 

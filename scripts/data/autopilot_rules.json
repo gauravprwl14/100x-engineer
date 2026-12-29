@@ -90,7 +90,7 @@
       "id": "AP-BUDGET",
       "group": "cost",
       "when": "always",
-      "do": "S: no agents. M: at most 3 agents (engineer, code-reviewer, qa-engineer) and 2 fix rounds. L: orchestrate's own limits. Every tier: briefs under 40 lines, reviewers read the diff, not the repo; stop and report when a cap is hit"
+      "do": "S: no agents. M: at most 3 agents (engineer, code-reviewer, qa-engineer) and 2 fix rounds (unless a committed .100x-autopilot.json sets max_review_rounds or full_pr_review_auto_fix). L: orchestrate's own limits. Every tier: briefs under 40 lines, reviewers read the diff, not the repo; stop and report when a cap is hit"
     },
     {
       "id": "AP-DONE",

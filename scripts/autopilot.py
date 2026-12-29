@@ -56,6 +56,7 @@ import secrets
 import shlex
 import subprocess
 import sys
+import urllib.parse
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from _paths import user_path  # noqa: E402
@@ -73,6 +74,8 @@ PRE_APPROVABLE = ("push", "pr")
 POLICY_NAME = ".100x-autopilot.json"
 POLICY_SCHEMA = 1
 POLICY_MAX_ALLOW = ("push", "pr", "merge", "deploy")
+POLICY_REVIEW_MODES = ("default", "full_pr_review_auto_fix", "diff_review")
+GIT_TIMEOUT_S = 3
 POLICY_KEYS = frozenset((
     "schema",
     "allow",
@@ -573,19 +576,35 @@ def required_text(label, text):
 
 
 def _git_show(root, spec):
-    """Exact file text from git (trailing newlines kept), or None when absent."""
+    """Exact UTF-8 file text from git (trailing newlines kept), or None when absent."""
     try:
         done = subprocess.run(["git", "-C", str(root), "show", spec],
-                              capture_output=True, text=True, timeout=3)
+                              capture_output=True, timeout=GIT_TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return done.stdout if done.returncode == 0 else None
+    if done.returncode != 0:
+        return None
+    try:
+        return done.stdout.decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise AutopilotError(f"committed {POLICY_NAME} is not valid UTF-8: {err}")
 
 
 def _check_policy_str(name, value):
     if not isinstance(value, str) or not value.strip():
         raise AutopilotError(f"{POLICY_NAME}: {name} must be a non-empty string")
     return required_text(f"{POLICY_NAME} {name}", value)
+
+
+def _check_health_url(value):
+    url = _check_policy_str("health_url", value)
+    if any(ch.isspace() for ch in url):
+        raise AutopilotError(f"{POLICY_NAME}: health_url must not contain whitespace")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise AutopilotError(
+            f"{POLICY_NAME}: health_url must be an http(s) URL with a host")
+    return url
 
 
 def validate_policy(doc):
@@ -612,7 +631,12 @@ def validate_policy(doc):
             f"agent-config are never pre-approved (allowed: {', '.join(POLICY_MAX_ALLOW)})")
     policy = {"schema": POLICY_SCHEMA, "allow": allow}
     if "review_mode" in doc:
-        policy["review_mode"] = _check_policy_str("review_mode", doc["review_mode"])
+        mode = _check_policy_str("review_mode", doc["review_mode"])
+        if mode not in POLICY_REVIEW_MODES:
+            raise AutopilotError(
+                f"{POLICY_NAME}: review_mode {mode!r} refused "
+                f"(allowed: {', '.join(POLICY_REVIEW_MODES)})")
+        policy["review_mode"] = mode
     if "auto_fix_minor" in doc:
         if not isinstance(doc["auto_fix_minor"], bool):
             raise AutopilotError(f"{POLICY_NAME}: auto_fix_minor must be true or false")
@@ -630,17 +654,17 @@ def validate_policy(doc):
     if "deploy_cmd" in doc:
         policy["deploy_cmd"] = _check_policy_str("deploy_cmd", doc["deploy_cmd"])
     if "health_url" in doc:
-        policy["health_url"] = _check_policy_str("health_url", doc["health_url"])
+        policy["health_url"] = _check_health_url(doc["health_url"])
     return policy
 
 
-def load_policy(cwd):
+def load_policy(cwd, *, repo_root=None):
     """Read committed HEAD:.100x-autopilot.json for cwd's git repo, or return None.
 
     Refuses untracked, modified or deleted working-tree policy files so an agent cannot
     escalate its own permissions to merge or deploy without a committed repo policy.
     """
-    top = git_out(cwd, "rev-parse", "--show-toplevel")
+    top = repo_root if repo_root is not None else git_out(cwd, "rev-parse", "--show-toplevel")
     if not top:
         if os.path.lexists(pathlib.Path(cwd) / POLICY_NAME):
             raise AutopilotError(
@@ -653,6 +677,8 @@ def load_policy(cwd):
             raise AutopilotError(f"{POLICY_NAME} must be a regular committed file")
         try:
             wt_text = wt_path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as err:
+            raise AutopilotError(f"{POLICY_NAME} is not valid UTF-8: {err}")
         except OSError as err:
             raise AutopilotError(f"cannot read {wt_path}: {err.strerror}")
     else:
@@ -734,8 +760,9 @@ def check_since(since):
 
 # ---------------------------------------------------------------- runs and decisions
 
-def current_project(cwd):
-    folder = pathlib.Path(cwd).resolve().name or "/"
+def current_project(cwd, *, repo_root=None):
+    top = repo_root if repo_root is not None else git_out(cwd, "rev-parse", "--show-toplevel")
+    folder = pathlib.Path(top or cwd).resolve().name or "/"
     url = git_out(cwd, "remote", "get-url", "origin")
     if not url:
         return folder
@@ -788,58 +815,67 @@ def parse_ts(ts):
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=datetime.timezone.utc)
 
 
-def active_run(cwd=None, *, now=None):
-    """Newest unclosed run for cwd's project started within ACTIVE_WINDOW_HOURS, or None."""
+def active_run(cwd=None, *, now=None, repo_root=None):
+    """Newest unclosed run for cwd's project active within ACTIVE_WINDOW_HOURS, or None."""
     if not log_path().exists():
         return None
     records = read_records()
     finished = {r["run"] for r in records if r["type"] == "finish"}
+    latest_ts = {}
+    for rec in records:
+        rid = rec.get("run")
+        ts = parse_ts(rec.get("ts"))
+        if rid and ts is not None and (rid not in latest_ts or ts > latest_ts[rid]):
+            latest_ts[rid] = ts
     cutoff = (now or utc_now()) - datetime.timedelta(hours=ACTIVE_WINDOW_HOURS)
     recent_open = []
     for run in reversed(runs_in(records)):
         if run["run"] in finished:
             continue
-        started = parse_ts(run.get("ts"))
-        if started is None or started < cutoff:
+        activity = latest_ts.get(run["run"]) or parse_ts(run.get("ts"))
+        if activity is None or activity < cutoff:
             continue
         recent_open.append(run)
     if not recent_open:
         return None
-    project = current_project(cwd or os.getcwd())
+    project = current_project(cwd or os.getcwd(), repo_root=repo_root)
     for run in recent_open:
         if run.get("project") == project:
             return run
     return None
 
 
-def session_start_line(cwd):
-    """One compact SessionStart line for an active run, else a committed repo policy, or None."""
+def session_start_line(cwd, *, source=None, repo_root=None):
+    """One compact SessionStart line: active run on compact, else committed repo policy, or None."""
+    if source == "compact":
+        try:
+            run = active_run(cwd, repo_root=repo_root)
+        except Exception:
+            run = None
+        if run is not None:
+            allow = ",".join(run.get("allow") or []) or "none"
+            policy = run.get("policy") if isinstance(run.get("policy"), dict) else {}
+            mode = policy.get("review_mode")
+            review_mode = mode if mode in POLICY_REVIEW_MODES else "default"
+            goal = printable(run.get("goal") or "").replace('"', "'")
+            run_id = printable(run["run"])
+            return (
+                f'100x autopilot ACTIVE: {run_id} | allow={allow} | review_mode={review_mode} '
+                f'| goal="{goal}" — stay in autopilot; do not ask on allowed actions; '
+                f'run 100x autopilot finish --run {run_id} when complete.'
+            )
     try:
-        run = active_run(cwd)
-    except Exception:
-        run = None
-    if run is not None:
-        allow = ",".join(run.get("allow") or []) or "none"
-        policy = run.get("policy") if isinstance(run.get("policy"), dict) else {}
-        review_mode = policy.get("review_mode") or "default"
-        goal = printable(run.get("goal") or "").replace('"', "'")
-        run_id = printable(run["run"])
-        return (
-            f'100x autopilot ACTIVE: {run_id} | allow={allow} | review_mode={review_mode} '
-            f'| goal="{goal}" — stay in autopilot; do not ask on allowed actions; '
-            f'run 100x autopilot finish --run {run_id} when complete.'
-        )
-    try:
-        top = git_out(cwd, "rev-parse", "--show-toplevel")
+        top = repo_root if repo_root is not None else git_out(cwd, "rev-parse", "--show-toplevel")
         if not top or not os.path.lexists(pathlib.Path(top) / POLICY_NAME):
             return None
-        policy = load_policy(cwd)
+        policy = load_policy(cwd, repo_root=top)
     except Exception:
         return None
     if policy is None:
         return None
     allow = ",".join(policy.get("allow") or []) or "none"
-    review_mode = policy.get("review_mode") or "default"
+    mode = policy.get("review_mode")
+    review_mode = mode if mode in POLICY_REVIEW_MODES else "default"
     return (
         f"100x autopilot policy ({POLICY_NAME}): allow={allow} | review_mode={review_mode} "
         f'— start with `100x autopilot start "<goal>"` when asked.'
