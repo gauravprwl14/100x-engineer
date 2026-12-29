@@ -111,7 +111,7 @@ Exit 1 if any BLOCKING check finds a violation (or any check, under --strict).
 """
 import argparse, ast, functools, json, os, re, subprocess, sys, pathlib
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 from _paths import CONFIG_NAME
 
 PY_EXT = (".py",)
@@ -171,10 +171,7 @@ def overlaps(touched, start, end):
 
 
 def read(path):
-    try:
-        return pathlib.Path(path).read_text(errors="replace")
-    except OSError:
-        return None
+    return read_bounded(path, "craft_check")
 
 
 def is_py(p):
@@ -1578,6 +1575,10 @@ def main():
     for n in names:
         try:
             res = checks[n](added, mod, args.base)
+        except OSError as e:
+            print(f"craft_check: cannot read {e.filename}: {e.strerror or e} -- nothing was "
+                  f"checked.", file=sys.stderr)
+            return 2
         except Exception as e:
             print(f"  ! {n} errored: {type(e).__name__}: {e}", file=sys.stderr)
             hard += 1

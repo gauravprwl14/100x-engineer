@@ -30,7 +30,7 @@ Exit 1 if any BLOCKING check finds a violation (or any check, under --strict).
 """
 import argparse, json, os, re, subprocess, sys, pathlib
 
-from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, unreadable
+from _mutation_guard import changed_files, diff_rev, enter_git_root, path_args, read_bounded, unreadable
 
 TSX_EXT = (".tsx", ".jsx")
 TS_EXT = (".ts", ".js")
@@ -83,10 +83,7 @@ def overlaps(touched, start, end):
 
 
 def read(path):
-    try:
-        return pathlib.Path(path).read_text(errors="replace")
-    except OSError:
-        return None
+    return read_bounded(path, "fe_layers_check")
 
 
 def is_tsx(p):
@@ -542,6 +539,10 @@ def main():
     for n in names:
         try:
             res = checks[n](added, mod, args.base)
+        except OSError as e:
+            print(f"fe_layers_check: cannot read {e.filename}: {e.strerror or e} -- nothing was "
+                  f"checked.", file=sys.stderr)
+            return 2
         except Exception as e:
             print(f"  ! {n} errored: {type(e).__name__}: {e}", file=sys.stderr)
             hard += 1
