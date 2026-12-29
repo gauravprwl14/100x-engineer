@@ -41,6 +41,18 @@ def _build_workspace_bridge_line(cwd, plugin_root):
             f"{inst} (read before cross-repo, port or routing choices).")
 
 
+def _build_autopilot_line(cwd, plugin_root):
+    """One compact line for an active unclosed autopilot run or committed repo policy."""
+    scripts_dir = str(pathlib.Path(plugin_root) / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        import autopilot
+        return autopilot.session_start_line(cwd)
+    except Exception:
+        return None
+
+
 def main(payload=None):
     plugin_root = str(pathlib.Path(__file__).resolve().parent.parent)
     root = os.environ.get("CLAUDE_PLUGIN_ROOT") or plugin_root
@@ -82,6 +94,9 @@ def main(payload=None):
         bridge = _build_workspace_bridge_line(cwd, plugin_root)
         if bridge:
             lines.append(bridge)
+        ap_line = _build_autopilot_line(cwd, plugin_root)
+        if ap_line:
+            lines.append(ap_line)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                    "additionalContext": "\n".join(lines)}}
 

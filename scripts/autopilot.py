@@ -8,6 +8,8 @@ an override, so `stats` can show which rules fire, which ones the user keeps ove
 and which missing agent roles recur. Rules are then changed from that data.
 
     100x autopilot start "<goal>" [--allow push,pr]
+    100x autopilot finish --run ID [--note TEXT]
+    100x autopilot active [--cwd DIR] [--json]
     100x autopilot log --run ID --rule RULE_ID --choice TEXT --basis TEXT
                        [--over TEXT] [--undo TEXT]
                        [--kind decide|ask|stop|dispatch|missing-role] [--role NAME]
@@ -52,6 +54,7 @@ import pathlib
 import re
 import secrets
 import shlex
+import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -67,8 +70,22 @@ RULES_PATH = pathlib.Path(__file__).resolve().parent / "data" / "autopilot_rules
 STEPS_PATH = pathlib.Path(__file__).resolve().parent / "data" / "autopilot_steps.json"
 MAX_TEXT = 300
 PRE_APPROVABLE = ("push", "pr")
+POLICY_NAME = ".100x-autopilot.json"
+POLICY_SCHEMA = 1
+POLICY_MAX_ALLOW = ("push", "pr", "merge", "deploy")
+POLICY_KEYS = frozenset((
+    "schema",
+    "allow",
+    "review_mode",
+    "auto_fix_minor",
+    "max_review_rounds",
+    "delta_rereview_after_round",
+    "deploy_cmd",
+    "health_url",
+))
+ACTIVE_WINDOW_HOURS = 24
 KINDS = ("decide", "ask", "stop", "dispatch", "missing-role")
-RECORD_TYPES = ("run", "decision", "override", "skip", "flag")
+RECORD_TYPES = ("run", "decision", "override", "skip", "flag", "finish")
 SIZES = ("S", "M", "L")
 SIZE_RULE_PREFIX = "AP-TIER-"
 # Conditions the audit works out from the log and transcripts; any other `when` is a flag.
@@ -555,18 +572,151 @@ def required_text(label, text):
     return checked
 
 
-def parse_allow(raw):
+def _git_show(root, spec):
+    """Exact file text from git (trailing newlines kept), or None when absent."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "show", spec],
+                              capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def _check_policy_str(name, value):
+    if not isinstance(value, str) or not value.strip():
+        raise AutopilotError(f"{POLICY_NAME}: {name} must be a non-empty string")
+    return required_text(f"{POLICY_NAME} {name}", value)
+
+
+def validate_policy(doc):
+    if not isinstance(doc, dict):
+        raise AutopilotError(f"{POLICY_NAME}: top level must be a JSON object")
+    unknown = sorted(set(doc) - POLICY_KEYS)
+    if unknown:
+        raise AutopilotError(f"{POLICY_NAME}: unknown field(s): {', '.join(unknown)}")
+    schema = doc.get("schema")
+    if type(schema) is not int or schema != POLICY_SCHEMA:
+        raise AutopilotError(f"{POLICY_NAME}: schema must be {POLICY_SCHEMA}")
+    raw_allow = doc.get("allow", list(PRE_APPROVABLE))
+    if not isinstance(raw_allow, list) or not all(isinstance(x, str) for x in raw_allow):
+        raise AutopilotError(f"{POLICY_NAME}: allow must be a list of action names")
+    allow = []
+    for item in raw_allow:
+        name = item.strip().lower()
+        if name and name not in allow:
+            allow.append(name)
+    forbidden = [name for name in allow if name not in POLICY_MAX_ALLOW]
+    if forbidden:
+        raise AutopilotError(
+            f"{POLICY_NAME}: allow {', '.join(forbidden)} refused: send, delete and "
+            f"agent-config are never pre-approved (allowed: {', '.join(POLICY_MAX_ALLOW)})")
+    policy = {"schema": POLICY_SCHEMA, "allow": allow}
+    if "review_mode" in doc:
+        policy["review_mode"] = _check_policy_str("review_mode", doc["review_mode"])
+    if "auto_fix_minor" in doc:
+        if not isinstance(doc["auto_fix_minor"], bool):
+            raise AutopilotError(f"{POLICY_NAME}: auto_fix_minor must be true or false")
+        policy["auto_fix_minor"] = doc["auto_fix_minor"]
+    if "max_review_rounds" in doc:
+        val = doc["max_review_rounds"]
+        if type(val) is not int or val < 1:
+            raise AutopilotError(f"{POLICY_NAME}: max_review_rounds must be a positive integer")
+        policy["max_review_rounds"] = val
+    if "delta_rereview_after_round" in doc:
+        val = doc["delta_rereview_after_round"]
+        if type(val) is not int or val < 0:
+            raise AutopilotError(f"{POLICY_NAME}: delta_rereview_after_round must be an integer >= 0")
+        policy["delta_rereview_after_round"] = val
+    if "deploy_cmd" in doc:
+        policy["deploy_cmd"] = _check_policy_str("deploy_cmd", doc["deploy_cmd"])
+    if "health_url" in doc:
+        policy["health_url"] = _check_policy_str("health_url", doc["health_url"])
+    return policy
+
+
+def load_policy(cwd):
+    """Read committed HEAD:.100x-autopilot.json for cwd's git repo, or return None.
+
+    Refuses untracked, modified or deleted working-tree policy files so an agent cannot
+    escalate its own permissions to merge or deploy without a committed repo policy.
+    """
+    top = git_out(cwd, "rev-parse", "--show-toplevel")
+    if not top:
+        if os.path.lexists(pathlib.Path(cwd) / POLICY_NAME):
+            raise AutopilotError(
+                f"{POLICY_NAME} requires a committed git repository; commit it to HEAD first")
+        return None
+    root = pathlib.Path(top)
+    wt_path = root / POLICY_NAME
+    if os.path.lexists(wt_path):
+        if wt_path.is_symlink() or not wt_path.is_file():
+            raise AutopilotError(f"{POLICY_NAME} must be a regular committed file")
+        try:
+            wt_text = wt_path.read_text(encoding="utf-8")
+        except OSError as err:
+            raise AutopilotError(f"cannot read {wt_path}: {err.strerror}")
+    else:
+        wt_text = None
+    head_text = _git_show(root, f"HEAD:{POLICY_NAME}")
+    if head_text is None and wt_text is None:
+        return None
+    if head_text is None:
+        raise AutopilotError(
+            f"{POLICY_NAME} is not committed in HEAD; commit it before starting autopilot "
+            "(uncommitted policies are refused)")
+    if wt_text != head_text:
+        raise AutopilotError(
+            f"{POLICY_NAME} differs from committed HEAD:{POLICY_NAME}; commit or revert "
+            "the change before starting autopilot")
+    try:
+        doc = json.loads(head_text)
+    except ValueError as err:
+        raise AutopilotError(f"committed {POLICY_NAME} is not valid JSON: {err}")
+    return validate_policy(doc)
+
+
+def format_policy_line(policy):
+    parts = [f"schema={policy.get('schema', POLICY_SCHEMA)}"]
+    if policy.get("review_mode"):
+        parts.append(f"review_mode={policy['review_mode']}")
+    if "auto_fix_minor" in policy:
+        parts.append(f"auto_fix_minor={'true' if policy['auto_fix_minor'] else 'false'}")
+    if "max_review_rounds" in policy:
+        parts.append(f"max_review_rounds={policy['max_review_rounds']}")
+    if "delta_rereview_after_round" in policy:
+        parts.append(f"delta_rereview_after_round={policy['delta_rereview_after_round']}")
+    if policy.get("deploy_cmd"):
+        parts.append(f"deploy_cmd={policy['deploy_cmd']}")
+    if policy.get("health_url"):
+        parts.append(f"health_url={policy['health_url']}")
+    return printable("  ".join(parts))
+
+
+def parse_allow(raw, policy=None):
+    if raw is None:
+        return list(policy["allow"]) if policy else []
     names = []
-    for name in (raw or "").split(","):
+    for name in raw.split(","):
         name = name.strip().lower()
         if name and name not in names:
             names.append(name)
-    refused = [name for name in names if name not in PRE_APPROVABLE]
+    forbidden = [name for name in names if name not in POLICY_MAX_ALLOW]
+    if forbidden:
+        raise AutopilotError(
+            f"--allow {', '.join(forbidden)} refused: send, delete and agent-config are "
+            f"never pre-approved (even with {POLICY_NAME})")
+    allowed = tuple(policy["allow"]) if policy else PRE_APPROVABLE
+    refused = [name for name in names if name not in allowed]
     if refused:
+        if policy:
+            raise AutopilotError(
+                f"--allow {', '.join(refused)} refused: committed {POLICY_NAME} allows "
+                f"only {', '.join(allowed) or 'none'}")
         raise AutopilotError(
             f"--allow {', '.join(refused)} refused: {' and '.join(PRE_APPROVABLE)} are the only "
-            "actions that can be pre-approved; merge, deploy, sending, deletes and agent config "
-            "are never pre-approved and go in the closing report's approval list")
+            f"actions that can be pre-approved without a committed {POLICY_NAME}; merge, deploy, "
+            "sending, deletes and agent config are never pre-approved by default and go in the "
+            "closing report's approval list")
     return names
 
 
@@ -628,12 +778,82 @@ def latest_overrides(records):
     return {(r["run"], r.get("decision")): r for r in records if r["type"] == "override"}
 
 
+def parse_ts(ts):
+    if not isinstance(ts, str):
+        return None
+    try:
+        dt = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=datetime.timezone.utc)
+
+
+def active_run(cwd=None, *, now=None):
+    """Newest unclosed run for cwd's project started within ACTIVE_WINDOW_HOURS, or None."""
+    if not log_path().exists():
+        return None
+    records = read_records()
+    finished = {r["run"] for r in records if r["type"] == "finish"}
+    cutoff = (now or utc_now()) - datetime.timedelta(hours=ACTIVE_WINDOW_HOURS)
+    recent_open = []
+    for run in reversed(runs_in(records)):
+        if run["run"] in finished:
+            continue
+        started = parse_ts(run.get("ts"))
+        if started is None or started < cutoff:
+            continue
+        recent_open.append(run)
+    if not recent_open:
+        return None
+    project = current_project(cwd or os.getcwd())
+    for run in recent_open:
+        if run.get("project") == project:
+            return run
+    return None
+
+
+def session_start_line(cwd):
+    """One compact SessionStart line for an active run, else a committed repo policy, or None."""
+    try:
+        run = active_run(cwd)
+    except Exception:
+        run = None
+    if run is not None:
+        allow = ",".join(run.get("allow") or []) or "none"
+        policy = run.get("policy") if isinstance(run.get("policy"), dict) else {}
+        review_mode = policy.get("review_mode") or "default"
+        goal = printable(run.get("goal") or "").replace('"', "'")
+        run_id = printable(run["run"])
+        return (
+            f'100x autopilot ACTIVE: {run_id} | allow={allow} | review_mode={review_mode} '
+            f'| goal="{goal}" — stay in autopilot; do not ask on allowed actions; '
+            f'run 100x autopilot finish --run {run_id} when complete.'
+        )
+    try:
+        top = git_out(cwd, "rev-parse", "--show-toplevel")
+        if not top or not os.path.lexists(pathlib.Path(top) / POLICY_NAME):
+            return None
+        policy = load_policy(cwd)
+    except Exception:
+        return None
+    if policy is None:
+        return None
+    allow = ",".join(policy.get("allow") or []) or "none"
+    review_mode = policy.get("review_mode") or "default"
+    return (
+        f"100x autopilot policy ({POLICY_NAME}): allow={allow} | review_mode={review_mode} "
+        f'— start with `100x autopilot start "<goal>"` when asked.'
+    )
+
+
 # ---------------------------------------------------------------- commands
 
 def cmd_start(args):
     goal = required_text("goal", args.goal)
-    allow = parse_allow(args.allow)
-    project = current_project(os.getcwd())
+    cwd = os.getcwd()
+    policy = load_policy(cwd)
+    allow = parse_allow(args.allow, policy)
+    project = current_project(cwd)
 
     def build(records):
         taken = {r["run"] for r in runs_in(records)}
@@ -641,13 +861,49 @@ def cmd_start(args):
         for _ in range(RUN_ID_ATTEMPTS):
             run_id = now.strftime("AP-%Y%m%d-%H%M%S-") + secrets.token_hex(2)
             if run_id not in taken:
-                return {"ts": iso(now), "type": "run", "run": run_id, "goal": goal,
-                        "allow": allow, "project": project}
+                record = {"ts": iso(now), "type": "run", "run": run_id, "goal": goal,
+                          "allow": allow, "project": project}
+                if policy is not None:
+                    record["policy"] = policy
+                return record
         raise AutopilotError("could not pick an unused run id; run start again")
 
     run = append_record(build)
     print(f"run: {run['run']}")
     print(f"project: {printable(project)}  allow: {', '.join(allow) or 'none'}")
+    if policy is not None:
+        print(f"policy: {format_policy_line(policy)}")
+    return 0
+
+
+def cmd_finish(args):
+    note = optional_text("--note", args.note)
+
+    def build(records):
+        run = pick_run(records, args.run, False)
+        return {"ts": iso(utc_now()), "type": "finish", "run": run["run"], "note": note}
+
+    record = append_record(build)
+    suffix = f" ({printable(note)})" if note else ""
+    print(f"finished: {record['run']}{suffix}")
+    return 0
+
+
+def cmd_active(args):
+    cwd = args.cwd or os.getcwd()
+    if not os.path.isdir(cwd):
+        raise AutopilotError(f"--cwd {cwd!r} is not a directory")
+    run = active_run(cwd)
+    if args.json:
+        print(json.dumps(run if run is not None else {}, indent=2))
+        return 0
+    if run is None:
+        return 0
+    print(f"run: {run['run']}")
+    print(f"project: {printable(run.get('project') or '-')}  allow: {', '.join(run.get('allow') or []) or 'none'}")
+    if isinstance(run.get("policy"), dict):
+        print(f"policy: {format_policy_line(run['policy'])}")
+    print(f"goal: {printable(run.get('goal') or '')}")
     return 0
 
 
@@ -717,6 +973,8 @@ def cmd_show(args):
     print(f"run: {run['run']}  project: {printable(run.get('project') or '-')}  started: {run.get('ts')}")
     print(f"goal: {printable(run.get('goal') or '')}")
     print(f"size: {size_rule(summary['decisions']) or '-'}  allow: {', '.join(run.get('allow') or []) or 'none'}")
+    if isinstance(run.get("policy"), dict):
+        print(f"policy: {format_policy_line(run['policy'])}")
     for decision in summary["decisions"]:
         print(format_decision(decision, decision["override"]))
     counts = summary["counts"]
@@ -876,8 +1134,18 @@ def build_parser():
 
     start = sub.add_parser("start", help="open a run and print its id")
     start.add_argument("goal")
-    start.add_argument("--allow", help=f"comma-separated pre-approved actions: {','.join(PRE_APPROVABLE)} only")
+    start.add_argument("--allow", help=f"comma-separated pre-approved actions (default: {','.join(PRE_APPROVABLE)}; committed {POLICY_NAME} may add merge,deploy)")
     start.set_defaults(handler=cmd_start)
+
+    finish = sub.add_parser("finish", help="close an active run so SessionStart stops injecting it")
+    finish.add_argument("--run", required=True, help="the run id that start printed")
+    finish.add_argument("--note", help="short closing note (optional)")
+    finish.set_defaults(handler=cmd_finish)
+
+    active = sub.add_parser("active", help="newest unclosed run for this project (within 24h)")
+    active.add_argument("--cwd", help="directory to resolve the project from (default: current)")
+    active.add_argument("--json", action="store_true")
+    active.set_defaults(handler=cmd_active)
 
     log = sub.add_parser("log", help="append a decision as D<n> of the run")
     log.add_argument("--run", required=True, help="the run id that start printed")
