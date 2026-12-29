@@ -46,6 +46,22 @@ Pick the single matching surface before writing markup and read **only** that re
 | **Mobile (SwiftUI / Compose)** | `skills/design-craft/references/mobile-native.md` | HIG / Liquid Glass, Material 3 dynamic color, zero cross-platform costume |
 | **Motion (any surface)** | `skills/design-craft/references/motion.md` | `ease-out` enters/exits, springs, compositor-only, subtraction gate |
 | **Patterns & brief (on demand)** | `skills/design-craft/references/patterns.md` | Component → use-case matrix, journey blueprints, photo scrims, Mode C originality check |
+| **Visuals & metaphors (on demand)** | `skills/design-craft/references/visuals.md` | 7 spatial metaphors, 60/40 blur test, inline chart labels, 6 OKLCH aesthetic presets |
+
+## Zero-friction auto-inference router
+
+For one-shot pages or visuals with no `DESIGN.md`, infer surface, archetype, and layout
+silently instead of asking for a design questionnaire; render in one shot and open the reply
+with a 1-line steering header (`Style: <Archetype / theme> | Structure: <Posture or metaphor>`):
+
+| Detected context | Auto-selected archetype (`catalog.json`) | Default layout physics |
+|---|---|---|
+| **Dev tool / SaaS / dashboard** | **Linear Minimal** (`graphite-linear` / `crisp-saas-light`) | Hairline dividers, progressive disclosure, `tabular-nums`, inline chart labels |
+| **Product launch / landing** | **Keynote Spatial** (`swiss-dark-obsidian` / `hardware-monochrome`) | >=4x display scale, negative space, 1 focal visual per fold |
+| **Portfolio / editorial / essay** | **Swiss Editorial** (`editorial-paper` / `gallery-paper-monochrome`) | Warm paper, 1px hairlines, `0px-4px` radius, numbered rows over cards |
+| **Architecture / tech docs** | **Technical Blueprint** (`terminal-slate-devtool` / `architectural-sand`) | Schematic SVG geometry, monospace annotations, 60/40 visual-to-text |
+| **Analytics / finance / reports** | **Data Journalism** (`parchment-product` / `fintech-clarity-light`) | Proportional charts with direct inline labels (no legends) |
+| **Social carousel / explainer** | **Whiteboard Sketch** or **Swiss Editorial** | 60/40 geometry + whitespace, 1 spatial metaphor per frame (`references/visuals.md`) |
 
 ## Rules
 
@@ -61,10 +77,13 @@ Pick the single matching surface before writing markup and read **only** that re
    *Enforced by:* `100x design_theme deal --surface <surface> --domain <domain>` and
    `100x design_slop_check --only slop-token-drift-hex-sprawl`
 
-2. **Ban AI-slop purple/indigo gradients, gradient text, and glow halos.** Never ship
-   `background-clip: text` gradients, purple/violet/indigo-to-blue/cyan gradients, or
-   `blur(>40px)` floating glow orbs unless explicitly specified by a client brand brief.
-   *Enforced by:* `100x design_slop_check --only slop-ai-gradient-palette,slop-glow-halo`
+2. **Ban AI-slop palettes, gradient text, glow halos, noun-in-a-box grids, and tilted text.**
+   Never ship `background-clip: text` gradients, purple/violet/indigo-to-blue/cyan gradients,
+   Tailwind Slate + Electric Blue (`#0F172A` + `#2563EB` / `bg-slate-950` + `blue-600`),
+   `blur(>40px)` floating glow orbs, 3-column icon-on-top feature card walls, decorative
+   icons above headings, or tilted/rotated text gimmicks (`rotate-*` on headings/cards) unless
+   explicitly specified by a client brand brief. Keep ONE unmistakable focal point per fold.
+   *Enforced by:* `100x design_slop_check --only slop-ai-gradient-palette,slop-glow-halo,slop-pure-absolute-stock-swatch,slop-noun-in-a-box-grid,slop-tilted-text-gimmick`
 
 3. **Use tinted OKLCH neutrals, a single disciplined accent, and 3-step surface ladders.**
    Tint light/dark grounds (`chroma >= 0.0015`, never pure `#000`/`#fff`) toward the theme's hue,
@@ -98,15 +117,18 @@ Pick the single matching surface before writing markup and read **only** that re
    with zero cross-platform costume.
    *Enforced by:* `100x design_slop_check --only slop-native-web-antipatterns`
 
-8. **Verify in a real viewport before calling a screen done.** On rendered web pages, run
-   the optional Chrome CDP sweep (`--url`) or inspect `1440×900` and `390×844` captures to
-   confirm WCAG AA contrast, zero 390px overflow, clear H1/body hierarchy, live images,
-   and `<=8%` accent sprawl (restrained posture).
+8. **Verify in a real viewport and run a subtraction pass before calling a screen done.**
+   On rendered web pages, run the optional Chrome CDP sweep (`--url` or `--html`) or inspect
+   `1440×900` and `390×844` captures to confirm 2-second scannability, WCAG AA contrast, zero
+   390px overflow, clear H1/body hierarchy, live images, and `<=8%` accent sprawl; strip every
+   border, shadow, pill, and icon that is not strictly necessary.
    *Enforced by:* `100x design_slop_check --url http://127.0.0.1:<port>` (when Chrome + dev server are running); otherwise `review`
 
-9. **Match visual drama to the business domain.** Reserve WebGL shaders and dark
+9. **Match visual drama and spatial metaphors to the domain.** Reserve WebGL shaders and dark
    atmospheric grounds for tech, developer-tool, and gaming surfaces; physical places,
    hospitality, clinics, and shops lead with real photography, flat grounds, and typography.
+   For explanatory visuals and architecture sections, pick a spatial metaphor from
+   `references/visuals.md` (60/40 visual-to-text, inline chart labels) instead of boxes and arrows.
    *Enforced by:* convention
 
 ## Verify
@@ -121,7 +143,8 @@ Static checks are diff-scoped (~0.2s). Pass `--url` to add the live Chrome CDP s
 
 ## Failure modes
 
-- **Purple-indigo SaaS clone:** `bg-slate-950` + `bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent` + `blur-3xl` orb → rejected by `slop-ai-gradient-palette` and `slop-glow-halo`.
+- **Purple-indigo or Slate+Blue SaaS clone:** `bg-slate-950` + `#2563EB` or `from-indigo-500 to-purple-500 bg-clip-text` + `blur-3xl` orb → rejected by `slop-ai-gradient-palette`, `slop-pure-absolute-stock-swatch`, and `slop-glow-halo`.
+- **Noun-in-a-box grid & tilted gimmicks:** 3-column feature cards with an icon coin over every heading + `-rotate-2` callout titles → rejected by `slop-noun-in-a-box-grid` and `slop-tilted-text-gimmick`.
 - **Buzzword & fake-proof hero:** *"Supercharge your workflow — trusted by 50,000+ teams with 99.9% uptime"* + `🚀` icons + `Learn more →` → rejected by `slop-banned-copy-cliches`, `slop-fake-metrics-cast`, `slop-emoji-as-icon`, and `slop-copy-cadence-punctuation`.
 - **Card-in-card & gray-on-color sludge:** Nested `.card` with `border-l-4 border-indigo-500 rounded-xl` and `bg-blue-600 text-slate-400` → rejected by `slop-nested-cards-side-stripe` and `slop-gray-on-color`.
 - **Stretched web page on Expo/RN:** `<ScrollView>{items.map(...)}</ScrollView>` with `width: 420`, `hover:bg-slate-800`, and no `SafeAreaView` → rejected by `slop-native-web-antipatterns`.
@@ -133,6 +156,7 @@ Static checks are diff-scoped (~0.2s). Pass `--url` to add the live Chrome CDP s
 ## Sources
 
 - `research/38-findings-anti-slop-design-corpus.md` (48 live Framer templates & flagship sites + 20-template dual-viewport component/journey/scrim/LCP audit via headless Chrome CDP)
+- `research/42-findings-universal-anti-slop-bench.md` (3-arm × 3-task blind visual + Chrome CDP benchmark validating visual grammar, noun-in-a-box bans, and auto-inference routing with our OKLCH/a11y engineering floor)
 - `pbakaus/impeccable@2ef15b9:crates/foundation/src/registry.rs`, `pbakaus/impeccable@2ef15b9:crates/detect/src/regex_matchers.rs`, `pbakaus/impeccable@2ef15b9:skill/SKILL.src.md`
 - `Nutlope/hallmark@04977e1:skills/hallmark/references/gates.md`, `Nutlope/hallmark@04977e1:skills/hallmark/scripts/sloplint.mjs`, `Nutlope/hallmark@04977e1:skills/hallmark/scripts/sloplint-render.mjs`
 - `Leonxlnx/taste-skill@952435f:skills/taste-skill/SKILL.md`, `Leonxlnx/taste-skill@952435f:skills/taste-skill/scripts/copy-lint.mjs`, `Leonxlnx/taste-skill@952435f:skills/taste-skill/scripts/consistency.mjs`
