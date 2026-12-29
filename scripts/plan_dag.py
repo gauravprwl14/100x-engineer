@@ -421,17 +421,23 @@ def lint(plan, spec=None, agents_dir=None, spec_label=None):
 
     # Cross-layer convergence gate (research/43-findings-product-manager-skill-eval.md):
     # Parallel backend + UI lanes that each pass mocked unit tests still ship broken
-    # routes, disabled flags or missing asset URLs unless a post-merge task converges
-    # both sides and verifies them live. Hard error on spec-backed plans, warning on
-    # standalone snippets.
+    # routes, disabled flags or missing asset URLs unless a post-merge verifier task
+    # converges EVERY backend and UI lane and verifies them live. Hard error on
+    # spec-backed plans, warning on standalone snippets.
     backend_lanes = {tid for tid, t in by_id.items()
                      if t.get("owner") == "backend-engineer" and t.get("contract") is not True}
     ui_lanes = {tid for tid, t in by_id.items()
                 if t.get("owner") in ("frontend-engineer", "mobile-engineer")
                 and t.get("contract") is not True}
-    if backend_lanes and ui_lanes:
+    has_parallel_cross_layer = any(
+        b not in anc[u] and u not in anc[b]
+        for b in backend_lanes for u in ui_lanes
+    )
+    if has_parallel_cross_layer:
+        verifiers = ("qa-engineer", "independent-verifier")
+        all_lanes = backend_lanes | ui_lanes
         has_convergence = any(
-            (anc[tid] & backend_lanes) and (anc[tid] & ui_lanes)
+            by_id[tid].get("owner") in verifiers and all_lanes <= anc[tid]
             for tid in by_id
         )
         if not has_convergence:

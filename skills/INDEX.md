@@ -33,7 +33,7 @@
 | 2 while writing | [qa-strategy](qa-strategy/SKILL.md) | Test plan, QA, is it tested enough: acceptance criteria → tests from a PRD or spec, unit/integration/e2e/visual/a11y/load portfolio, traceability, fla | 236 |
 | 2 while writing | [stack-reviewer](stack-reviewer/SKILL.md) | Framework stack review — Rails, Django, FastAPI, Express, Go, NestJS, Next.js, React Native, Flutter, Android, iOS, Kubernetes, Terraform: stack mista | 144 |
 | 2 while writing | [test-design](test-design/SKILL.md) | Writing unit or integration tests for new or changed code — which cases: boundary values, equivalence classes, pairwise inputs, state transitions, neg | 247 |
-| 2 while writing | [ui-baseline](ui-baseline/SKILL.md) | Page, screen, form, dashboard, table or layout: responsive to 320px, looks good on mobile, loading/empty/error states, touch targets, design tokens, f | 198 |
+| 2 while writing | [ui-baseline](ui-baseline/SKILL.md) | Page, screen, form, dashboard, table or layout: responsive to 320px, looks good on mobile, loading/empty/error states, touch targets, design tokens, f | 199 |
 | 2 while writing | [ui-guardrail](ui-guardrail/SKILL.md) | Frontend UI task guardrail, before and after writing a page, screen, form, modal or flow: read the design contract, reuse existing components, name on | 184 |
 | 2 while writing | [web-vitals](web-vitals/SKILL.md) | Core Web Vitals — LCP, INP, CLS: hero images, web fonts, client JS and hydration, use client boundaries, lab vs field data. Not for backend latency (→ | 209 |
 | 3 before shipping | [diff-review](diff-review/SKILL.md) | Review a diff, PR or pull request — your own changes before you push, or a teammate's or agent's before you approve: authz gaps, races, speculative ab | 197 |

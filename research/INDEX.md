@@ -24,6 +24,6 @@
 | [40-findings-reader-first-writing.md](40-findings-reader-first-writing.md) | Findings: what helps a first-time reader understand | Sources on first-time reader comprehension and their limits, behind `docs/WRITING.md` "Pages and explanations". Accessed 2026-12-2 | 85 | 8 |
 | [41-findings-taste-loop-bench.md](41-findings-taste-loop-bench.md) | Findings: does the taste loop make agents design better? | Window: 2026-12-28 (UTC). Runner model: Sonnet subagents; judges: one Sonnet subagent per task, blind to arm labels. | 82 | 6 |
 | [42-findings-universal-anti-slop-bench.md](42-findings-universal-anti-slop-bench.md) | Findings: Universal Anti-Slop visual grammar + design-craft benchmark | Window: 2026-12-29 (UTC). Builders: 9 isolated subagents (`3 arms x 3 tasks`, same model); | 56 | 4 |
-| [43-findings-product-manager-skill-eval.md](43-findings-product-manager-skill-eval.md) | Findings: Does 100x Need a Dedicated Product Manager Skill/Agent? | Equally important, the benchmark exposed an unexpected defect in **`current-100x`** itself: across both rounds combined, `current- | 229 | 9 |
+| [43-findings-product-manager-skill-eval.md](43-findings-product-manager-skill-eval.md) | Findings: Does 100x Need a Dedicated Product Manager Skill/Agent? | Equally important, the benchmark exposed an unexpected defect in **`current-100x`** itself: across Rounds 1–2 combined, `current-1 | 229 | 9 |
 
 Numbering: `0x` contracts and corpus, `2x` ecosystem and tooling surveys, `3x` per-cluster deep reads. Each document carries its own `## Contents` table.

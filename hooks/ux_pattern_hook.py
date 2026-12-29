@@ -28,20 +28,44 @@ INTENT_RX = re.compile(
     re.I,
 )
 SURFACE_RX = re.compile(
-    r"\b(?:ui|ux|ui/ux|screen|screens|page|pages|dashboard|sidebar|navbar|header|toolbar|"
-    r"filter|filters|facet|facets|tag\s+filter|tags|chip|chips|combobox|dropdown|modal|"
-    r"drawer|card|cards|grid|feed|library|studio|carousel|thumbnail|thumbnails|layout|"
-    r"checkout|onboarding|settings\s+page|form|wizard|stepper|button|buttons|picker|"
-    r"mockup|mock|preview|agentic|orchestrator|showrunner|workspace|canvas|artifact)\b",
+    r"\b(?:ui|ux|ui/ux|screen|screens|page|pages|dashboard|sidebar|navbar|toolbar|"
+    r"(?:page|nav|sticky|top)\s+header|facet|facets|tag\s+(?:filter|filtering|chips?|pills?|picker|bar)|"
+    r"(?:search|price|category|sidebar|ui)\s+filters?|filter\s+(?:bar|panel|drawer|chips?|ui)|"
+    r"chip|chips|combobox|dropdown|modal|drawer|card|cards|grid|"
+    r"(?:media|content|social|consumer|video|news|card)\s+feed|"
+    r"(?:idea|media|component|asset|content)\s+library|studio|carousel|thumbnail|thumbnails|layout|"
+    r"checkout|onboarding|settings\s+page|(?:signup|login|checkout|billing|settings|multi-step|contact|input)\s+form|"
+    r"wizard|stepper|button|buttons|picker|mockup|ui\s+mock|switchable\s+preview|"
+    r"agentic|orchestrator|showrunner|(?:agentic|ai|builder|multi-agent|showrunner|ui)\s+workspace|"
+    r"canvas|(?:live|chat|claude|side)\s+artifacts?)\b",
     re.I,
 )
-# Skip pure git/PR/merge/review/status prompts even if a branch name contains a UI word.
-SKIP_RX = re.compile(
-    r"^\s*(?:yes|yep|yeah|ok|okay|sure|go\s+ahead|push|merge|commit|rebase|pull|deploy|"
+# Skip pure approvals or git/PR/merge/review/status prompts even if a branch name contains a UI word.
+APPROVAL_ONLY_RX = re.compile(
+    r"^\s*(?:yes|yep|yeah|ok|okay|sure|go\s+ahead)(?:[\s,!.]+(?:with\s+your\s+recommendation|please|thanks?|do\s+it))?\s*[.!]?\s*$",
+    re.I,
+)
+GIT_STATUS_SKIP_RX = re.compile(
+    r"^\s*(?:push|merge|commit|rebase|pull|deploy|"
     r"what\s+is\s+the\s+status|check\s+status|open\s+(?:a\s+)?pr|review\s+(?:the\s+)?pr)\b",
     re.I,
 )
 REDESIGN_RX = re.compile(r"\b(?:redesign|rework|revamp|replace\s+(?:the\s+)?(?:ui|screen|page)|make\s+it\s+(?:look|feel))\b", re.I)
+
+
+def _find_repo_root(cwd):
+    """Locate git root in-process (zero subprocesses) by walking parents for `.git`."""
+    cur = pathlib.Path(cwd).resolve()
+    for p in (cur, *cur.parents):
+        if (p / ".git").exists():
+            return p
+    return None
+
+
+def clean_prompt(prompt):
+    if not isinstance(prompt, str):
+        return ""
+    return PASTED.sub("", FENCE.sub("", prompt.lstrip()))
 
 
 def should_fire(prompt):
@@ -50,10 +74,12 @@ def should_fire(prompt):
     stripped = prompt.lstrip()
     if not stripped or stripped.startswith("/"):
         return False
-    cleaned = PASTED.sub("", FENCE.sub("", stripped))
+    cleaned = clean_prompt(stripped)
     if len(cleaned) > MAX_CHARS or len(cleaned.strip()) < MIN_PROMPT_CHARS:
         return False
-    if SKIP_RX.match(cleaned) and len(cleaned.strip()) < MAX_SKIP_CHARS:
+    if APPROVAL_ONLY_RX.match(cleaned):
+        return False
+    if GIT_STATUS_SKIP_RX.match(cleaned) and len(cleaned.strip()) < MAX_SKIP_CHARS:
         return False
     return bool(INTENT_RX.search(cleaned) and SURFACE_RX.search(cleaned))
 
@@ -64,18 +90,20 @@ def main(payload):
     prompt = payload.get("prompt") if isinstance(payload, dict) else None
     if not should_fire(prompt):
         return None
+    cleaned = clean_prompt(prompt)
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
     import ux_pattern
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else os.getcwd()
-    reg = ux_pattern.load_registry(cwd=cwd)
-    arch, mods = ux_pattern.resolve_query(prompt, reg)
+    root = _find_repo_root(cwd)
+    reg = ux_pattern.load_registry(cwd=cwd, root=root) if root is not None else ux_pattern.load_registry(file_path=ux_pattern.DATA_PATH)
+    arch, mods = ux_pattern.resolve_query(cleaned, reg)
     parts = ["100x ux_pattern show"]
     if arch:
         parts.append(f"--app {arch['id']}")
     if mods:
         parts.append("--modules " + ",".join(m["id"] for m in mods))
-    design_md = ux_pattern.find_design_md(cwd=cwd)
+    design_md = ux_pattern.find_design_md(cwd=cwd, root=root) if root is not None else ux_pattern.find_design_md(cwd=cwd, root=pathlib.Path(cwd))
     taste_count = len(ux_pattern.parse_taste_log(design_md)) if design_md else 0
     if taste_count:
         parts.append("--taste")
@@ -83,7 +111,7 @@ def main(payload):
     extra = []
     if taste_count:
         extra.append(f"DESIGN.md has {taste_count} taste rules (T1..T{taste_count})")
-    if REDESIGN_RX.search(prompt):
+    if REDESIGN_RX.search(cleaned):
         extra.append("ship redesigns as a switchable preview before replacing production UI")
     tail = ("; " + "; ".join(extra)) if extra else ""
     note = f"UX pattern match — run `{cmd}` for cardinality/progressive-disclosure rules & refs before coding{tail}."
