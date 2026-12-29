@@ -753,37 +753,56 @@ AC_CANONICAL = re.compile(r"^AC-\d+: \S")
 MIN_OUTCOME_WORDS = 3
 
 
-def linked_prd(text, spec_dir):
+def _spec_paths(spec_dir):
+    repo, _ = _paths.git_root(spec_dir)
+    records, _ = _paths.resolve(repo)
+    return repo, records, records / "prds"
+
+
+def linked_prd(text, spec_dir, repo=None, prds=None):
     """The PRD this spec answers to: the header's `prd` field (a directory relative to
     the git root); `none` (or `-`) declares there is none. Without the field,
     <records>/prds/<feature>/, where <feature> is the `| feature |` field, else the
     spec's directory name. None when there is no PRD; ("missing", value) when the
     field names one that does not exist."""
+    if repo is None or prds is None:
+        r_repo, _, r_prds = _spec_paths(spec_dir)
+        if repo is None:
+            repo = r_repo
+        if prds is None:
+            prds = r_prds
     raw = md.header_field(text, "prd").strip().strip("`").strip()
     if raw.lower() in ("none", "-", "—"):
         return None
     if raw:
         d = pathlib.Path(raw)
-        p = (d if d.is_absolute() else ROOT / d)
+        p = (d if d.is_absolute() else repo / d)
         p = p if p.name == "prd.md" else p / "prd.md"
         return p if p.exists() else ("missing", raw)
     feature = md.header_field(text, "feature").strip() or spec_dir.name
-    p = PRDS / feature / "prd.md"
+    p = prds / feature / "prd.md"
     return p if p.exists() else None
 
 
-def audit_linked_prd(text, spec_dir, tier, errs, warns):
+def audit_linked_prd(text, spec_dir, tier, errs, warns, repo=None, prds=None):
     """Run the PRD audit on the linked PRD. Its failures block a spec from the growth
     tier, where a PRD is required; below growth a PRD is optional, so they warn."""
-    prd = linked_prd(text, spec_dir)
+    if repo is None or prds is None:
+        r_repo, _, r_prds = _spec_paths(spec_dir)
+        if repo is None:
+            repo = r_repo
+        if prds is None:
+            prds = r_prds
+    prd = linked_prd(text, spec_dir, repo=repo, prds=prds)
     if not isinstance(prd, pathlib.Path):
         return
     import prd as prd_tool  # lazy: only a spec that links a PRD pays for the import
     perrs, _, pinfo = prd_tool.audit_prd(prd)
-    shown = rel(prd.parent)
+    show = lambda x: _paths.show(x, repo)
+    shown = show(prd.parent)
     required = tier in TIER_ORDER and TIER_ORDER.index(tier) >= TIER_ORDER.index("growth")
     if perrs:
-        msg = (f"linked PRD {rel(prd)} fails its audit: {len(perrs)} issue(s) "
+        msg = (f"linked PRD {show(prd)} fails its audit: {len(perrs)} issue(s) "
                f"(first: {perrs[0][:90]}) — run `100x prd audit {shown}`")
         if required:
             errs.append(f"{msg}; a PRD is required from the growth tier")
@@ -791,7 +810,7 @@ def audit_linked_prd(text, spec_dir, tier, errs, warns):
             warns.append(f"{msg}; a warning at tier {tier or '?'} because a PRD is optional "
                          f"below growth — fix it, or set `| prd | none |` to unlink it")
     elif not pinfo.get("ready"):
-        warns.append(f"linked PRD {rel(prd)} passes its audit but its status is "
+        warns.append(f"linked PRD {show(prd)} passes its audit but its status is "
                      f"{pinfo.get('status') or 'unset'}, not ready")
 
 
@@ -800,7 +819,7 @@ def prd_requirement_ids(prd_text):
             if len(r) > 1 and r[1].strip() and "<!--" not in r[1]]
 
 
-def audit_acceptance(text, spec_dir, errs, warns):
+def audit_acceptance(text, spec_dir, errs, warns, repo=None, prds=None):
     """The acceptance-criteria rules. Returns the parsed criteria of §2b.
 
     AC ids are the join key of the whole pipeline -- PRD requirement -> AC -> task in
@@ -853,20 +872,27 @@ def audit_acceptance(text, spec_dir, errs, warns):
         errs.append(f"acceptance criteria link in-scope row(s) that do not exist: "
                     f"{', '.join(unknown_s)}")
 
-    prd = linked_prd(text, spec_dir)
+    if repo is None or prds is None:
+        r_repo, _, r_prds = _spec_paths(spec_dir)
+        if repo is None:
+            repo = r_repo
+        if prds is None:
+            prds = r_prds
+    prd = linked_prd(text, spec_dir, repo=repo, prds=prds)
     if isinstance(prd, tuple):
         errs.append(f"the header's prd field names {prd[1]!r}, which has no prd.md")
     elif prd is not None:
+        show_prd = _paths.show(prd, repo)
         req_ids = set(prd_requirement_ids(prd.read_text(errors="replace")))
         nolink = [c["id"] for c in crits if not any(l.startswith("R") for l in c["links"])]
         if nolink:
             errs.append(f"{len(nolink)} acceptance criterion/criteria with no PRD "
-                        f"requirement link (first: {nolink[0]}) — {rel(prd)} exists, so "
+                        f"requirement link (first: {nolink[0]}) — {show_prd} exists, so "
                         f"each AC names the R<k> it satisfies")
         bad_r = sorted({l for c in crits for l in c["links"]
                         if l.startswith("R") and l not in req_ids})
         if bad_r:
-            errs.append(f"acceptance criteria link requirement(s) not in {rel(prd)}: "
+            errs.append(f"acceptance criteria link requirement(s) not in {show_prd}: "
                         f"{', '.join(bad_r)}")
     elif any(l.startswith("R") for c in crits for l in c["links"]):
         warns.append("acceptance criteria name R<k> requirements but no PRD was found "
@@ -912,13 +938,13 @@ PRECEDENT_DECISIONS = ("reuse", "extend", "new")
 PATH_SUFFIX = re.compile(r":\d+(?:-\d+)?$")
 
 
-def precedent_paths(cell):
+def precedent_paths(cell, repo=None):
     """The repo paths a `closest existing` cell names, each with whether it exists;
     None for a `none: <search>` cell. A path may carry backticks, a `:line` or
     `:a-b` suffix and a `#anchor`; it resolves from the git root and may not escape it."""
     if re.match(r"none\s*:\s*\S", cell, re.I):
         return None
-    root = ROOT.resolve()
+    root = (repo if repo is not None else ROOT).resolve()
     out = []
     for part in cell.split(","):
         p = PATH_SUFFIX.sub("", part.strip().strip("`").split("#", 1)[0].strip())
@@ -928,7 +954,7 @@ def precedent_paths(cell):
     return out
 
 
-def audit_precedent(text, warns):
+def audit_precedent(text, warns, repo=None):
     """§3b, warnings only: proposals that invent a new endpoint, table or screen when a
     close one exists get rejected in review, so the spec records the nearest existing
     thing per need. Warnings, not errors, so specs written before §3b keep passing."""
@@ -951,7 +977,7 @@ def audit_precedent(text, warns):
     bad_ref, bad_dec, no_why = [], [], []
     for r in filled:
         rid, ref, dec, why = r[0], r[2], r[3].strip("`*").lower(), r[4]
-        paths = precedent_paths(ref)
+        paths = precedent_paths(ref, repo=repo)
         missing = [] if paths is None else [p for p, ok in paths if not ok]
         if missing:
             bad_ref.append(f"{rid} {missing[0]!r}")
@@ -977,6 +1003,7 @@ def _audit(sp):
     """Every audit rule on the spec.md at `sp`: a dict of errors, warnings, the header
     status word and the summary counts. Prints nothing."""
     d = sp.parent
+    repo, _, prds = _spec_paths(d)
     text = sp.read_text(errors="replace")
     errs, warns, stats = [], [], {"review_only": []}
 
@@ -1118,10 +1145,10 @@ def _audit(sp):
     if novcmd:
         errs.append(f"{len(novcmd)} verification row(s) with no command")
 
-    crits = audit_acceptance(text, d, errs, warns)
-    audit_linked_prd(text, d, tier_val, errs, warns)
+    crits = audit_acceptance(text, d, errs, warns, repo=repo, prds=prds)
+    audit_linked_prd(text, d, tier_val, errs, warns, repo=repo, prds=prds)
 
-    audit_precedent(text, warns)
+    audit_precedent(text, warns, repo=repo)
 
     if "sequenceDiagram" not in text:
         warns.append("no mermaid sequenceDiagram — design_drift.py has nothing to check")
@@ -1156,9 +1183,15 @@ def audit_spec(path):
     under the records root, or the bare name. `status` is the header's leading word
     (`draft`, `ready`, ...), '' when absent; an unresolvable path is one error and
     status ''. Prints nothing and never exits, so `plan_dag lint --spec` can call it."""
-    sp = md.find_record(str(path), "specs", "spec.md", ROOT, RECORDS)
+    p = pathlib.Path(path)
+    if p.exists():
+        repo, records, _ = _spec_paths(p if p.is_dir() else p.parent)
+    else:
+        repo, records = ROOT, RECORDS
+    sp = md.find_record(str(path), "specs", "spec.md", repo, records)
     if sp is None:
-        return [md.not_found(str(path), "specs", "spec.md", RECORDS, rel)], [], ""
+        return [md.not_found(str(path), "specs", "spec.md", records,
+                             lambda x: _paths.show(x, repo))], [], ""
     r = _audit(sp)
     return r["errors"], r["warnings"], r["status"]
 

@@ -633,7 +633,7 @@ def cmd_lint(a):
     if rec is None and rec_label:
         pre.append(rec_label)
     if a.spec:
-        spec = resolve_spec(a.spec)
+        spec = resolve_spec(a.spec, repo)
         if spec is None:
             return 2
         label = a.spec

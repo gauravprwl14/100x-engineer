@@ -7,7 +7,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; trap 'rm -rf "$TMP" "$OUT"' EXIT
 TX="$ROOT/bin/100x"
-cd "$TMP"
+cd "$TMP" || exit 1
 
 PASS=0; FAIL=0
 expect() { # expect <exit> <label> <args...>
@@ -343,6 +343,41 @@ has "covered   AC-3"
 has "test_group.py:14"
 has "covered   AC-4"
 has "group.spec.ts:16"
+
+# multi-line Python skip decorators (including stacked decorators and async def)
+mkdir -p t5
+cat > t5/test_multiline_skip.py <<'EOF'
+import pytest
+
+
+@pytest.mark.skip(
+    reason="flaky (see #42)",
+)
+def test_multiline_sync():
+    assert True  # tagging/AC-1
+
+
+@pytest.mark.skip(
+    reason="async skip",
+)
+@pytest.mark.parametrize(
+    "x",
+    [1, 2],
+)
+async def test_multiline_async(x):
+    assert x  # tagging/AC-2
+
+
+def test_live_after_multiline():
+    assert True  # tagging/AC-3
+EOF
+expect 1 "trace: multi-line Python skip decorators mark decorated defs skipped" trace spec.md --tests t5
+has "UNCOVERED AC-1"
+has "UNCOVERED AC-2"
+has "test_multiline_skip.py:8 \(skipped test"
+has "test_multiline_skip.py:19 \(skipped test"
+has "covered   AC-3"
+has "test_multiline_skip.py:23"
 
 # ==================================================================== matrix
 expect 0 "matrix mobile prints ASK for min OS" matrix --work mobile --tier small

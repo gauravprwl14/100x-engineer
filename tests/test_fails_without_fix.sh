@@ -140,6 +140,20 @@ expect 0 '^ok: tests fail without the fix' "--link-deps symlinks node_modules in
 ls -d "$TMPDIR"/100x-fails-without-fix-* >/dev/null 2>&1 \
   && bad "temp dir left behind after --link-deps" || ok "temp dir removed after --link-deps"
 
+# Non-ASCII file paths (git diff/ls-files -z) and dangling untracked symlinks.
+new_repo nonascii
+printf 'def add(a, b):\n    return a - b\n' > 'café.py'
+git add -A; git commit -qm base-nonascii
+printf 'def add(a, b):\n    return a + b\n' > 'café.py'
+printf 'import importlib, unittest\nmod = importlib.import_module("café")\n\n\nclass T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(mod.add(2, 3), 5)\n' > tests/test_calc.py
+commit_all fix-nonascii
+expect 0 '^ok: tests fail without the fix' "non-ASCII path: committed fix handled via -z"
+
+new_repo dangling; fix_bug; write_test 'self.assertEqual(calc.add(2, 3), 5)'
+ln -s /nonexistent/target/path dangling-link
+expect 0 '^ok: tests fail without the fix' "dangling untracked symlink under --include-uncommitted does not crash" \
+  --include-uncommitted
+
 echo
 echo "fails_without_fix: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

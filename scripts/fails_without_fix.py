@@ -71,11 +71,11 @@ def is_test_path(path, patterns):
 
 def changed_paths(repo, merge_base, include_uncommitted):
     if include_uncommitted:
-        diff = git(["diff", "--name-only", "--no-renames", merge_base], repo)
-        diff += git(["ls-files", "--others", "--exclude-standard"], repo)
+        diff = git(["diff", "--name-only", "--no-renames", "-z", merge_base], repo)
+        diff += git(["ls-files", "--others", "--exclude-standard", "-z"], repo)
     else:
-        diff = git(["diff", "--name-only", "--no-renames", merge_base, "HEAD"], repo)
-    return sorted({p for p in diff.splitlines() if p})
+        diff = git(["diff", "--name-only", "--no-renames", "-z", merge_base, "HEAD"], repo)
+    return sorted({p for p in diff.split("\0") if p})
 
 
 def copy_uncommitted(repo, worktree):
@@ -85,10 +85,18 @@ def copy_uncommitted(repo, worktree):
                            input=patch, capture_output=True, text=True)
         if r.returncode != 0:
             raise SetupError(f"could not copy uncommitted changes: {r.stderr.strip()}")
-    for rel in git(["ls-files", "--others", "--exclude-standard"], repo).splitlines():
-        dest = pathlib.Path(worktree, rel)
+    for p in git(["ls-files", "--others", "--exclude-standard", "-z"], repo).split("\0"):
+        if not p:
+            continue
+        src = pathlib.Path(repo, p)
+        dest = pathlib.Path(worktree, p)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(pathlib.Path(repo, rel), dest)
+        if src.is_symlink():
+            if dest.exists() or dest.is_symlink():
+                pathlib.Path(worktree, p).unlink()
+            shutil.copy2(src, dest, follow_symlinks=False)
+        else:
+            shutil.copy2(src, dest)
 
 
 def revert_to_base(worktree, merge_base, paths, hooks):
