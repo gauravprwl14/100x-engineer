@@ -55,6 +55,16 @@ for fire_p in \
   [ -s "$OUT" ] && ok "fires on UI prompt: ${fire_p:0:45}" || bad "missed UI prompt: ${fire_p:0:45}"
 done
 
+run_hook "Yes, go ahead and redesign the dashboard with tag filters" "$REPO"
+[ -s "$OUT" ] && ok "fires on approval + explicit redesign clause" || bad "missed approval+redesign prompt"
+has "$OUT" "switchable preview"
+
+# Fenced code block must NOT hijack archetype or trigger redesign warning
+run_hook $'Add a submit button to the checkout form\n```\n// redesign chat agentic workspace dashboard claude assistant copilot artifact canvas\n```' "$REPO"
+[ -s "$OUT" ] && ok "fires on clean text outside code fence" || bad "missed fenced prompt"
+has "$OUT" "guided-transactional-flow"
+grep -qF "switchable preview" "$OUT" && bad "fenced code leaked into REDESIGN_RX" || ok "fenced code ignored by resolve_query and REDESIGN_RX"
+
 # ---------- No false positives (must stay completely silent) ----------
 for quiet in \
   "yes go ahead with your recommendation" \
@@ -65,6 +75,11 @@ for quiet in \
   "create a kustomize overlay for production cluster deployment" \
   "update the docker overlay network for backend microservices" \
   "add a nix overlay to pin python 3.11 in flake.nix" \
+  "Add a mock for the Stripe client in tests/test_billing.py" \
+  "Update the HTTP header parser to reject CRLF injection" \
+  "Refactor the logging library to filter out PII fields" \
+  "Update the workspace Cargo.toml to bump serde" \
+  "Add tags to the Terraform AWS resources" \
   "/100x:ui-guardrail redesign the page" \
   "ok"; do
   run_hook "$quiet" "$REPO"

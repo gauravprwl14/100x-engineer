@@ -78,7 +78,7 @@ code you changed and ask before touching anything else.
    spec, pass its header's `kinds` and `roles` (`cases --kind <kinds> --roles <roles>`), never its
    `screens`; without one, map the screen to its families (`settings`, `destructive-action`,
    `form`, `list-table`, `detail-view`, `auth-screens`, `scheduling`, `checkout`,
-   `money-transfer`) and roles, or pass `--screens` from the repo root. Each row the diff misses
+   `money-transfer`, `search-filter-ui`, `feed-browse`, `agentic-run`) and roles, or pass `--screens` from the repo root. Each row the diff misses
    is a finding with its failure scenario: a delete with no confirmation naming the resource, a
    control rendered for a role that cannot use it, a handler with no role check behind a hidden
    button. A row that does not apply is `n-a` with a reason. `cases` numbers rows `C1`, `C2`, …
