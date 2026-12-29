@@ -116,7 +116,7 @@ run_slop --list && grep -q "slop-ai-gradient-palette" "$TMP/out" && grep -q "dom
   || bad "design_slop_check --list failed"
 
 # ---------------------------------------------------------------------------
-# 2. Seeded-defect detection (all 17 static rules)
+# 2. Seeded-defect detection (all 19 static rules)
 # ---------------------------------------------------------------------------
 expect_detect() {
   local label="$1" rule="$2" file="$3"; shift 3
@@ -162,6 +162,81 @@ cat >"$TMP/bad_swatch.tsx" <<'EOF'
 export const Box = () => <section className="bg-slate-950 text-indigo-500">Hi</section>;
 EOF
 expect_detect "slate-950 + indigo-500 swatch" slop-pure-absolute-stock-swatch "$TMP/bad_swatch.tsx"
+
+cat >"$TMP/bad_slate_blue.css" <<'EOF'
+.hero { background: #0F172A; }
+.cta { background: #2563EB; }
+EOF
+expect_detect "default AI #0F172A + #2563EB swatch" slop-pure-absolute-stock-swatch "$TMP/bad_slate_blue.css"
+
+cat >"$TMP/clean_tinted_blue.css" <<'EOF'
+.hero { background: #14171d; }
+.cta { background: #0069a6; }
+EOF
+expect_clean "tinted neutral + ocean blue" slop-pure-absolute-stock-swatch "$TMP/clean_tinted_blue.css"
+
+cat >"$TMP/bad_tw_slate_blue.tsx" <<'EOF'
+export const Hero = () => <section className="bg-slate-950"><button className="bg-blue-600 text-white">Go</button></section>;
+EOF
+expect_detect "Tailwind bg-slate-950 + bg-blue-600" slop-pure-absolute-stock-swatch "$TMP/bad_tw_slate_blue.tsx"
+
+cat >"$TMP/clean_zinc_focus_ring.tsx" <<'EOF'
+export const Form = () => (
+  <form>
+    <input className="border focus:ring-blue-500" />
+    <button className="bg-zinc-900 text-white">Save</button>
+  </form>
+);
+EOF
+expect_clean "bg-zinc-900 button + focus:ring-blue-500 input" slop-pure-absolute-stock-swatch "$TMP/clean_zinc_focus_ring.tsx"
+
+cat >"$TMP/bad_noun_grid.html" <<'EOF'
+<html><body>
+  <div class="grid grid-cols-3 gap-6">
+    <div class="card border rounded-lg p-6"><div class="w-10 h-10 rounded-lg border"><svg width="20" height="20"></svg></div><h3>Fast</h3><p>Runs locally.</p></div>
+    <div class="card border rounded-lg p-6"><div class="w-10 h-10 rounded-lg border"><svg width="20" height="20"></svg></div><h3>Safe</h3><p>Blocks drift.</p></div>
+    <div class="card border rounded-lg p-6"><div class="w-10 h-10 rounded-lg border"><svg width="20" height="20"></svg></div><h3>Clean</h3><p>Zero bloat.</p></div>
+  </div>
+</body></html>
+EOF
+expect_detect "3-col noun-in-a-box icon-coin grid" slop-noun-in-a-box-grid "$TMP/bad_noun_grid.html"
+
+cat >"$TMP/clean_editorial_rows.html" <<'EOF'
+<html><body>
+  <div class="grid grid-cols-3 gap-6">
+    <div class="stat"><svg viewBox="0 0 120 30"></svg><h3>94.2%</h3><p>Receipt pass rate</p></div>
+    <div class="stat"><svg viewBox="0 0 120 30"></svg><h3>4.8s</h3><p>Median gate latency</p></div>
+    <div class="stat"><svg viewBox="0 0 120 30"></svg><h3>17</h3><p>Blocked pushes</p></div>
+  </div>
+  <section>
+    <article class="border-b py-4"><button aria-label="Expand"><svg width="16" height="16"></svg></button><h3>Row 1</h3><p>Hairline row.</p></article>
+    <article class="border-b py-4"><button aria-label="Expand"><svg width="16" height="16"></svg></button><h3>Row 2</h3><p>Hairline row.</p></article>
+    <article class="border-b py-4"><button aria-label="Expand"><svg width="16" height="16"></svg></button><h3>Row 3</h3><p>Hairline row.</p></article>
+  </section>
+</body></html>
+EOF
+expect_clean "sparkline stat strip & hairline rows with action button" slop-noun-in-a-box-grid "$TMP/clean_editorial_rows.html"
+
+cat >"$TMP/bad_tilt.tsx" <<'EOF'
+export const Hero = () => <h2 className="rotate-[-2deg] font-bold">Edgy heading</h2>;
+EOF
+expect_detect "tilted heading gimmick (arbitrary angle)" slop-tilted-text-gimmick "$TMP/bad_tilt.tsx"
+
+cat >"$TMP/clean_chevron.tsx" <<'EOF'
+export const Toggle = () => (
+  <div>
+    <span className="chevron rotate-180">v</span>
+    <span className="badge rotate-[90deg]">|</span>
+  </div>
+);
+EOF
+expect_clean "rotated chevron & 90deg utility" slop-tilted-text-gimmick "$TMP/clean_chevron.tsx"
+
+cat >"$TMP/clean_css_descendant.css" <<'EOF'
+.card .dial { transform: rotate(12deg); }
+.card .close { transform: rotate(12deg); }
+EOF
+expect_clean "CSS descendant dial & close rotation inside .card" slop-tilted-text-gimmick "$TMP/clean_css_descendant.css"
 
 cat >"$TMP/bad_glass.tsx" <<'EOF'
 export const Grid = () => (
@@ -459,7 +534,7 @@ else
   ok "--url rejects non-loopback host (exit 2)"
 fi
 
-# Clean Framer editorial page passes ALL 17 static rules under --strict
+# Clean Framer editorial page passes ALL 19 static rules under --strict
 cat >"$TMP/clean_framer.html" <<'EOF'
 <!doctype html>
 <html lang="en">
@@ -503,7 +578,7 @@ cat >"$TMP/clean_framer.html" <<'EOF'
 </html>
 EOF
 if run_slop --files "$TMP/clean_framer.html" --surface landing --strict; then
-  ok "clean Framer editorial page passes ALL 17 static rules (--strict)"
+  ok "clean Framer editorial page passes ALL 19 static rules (--strict)"
 else
   bad "clean Framer editorial page triggered false positive"
 fi

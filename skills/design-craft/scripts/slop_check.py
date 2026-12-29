@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic anti-AI-slop checker (17 static rules + 5 optional Chrome CDP rules).
+"""Deterministic anti-AI-slop checker (19 static rules + 5 optional Chrome CDP rules).
 
 Pure Python 3 stdlib + optional local Chrome binary (zero external dependencies).
 Self-contained under skills/design-craft/scripts/ so the design-craft skill can be
@@ -13,7 +13,7 @@ detached cleanly to another plugin or repository.
     slop_check.py --url http://127.0.0.1:3000     # run 5 live-DOM Chrome CDP checks (loopback only)
     slop_check.py --html index.html               # serve single file from memory + static & CDP checks
     slop_check.py --strict                        # advisory findings also exit 1
-    slop_check.py --list                          # list all 22 rules
+    slop_check.py --list                          # list all 24 rules
     slop_check.py --json                          # JSON report
 
 Exit 0 when clean (or advisory-only without --strict), 1 on blocking findings (or any
@@ -43,13 +43,15 @@ RULES = {
     "slop-ai-gradient-palette": ("static", "blocking", "Purple/indigo/cyan AI gradients & gradient text"),
     "slop-glow-halo": ("static", "advisory", "Zero-offset chromatic glow shadows, dark radial halos, blur(>40px) orbs"),
     "slop-overused-font": ("static", "advisory", "Monoculture display fonts (Inter/Poppins/Space Grotesk/Geist) or >3 families"),
-    "slop-pure-absolute-stock-swatch": ("static", "advisory", "Raw #000/#fff outside tokens, slate-950+indigo-500, zero-chroma OKLCH"),
+    "slop-pure-absolute-stock-swatch": ("static", "advisory", "Raw #000/#fff outside tokens, slate-950+indigo/blue-600 (#0F172A+#2563EB), zero-chroma OKLCH"),
     "slop-glassmorphism-heavy-shadow": ("static", "advisory", "backdrop-blur glass spam, shadow-xl/2xl flat cards, hard offset shadows"),
     "slop-banned-copy-cliches": ("static", "blocking", "AI buzzwords, stock marketing phrases, chatbot/lorem residue"),
     "slop-fake-metrics-cast": ("static", "blocking", "Fabricated 99.9%/10x/50,000+ claims, AI cast names, fake avatar URLs"),
     "slop-eyebrow-kicker-spam": ("static", "blocking", "Eyebrow/kicker chips above headings, tracked-caps micro-labels, 01/02 badges"),
     "slop-emoji-as-icon": ("static", "blocking", "Emoji standing in for UI icons in headings/buttons/cards/placeholders"),
     "slop-nested-cards-side-stripe": ("static", "blocking", "Nested cards inside cards; chromatic side-stripe border on rounded cards"),
+    "slop-noun-in-a-box-grid": ("static", "advisory", "3+ equal-weight feature cards each stacking an icon over heading + blurb"),
+    "slop-tilted-text-gimmick": ("static", "advisory", "Tilted/rotated headings or text cards hurting 2-second scannability"),
     "slop-placeholder-assets-contacts": ("static", "blocking", "Missing/empty <img src>, placeholder image hosts, fake phones, drawn browser chrome"),
     "slop-token-drift-hex-sprawl": ("static", "advisory", "Un-tokenized raw hex sprawl outside :root/tokens/DESIGN.md"),
     "slop-motion-bounce-pulse": ("static", "mixed", "transition: all / missing reduced-motion (blocking); bounce easing & pulsing dots (advisory)"),
@@ -524,6 +526,117 @@ class CardNestingParser(HTMLParser):
                 break
 
 
+class NounInBoxParser(HTMLParser):
+    """Detect 3+ sibling cards each stacking a decorative icon over a heading + blurb."""
+    EXEMPT_TAGS = frozenset({"nav", "footer", "table"})
+    INTERACTIVE_TAGS = frozenset({"button", "a"})
+    ICON_CLS_RX = re.compile(r"\b(?:icon[-_]?(?:box|badge|wrap|circle|coin)|feature[-_]?icon)\b", re.I)
+    CHART_CLS_RX = re.compile(r"\b(?:chart|sparkline|graph|plot)\b", re.I)
+    GRID3_RX = re.compile(r"\b(?:(?:sm|md|lg|xl):)?grid-cols-3\b")
+    BOX_BORDER_RX = re.compile(r"^border(?:-(?!0$|none$|[tblrxyse](?:-|$))\w+)?$")
+    BOX_ROUNDED_RX = re.compile(r"^rounded(?:-(?!none$)\w+)?$")
+    BOX_SHADOW_RX = re.compile(r"^shadow(?:-(?!none$)\w+)?$")
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.exempt_depth = 0
+        self.hits = []
+
+    def _is_card_candidate(self, tag, ad, parent_grid3):
+        if tag not in CARD_CONTAINER_TAGS:
+            return False
+        cls = ad.get("class") or ad.get("classname") or ""
+        toks = cls.split()
+        has_card = any(re.search(r"(?:^|-)card(?:--[\w-]+)?$", t, re.I) for t in toks)
+        has_box = (
+            any(self.BOX_ROUNDED_RX.match(t) for t in toks)
+            and any(self.BOX_BORDER_RX.match(t) or self.BOX_SHADOW_RX.match(t) for t in toks)
+        )
+        return has_card or has_box or parent_grid3
+
+    def _is_sparkline_svg(self, ad, cls):
+        if self.CHART_CLS_RX.search(cls):
+            return True
+        vb = ad.get("viewbox", "")
+        m = re.match(r"\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)", vb)
+        if m:
+            w, h = float(m.group(1)), float(m.group(2))
+            if h > 0 and w > h * 2.0:
+                return True
+        return False
+
+    def _record_icon_if_card(self, tl, ad, cls):
+        if self.exempt_depth > 0:
+            return
+        if any(n["tag"] in self.INTERACTIVE_TAGS for n in self.stack):
+            return
+        card_anc = next((n for n in reversed(self.stack) if n["is_card"]), None)
+        if card_anc is None:
+            return
+        if tl == "svg":
+            if not self._is_sparkline_svg(ad, cls):
+                card_anc["has_icon"] = True
+        elif self.ICON_CLS_RX.search(cls):
+            card_anc["has_icon"] = True
+
+    def handle_startendtag(self, tag, attrs):
+        tl = tag.lower()
+        ad = {k.lower(): (v or "") for k, v in attrs}
+        cls = ad.get("class") or ad.get("classname") or ""
+        self._record_icon_if_card(tl, ad, cls)
+
+    def handle_starttag(self, tag, attrs):
+        tl = tag.lower()
+        if tl in VOID_TAGS:
+            return
+        ad = {k.lower(): (v or "") for k, v in attrs}
+        cls = ad.get("class") or ad.get("classname") or ""
+        exempt = tl in self.EXEMPT_TAGS or "data-ui" in ad or "app-frame" in cls
+        if exempt:
+            self.exempt_depth += 1
+        parent = self.stack[-1] if self.stack else None
+        in_card = any(n["is_card"] for n in self.stack)
+        is_grid3 = bool(self.GRID3_RX.search(cls))
+        is_card = (
+            self.exempt_depth == 0
+            and not in_card
+            and self._is_card_candidate(tl, ad, bool(parent and parent["is_grid3"]))
+        )
+        node = {
+            "tag": tl, "line": self.getpos()[0], "exempt": exempt,
+            "is_grid3": is_grid3, "is_card": is_card,
+            "has_icon": False, "icon_before_heading": False, "has_heading": False, "has_p": False,
+            "noun_cards": 0,
+        }
+        if self.exempt_depth == 0:
+            self._record_icon_if_card(tl, ad, cls)
+            card_anc = next((n for n in reversed(self.stack) if n["is_card"]), None)
+            if card_anc is not None:
+                if tl in {"h2", "h3", "h4"}:
+                    if card_anc["has_icon"]:
+                        card_anc["icon_before_heading"] = True
+                    card_anc["has_heading"] = True
+                elif tl == "p":
+                    card_anc["has_p"] = True
+        self.stack.append(node)
+
+    def handle_endtag(self, tag):
+        tl = tag.lower()
+        if tl in VOID_TAGS or not any(n["tag"] == tl for n in self.stack):
+            return
+        for idx in range(len(self.stack) - 1, -1, -1):
+            node = self.stack.pop()
+            if node["exempt"]:
+                self.exempt_depth = max(0, self.exempt_depth - 1)
+            if node["noun_cards"] >= 3:
+                self.hits.append((node["line"], node["noun_cards"]))
+            if node["is_card"] and node["icon_before_heading"] and node["has_heading"] and node["has_p"] and self.stack:
+                self.stack[-1]["noun_cards"] += 1
+            if node["tag"] == tl:
+                break
+
+
 # --- Per-rule static helpers (decomposed from check_file) ---
 
 def _check_gradients(clean, css_blocks, tags, add):
@@ -611,6 +724,16 @@ def _check_swatches_glass(clean, css_blocks, tags, has_design_md, add):
     if has_slate_dark and m_ind and not has_design_md:
         add("slop-pure-absolute-stock-swatch", "advisory", line_of(clean, m_ind.start()),
             "Stock Tailwind AI palette combo (`bg-slate/gray-950` + `indigo/violet/purple-500/600`)")
+    has_slate_only = bool(re.search(r"(?<![:\w-])bg-slate-(?:900|950)\b", clean))
+    m_blue = re.search(r"(?<![:\w-])(?:bg|text|from|border)-blue-(?:500|600)\b", clean)
+    if has_slate_only and m_blue and not has_design_md:
+        add("slop-pure-absolute-stock-swatch", "advisory", line_of(clean, m_blue.start()),
+            "Default AI Slate + Electric Blue combo (`bg-slate-900/950` + `blue-500/600`)")
+    if not has_design_md and re.search(r"#0f172a\b", clean, re.I):
+        m_eb = re.search(r"#2563eb\b", clean, re.I)
+        if m_eb:
+            add("slop-pure-absolute-stock-swatch", "advisory", line_of(clean, m_eb.start()),
+                "Default AI Slate + Electric Blue hex combo (`#0F172A` + `#2563EB`)")
     for sel, body, pos in css_blocks:
         if not sel.startswith(":root") and "@theme" not in sel:
             for m in re.finditer(r"(?:^|[\s;])(color|background(?:-color)?|border-color)\s*:\s*(#000000|#000|#ffffff|#fff)\b", body, re.I):
@@ -738,6 +861,44 @@ def _check_cards_side_stripe(clean, ext, css_blocks, tags, add):
         if re.search(r"border-(?:left|right|inline-start|inline-end)(?:-width)?\s*:\s*(?:[2-9]|\d{2,})px\s+solid\s+(?!transparent|currentColor|inherit)", body, re.I) and re.search(r"border-radius\s*:\s*(?:[4-9]|\d{2,})px", body, re.I):
             add("slop-nested-cards-side-stripe", "blocking", line_of(clean, pos),
                 f"Colored side-stripe border on rounded card in `{sel}`")
+
+
+def _check_noun_box_and_tilt(clean, ext, css_blocks, tags, add):
+    if ext in MARKUP_EXTS:
+        np = NounInBoxParser()
+        np.feed(clean)
+        for ln, cnt in np.hits:
+            add("slop-noun-in-a-box-grid", "advisory", ln,
+                f"Noun-in-a-box grid ({cnt} sibling cards stacking decorative icons over headings + blurbs; use hairline rows or interactive switcher)")
+        for tag, attr, pos in tags:
+            tl = tag.lower()
+            if tl not in {"h1", "h2", "h3", "h4", "div", "article", "section", "blockquote", "p", "span"}:
+                continue
+            if re.search(r"\b(?:icon|chevron|caret|arrow|spinner|lucide|close)\b", attr, re.I):
+                continue
+            for scope in exclusive_class_scopes(attr):
+                resting = [t for t in scope.split() if ":" not in t]
+                m_rot = next(
+                    (t for t in resting if re.fullmatch(r"-?rotate-(?:1|2|3|6|12|\[-?(?:[1-9]|1[0-5])(?:\.\d+)?deg\])", t)),
+                    None,
+                )
+                if m_rot and (tl in {"h1", "h2", "h3", "h4", "blockquote"} or re.search(r"\b(?:card|title|heading|hero|badge|pill|quote|callout)\b", attr, re.I)):
+                    add("slop-tilted-text-gimmick", "advisory", line_of(clean, pos),
+                        f"Tilted text/card gimmick (`{m_rot}`) on <{tag}> hurts 2-second scannability")
+    for sel, body, pos in css_blocks:
+        m_css_rot = re.search(r"transform\s*:[^;]*rotate\(\s*(-?(?:[1-9]|1[0-5])(?:\.\d+)?deg)\s*\)", body, re.I)
+        if not m_css_rot:
+            continue
+        for sub in sel.split(","):
+            if re.search(r":hover|:focus|:active", sub, re.I):
+                continue
+            target = re.split(r"[\s>+~]+", sub.strip())[-1] if sub.strip() else ""
+            if not target or re.search(r"svg|icon|chevron|caret|arrow|spinner|close", target, re.I):
+                continue
+            if re.search(r"\b(?:h[1-4]|title|heading|card|hero|badge|pill|quote|callout)\b", target, re.I):
+                add("slop-tilted-text-gimmick", "advisory", line_of(clean, pos),
+                    f"Tilted text/card gimmick (`rotate({m_css_rot.group(1)})`) in `{sub.strip()}` hurts 2-second scannability")
+                break
 
 
 def _check_assets_hex(clean, prose, rel, tags, has_design_md, design_allowed_hex, add):
@@ -960,6 +1121,7 @@ def check_file(path, cfg, touched, project_ctx):
     _check_copy_metrics(raw, clean, prose, cfg["brand"], add)
     _check_eyebrow_emoji(clean, ext, is_emoji_file, add)
     _check_cards_side_stripe(clean, ext, css_blocks, tags, add)
+    _check_noun_box_and_tilt(clean, ext, css_blocks, tags, add)
     _check_assets_hex(clean, prose, rel, tags, cfg["has_design_md"], cfg["design_allowed_hex"], add)
     _check_motion_a11y(clean, rel, css_blocks, tags, project_ctx, add)
     _check_gray_on_color(clean, ext, tags, add)
