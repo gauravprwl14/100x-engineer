@@ -1904,16 +1904,30 @@ function partCards(sys, holder) {
   (function walk(items) { for (const n of items) { if (n.about) nodes.push(n); if (Array.isArray(n.items)) walk(n.items); } })(sys.items);
   if (!P.readable || !nodes.length) return null;
   const ids = new Set(nodes.map(n => n.id));
-  holder.addEventListener("click", e => {
-    const g = e.target.closest && e.target.closest("g.sys-part, g.sys-group");
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  const openCard = target => {
+    const g = target && target.closest && target.closest("g.sys-part, g.sys-group");
     const id = g && (g.dataset.part || g.dataset.group), card = id && ids.has(id) && document.getElementById("card-" + id);
-    if (!card) return;
+    if (!card) return false;
     openTo(card);
     card.scrollIntoView({ block: "nearest" });
     card.classList.add("flash");
     setTimeout(() => card.classList.remove("flash"), 1600);
+    return true;
+  };
+  holder.addEventListener("click", e => { openCard(e.target); });
+  holder.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (openCard(e.target)) e.preventDefault();
   });
-  P.sysMark = () => holder.querySelectorAll("g.sys-part, g.sys-group").forEach(g => { if (ids.has(g.dataset.part || g.dataset.group)) g.classList.add("has-card"); });
+  P.sysMark = () => holder.querySelectorAll("g.sys-part, g.sys-group").forEach(g => {
+    const id = g.dataset.part || g.dataset.group, n = byId.get(id);
+    if (!n) return;
+    g.classList.add("has-card");
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("role", "button");
+    g.setAttribute("aria-label", tx(n.label));
+  });
   const card = n => {
     const a = n.about, rows = [["rd.takes", a.takes], ["rd.gives", a.gives], ["rd.why", a.why]].filter(r => r[1]);
     const ev = (a.ev || []).length ? h("span", { class: "chips" }, evShort(a.ev)) : h("span", { class: "tagchip t-inferred" }, ui("tag.inferred"));
@@ -2974,7 +2988,20 @@ function renderHeavy(app) {
   else if (m && P.scen[m[1]]) { if (P.readable) setMode("watch"); selectTab(m[1], m[2] != null ? +m[2] : 0, false); }
   else {
     const wanted = P.readable ? hashId() : null; // selecting a tab rewrites the hash: a readable page keeps the link it was opened with (a card, a section)
-    selectTab(tabsIds[0] || P.order[0], 0, !reduced() && !P.readable);
+    const firstTab = tabsIds[0] || P.order[0];
+    const wantAuto = !reduced() && !P.readable;
+    const stageEl = $("stage");
+    if (wantAuto && stageEl && typeof IntersectionObserver === "function") {
+      selectTab(firstTab, 0, false);
+      const io = new IntersectionObserver(entries => {
+        if (!entries.some(en => en.isIntersecting && en.intersectionRatio >= 0.3)) return;
+        io.disconnect();
+        if (!PL.compare && !PL.playing && PL.sid === firstTab && PL.i === 0 && !reduced()) go(0, true);
+      }, { threshold: 0.3 });
+      io.observe(stageEl);
+    } else {
+      selectTab(firstTab, 0, wantAuto);
+    }
     const id = wanted || hashId(), target = id && $(id);
     if (target) { openTo(target); target.scrollIntoView({ block: "start" }); }
   }
@@ -2999,6 +3026,16 @@ function onKey(e) {
   if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA" || (t && t.getAttribute && t.getAttribute("role") === "tab")) return;
   if (e.key === "ArrowRight") { e.preventDefault(); onNext(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); go(PL.i - 1, false); }
+  else if (e.key === "Home") { e.preventDefault(); go(0, false); }
+  else if (e.key === "End") {
+    const sts = P.states[PL.sid];
+    if (Array.isArray(sts) && sts.length) { e.preventDefault(); go(sts.length - 1, false); }
+  }
+  else if (e.key === " ") {
+    if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY" || (t && t.isContentEditable) || (t && t.closest && t.closest("button, a, summary, [role=button], [role=link], [role=checkbox], [role=switch], [role=tab]"))) return;
+    e.preventDefault();
+    onPlay();
+  }
 }
 
 function selectTab(id, step, auto) {

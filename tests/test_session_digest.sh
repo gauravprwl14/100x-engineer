@@ -67,6 +67,54 @@ HTML="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["html_pa
   && ok "escapes <script> and angle brackets in HTML and SVG nodes" \
   || bad "raw <script> survived in rendered HTML"
 
+python3 - "$CARD" "$HTML" "$HUNDREDX_HOME/sessions/index.html" <<'PY' >"$TMP/out" 2>&1 \
+  && ok "renders semantic h1/h2 headings, .back-link:focus-visible, SVG <title> tooltips, and centers 2-branch maps at CENTER_Y" \
+  || bad "session_digest UX/a11y assertions failed"
+import re, sys
+card, standalone, vault = [open(p).read() for p in sys.argv[1:4]]
+# Semantic headings in card and vault index
+assert "<h1 class=\"pill pill-title\">" in card, "card missing h1"
+assert card.count("<h2 class=\"card-kicker") == 3, "card missing 3 h2 kickers"
+assert "<h2 class=\"map-title\">Thread Mind Map</h2>" in card, "card missing map h2"
+assert "<h1 class=\"pill pill-settled pill-title\">Session Vault</h1>" in vault, "vault missing h1"
+assert "<h2 class=\"card-title\"><a class=\"back-link\"" in vault, "vault missing card h2"
+# Focus-visible ring on .back-link
+assert ".back-link:focus-visible" in standalone and ".back-link:focus-visible" in vault, "missing .back-link:focus-visible"
+# Every SVG node group has a <title> with the full escaped label
+groups = re.findall(r'<g class="node-group"><title>(.*?)</title>', card)
+assert "Settle &lt;Digest&gt;" in groups, f"root title missing: {groups}"
+assert "Triggers &amp; Hooks" in groups, f"branch title missing: {groups}"
+assert "/thread-settle" in groups and "QMD Markdown" in groups, f"leaf title missing: {groups}"
+assert len(groups) == 1 + 2 + 5, f"expected 8 node-groups, got {len(groups)}"
+# 2-branch map vertically centered at CENTER_Y (138), not top band (68)
+branch_ys = re.findall(r'<text class="txt-branch"[^>]*y="(\d+)"', card)
+assert branch_ys == ["138", "138"], f"2-branch map not centered at 138: {branch_ys}"
+PY
+
+python3 - "$ROOT/scripts" <<'PY' >"$TMP/out" 2>&1 \
+  && ok "quadrant_positions centers 2-branch maps at 138 and keeps 4-branch bands at 68/208" \
+  || bad "quadrant_positions layout failed"
+import sys
+sys.path.insert(0, sys.argv[1])
+import session_digest as sd
+assert sd.quadrant_positions(0, 2, 2)[1] == sd.CENTER_Y
+assert sd.quadrant_positions(1, 2, 2)[1] == sd.CENTER_Y
+assert sd.quadrant_positions(0, 2, 4)[1] == 68
+assert sd.quadrant_positions(2, 2, 4)[1] == 208
+# Long labels (>18 chars) keep full escaped text in <title> while clipping <text>
+svg = sd.render_mindmap_svg({
+    "root": "Very Long Root Label > 18 Chars",
+    "branches": [
+        {"label": "Long Branch Label Alpha", "items": ["Long Leaf Label One Two"]},
+        {"label": "Long Branch Label Beta", "items": ["Short"]},
+    ],
+})
+assert "<title>Very Long Root Label &gt; 18 Chars</title>" in svg
+assert "<title>Long Branch Label Alpha</title>" in svg
+assert "<title>Long Leaf Label One Two</title>" in svg
+assert "…" in svg
+PY
+
 ! grep -q "body { background:" "$CARD" && grep -q "body { background:" "$HTML" \
   && ok "card.html leaves html/body background unset while standalone html themes body" \
   || bad "card.html violated T3 html_render outer-background rule"

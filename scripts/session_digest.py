@@ -150,6 +150,8 @@ CARD_CSS = """  *, *::before, *::after { box-sizing: border-box; }
     background: var(--accent-surface, rgba(99,102,241,0.16));
     color: var(--accent, #818cf8); border-color: var(--accent, #818cf8);
   }
+  h1.pill-title { margin: 0; line-height: inherit; }
+  .card-title { margin: 0; font-size: inherit; line-height: inherit; }
   .meta-sub { color: var(--muted-foreground, #9ca3af); font-family: var(--font-mono, monospace); font-size: 11px; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   @media (max-width: 580px) { .grid { grid-template-columns: 1fr; } }
@@ -160,7 +162,7 @@ CARD_CSS = """  *, *::before, *::after { box-sizing: border-box; }
     display: flex; flex-direction: column; gap: 8px;
   }
   .card-kicker {
-    display: flex; align-items: center; gap: 6px; font-size: 11px;
+    margin: 0; display: flex; align-items: center; gap: 6px; font-size: 11px;
     font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
@@ -176,7 +178,7 @@ CARD_CSS = """  *, *::before, *::after { box-sizing: border-box; }
     display: flex; flex-direction: column; gap: 10px;
   }
   .map-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .map-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground, #9ca3af); }
+  .map-title { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground, #9ca3af); }
   .map-svg-wrap { width: 100%; overflow-x: auto; }
   svg.mindmap { width: 100%; min-width: 540px; height: 276px; display: block; }
   .edge { fill: none; stroke-width: 1.75; opacity: 0.75; }
@@ -207,7 +209,8 @@ STANDALONE_THEME = """  :root {
   }
   body { background: var(--background); padding: 24px 16px; }
   .page-shell { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  .back-link { color: var(--accent); text-decoration: none; font-size: 12.5px; font-weight: 600; }"""
+  .back-link { color: var(--accent); text-decoration: none; font-size: 12.5px; font-weight: 600; border-radius: 4px; }
+  .back-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"""
 
 
 def fail_usage(message: str) -> None:
@@ -292,22 +295,30 @@ def clip_svg_label(label: str, limit: int = 18) -> str:
     return label if len(label) <= limit else label[: limit - 1].rstrip() + "…"
 
 
-def quadrant_positions(branch_index: int, item_count: int) -> tuple[bool, int, list[int]]:
+def quadrant_positions(
+    branch_index: int, item_count: int, branch_count: int = 4
+) -> tuple[bool, int, list[int]]:
     is_left = branch_index in (0, 2)
-    is_top = branch_index in (0, 1)
-    band_center = 68 if is_top else 208
+    if branch_count == 2:
+        band_center = CENTER_Y
+    else:
+        is_top = branch_index in (0, 1)
+        band_center = 68 if is_top else 208
     step = 30
     start_y = band_center - int((item_count - 1) * step / 2)
     leaf_ys = [max(22, min(SVG_HEIGHT - 22, start_y + idx * step)) for idx in range(item_count)]
     return is_left, band_center, leaf_ys
 
 
-def render_branch_svg(branch: dict, index: int) -> tuple[list[str], list[str]]:
+def render_branch_svg(branch: dict, index: int, branch_count: int = 4) -> tuple[list[str], list[str]]:
     color = BRANCH_COLORS[index % len(BRANCH_COLORS)]
     items = branch["items"]
-    is_left, branch_y, leaf_ys = quadrant_positions(index, len(items))
+    is_left, branch_y, leaf_ys = quadrant_positions(index, len(items), branch_count)
     root_edge_x = CENTER_X - (ROOT_BOX_W // 2) if is_left else CENTER_X + (ROOT_BOX_W // 2)
-    root_edge_y = CENTER_Y - 12 if index in (0, 1) else CENTER_Y + 12
+    if branch_count == 2:
+        root_edge_y = CENTER_Y
+    else:
+        root_edge_y = CENTER_Y - 12 if index in (0, 1) else CENTER_Y + 12
     branch_x = 128 if is_left else SVG_WIDTH - 128 - BRANCH_BOX_W
     branch_in_x = branch_x + BRANCH_BOX_W if is_left else branch_x
     branch_out_x = branch_x if is_left else branch_x + BRANCH_BOX_W
@@ -316,11 +327,14 @@ def render_branch_svg(branch: dict, index: int) -> tuple[list[str], list[str]]:
         f'<path class="edge" stroke="{color}" d="M {root_edge_x} {root_edge_y} '
         f'C {ctrl_x} {root_edge_y}, {ctrl_x} {branch_y}, {branch_in_x} {branch_y}" />'
     ]
+    branch_full = html.escape(branch["label"])
+    branch_short = html.escape(clip_svg_label(branch["label"], 16))
     nodes = [
+        f'<g class="node-group"><title>{branch_full}</title>'
         f'<rect class="node-rect node-branch" stroke="{color}" x="{branch_x}" '
-        f'y="{branch_y - BRANCH_BOX_H // 2}" width="{BRANCH_BOX_W}" height="{BRANCH_BOX_H}" />',
+        f'y="{branch_y - BRANCH_BOX_H // 2}" width="{BRANCH_BOX_W}" height="{BRANCH_BOX_H}" />'
         f'<text class="txt-branch" x="{branch_x + BRANCH_BOX_W // 2}" y="{branch_y}">'
-        f'{html.escape(clip_svg_label(branch["label"], 16))}</text>',
+        f'{branch_short}</text></g>',
     ]
     leaf_x = 4 if is_left else SVG_WIDTH - 4 - LEAF_BOX_W
     leaf_in_x = leaf_x + LEAF_BOX_W if is_left else leaf_x
@@ -330,13 +344,14 @@ def render_branch_svg(branch: dict, index: int) -> tuple[list[str], list[str]]:
             f'<path class="edge" stroke="{color}" d="M {branch_out_x} {branch_y} '
             f'C {leaf_ctrl} {branch_y}, {leaf_ctrl} {leaf_y}, {leaf_in_x} {leaf_y}" />'
         )
+        leaf_full = html.escape(leaf_text)
+        leaf_short = html.escape(clip_svg_label(leaf_text, 17))
         nodes.append(
+            f'<g class="node-group"><title>{leaf_full}</title>'
             f'<rect class="node-rect node-leaf" x="{leaf_x}" y="{leaf_y - LEAF_BOX_H // 2}" '
             f'width="{LEAF_BOX_W}" height="{LEAF_BOX_H}" />'
-        )
-        nodes.append(
             f'<text class="txt-leaf" x="{leaf_x + LEAF_BOX_W // 2}" y="{leaf_y}">'
-            f"{html.escape(clip_svg_label(leaf_text, 17))}</text>"
+            f"{leaf_short}</text></g>"
         )
     return edges, nodes
 
@@ -344,21 +359,25 @@ def render_branch_svg(branch: dict, index: int) -> tuple[list[str], list[str]]:
 def render_mindmap_svg(mindmap: dict) -> str:
     all_edges: list[str] = []
     all_nodes: list[str] = []
-    for idx, branch in enumerate(mindmap["branches"]):
-        edges, nodes = render_branch_svg(branch, idx)
+    branches = mindmap["branches"]
+    branch_count = len(branches)
+    for idx, branch in enumerate(branches):
+        edges, nodes = render_branch_svg(branch, idx, branch_count)
         all_edges.extend(edges)
         all_nodes.extend(nodes)
     root_x = CENTER_X - (ROOT_BOX_W // 2)
     root_y = CENTER_Y - (ROOT_BOX_H // 2)
+    root_full = html.escape(mindmap["root"])
     root_label = html.escape(clip_svg_label(mindmap["root"], 18))
     root_svg = [
-        f'<rect class="node-rect node-root" x="{root_x}" y="{root_y}" width="{ROOT_BOX_W}" height="{ROOT_BOX_H}" />',
-        f'<text class="txt-root" x="{CENTER_X}" y="{CENTER_Y}">{root_label}</text>',
+        f'<g class="node-group"><title>{root_full}</title>'
+        f'<rect class="node-rect node-root" x="{root_x}" y="{root_y}" width="{ROOT_BOX_W}" height="{ROOT_BOX_H}" />'
+        f'<text class="txt-root" x="{CENTER_X}" y="{CENTER_Y}">{root_label}</text></g>',
     ]
     body = "\n        ".join(all_edges + root_svg + all_nodes)
     return (
         f'<svg class="mindmap" viewBox="0 0 {SVG_WIDTH} {SVG_HEIGHT}" role="img" '
-        f'aria-label="Session mind map: {root_label}">\n        {body}\n      </svg>'
+        f'aria-label="Session mind map: {root_full}">\n        {body}\n      </svg>'
     )
 
 
@@ -379,23 +398,23 @@ def render_card_body(record: dict) -> str:
     <div class="badge-row">
       <span class="pill pill-settled">Settled Digest</span>
       {project_badge}
-      <span class="pill">{html.escape(digest["title"])}</span>
+      <h1 class="pill pill-title">{html.escape(digest["title"])}</h1>
     </div>
     <span class="meta-sub">{sub_label}</span>
   </div>
   <div class="grid">
     <div class="card">
-      <div class="card-kicker k-issue"><span class="dot d-issue"></span>1. Issue / Goal</div>
+      <h2 class="card-kicker k-issue"><span class="dot d-issue"></span>1. Issue / Goal</h2>
       <p>{html.escape(digest["issue"])}</p>
     </div>
     <div class="card">
-      <div class="card-kicker k-done"><span class="dot d-done"></span>2. What Was Done</div>
+      <h2 class="card-kicker k-done"><span class="dot d-done"></span>2. What Was Done</h2>
       <ul>
         {done_items}
       </ul>
     </div>
     <div class="card">
-      <div class="card-kicker k-expect"><span class="dot d-expect"></span>3. What to Expect</div>
+      <h2 class="card-kicker k-expect"><span class="dot d-expect"></span>3. What to Expect</h2>
       <ul>
         {expect_items}
       </ul>
@@ -403,7 +422,7 @@ def render_card_body(record: dict) -> str:
   </div>
   <div class="map-box">
     <div class="map-head">
-      <span class="map-title">Thread Mind Map</span>
+      <h2 class="map-title">Thread Mind Map</h2>
       <span class="meta-sub">{len(branches)} branches · {leaf_total} items</span>
     </div>
     <div class="map-svg-wrap">
@@ -543,7 +562,7 @@ def rebuild_indexes(store: Path) -> None:
             f'<div class="card"><div class="meta-bar" style="padding:8px 12px">'
             f'<div class="badge-row"><span class="pill pill-settled">{html.escape(rec["meta"]["date"])}</span>'
             f'<span class="pill">{html.escape(proj)}</span>'
-            f'<a class="back-link" href="{html.escape(rel)}.html">{html.escape(rec["digest"]["title"])}</a></div>'
+            f'<h2 class="card-title"><a class="back-link" href="{html.escape(rel)}.html">{html.escape(rec["digest"]["title"])}</a></h2></div>'
             f'<span class="meta-sub">{html.escape(rec["meta"].get("trigger", "settle"))}</span></div>'
             f'<p>{html.escape(rec["digest"]["issue"])}</p></div>'
         )
@@ -557,7 +576,7 @@ def rebuild_indexes(store: Path) -> None:
         "<title>Settled Session Digests</title>\n"
         f"<style>\n{CARD_CSS}\n{STANDALONE_THEME}\n</style>\n</head>\n"
         "<body>\n<div class=\"page-shell\">\n"
-        "  <div class=\"meta-bar\"><span class=\"pill pill-settled\">Session Vault</span>"
+        "  <div class=\"meta-bar\"><h1 class=\"pill pill-settled pill-title\">Session Vault</h1>"
         f"<span class=\"meta-sub\">{len(records)} settled session(s)</span></div>\n"
         f"  <div class=\"wrap\">\n    {dash_body}\n  </div>\n</div>\n</body>\n</html>\n"
     )

@@ -658,6 +658,8 @@ button.ol-line:hover, a.ol-line:hover { background: var(--surface-2); }
 .sys-holder .has-card { cursor: pointer; }
 .sys-holder g.sys-part.has-card:hover > rect.sys-box { stroke: var(--accent); stroke-width: 2; }
 .sys-holder g.sys-group.has-card:hover > rect { stroke: var(--accent); }
+.sys-holder g.sys-part.has-card:focus-visible > rect.sys-box { stroke: var(--focus); stroke-width: 2.5; }
+.sys-holder g.sys-group.has-card:focus-visible > rect { stroke: var(--focus); stroke-width: 2; }
 .sys-parts { margin-top: var(--s5); }
 .sys-parts h3 { margin: 0 0 var(--s2); font-size: var(--t-md); }
 .sys-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); margin-bottom: var(--s2); scroll-margin-top: var(--s4); }
@@ -773,6 +775,21 @@ svg.map.has-focus .edge.edge-on { stroke: var(--accent); stroke-width: 2.5; opac
   .va-sides, .delta-items, .lens-grid, .va-step-cards { grid-template-columns: minmax(0, 1fr); }
   .entrybar { width: 100%; }
   .entrybar button { flex: 1 1 auto; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .btn, .btn.sm, .seg button, select, .controls select, .step-btn, .pop-btn,
+  summary, .fold > summary, .dg-ev summary, .card-code summary, .sys-card summary {
+    min-height: 44px;
+  }
+  .sys-journey button.sys-n {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sys-journey > ol > li {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
 }
 @media (forced-colors: active) {
   .callout-pill rect { stroke: CanvasText; fill: Canvas; }
