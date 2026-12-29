@@ -71,8 +71,8 @@ Borrow how they solve it (structure, flow, states), never their look. Or one lin
 
 LOG_HEADING = "## Taste log"
 # An existing "## Taste Log" or "### Taste log" is the same section, not a reason to add a second.
-LOG_HEADING_RE = re.compile(r"^#{2,3}\s*taste log\s*$", re.I)
-SECTION_END = re.compile(r"^#{1,3}\s")
+LOG_HEADING_RE = re.compile(r"^#{2,3}\s+taste log\s*$", re.I)
+HEADING = re.compile(r"^(#{1,6})\s")
 LOG_INTRO = ("Rules learned from designs the owner rejected. Read before any UI work; "
              "add one with `100x design_taste log add`.")
 LOG_HEADER = "| id | rule | why | source |\n|---|---|---|---|"
@@ -247,7 +247,11 @@ def log_span(lines):
     start = next((i for i, l in enumerate(lines) if LOG_HEADING_RE.match(l.strip())), None)
     if start is None:
         return None
-    end = next((i for i in range(start + 1, len(lines)) if SECTION_END.match(lines[i])), len(lines))
+    # The section ends at the next heading of its own level or higher; "### Lists" inside a
+    # "## Taste log" is part of it.
+    level = len(HEADING.match(lines[start].strip()).group(1))
+    end = next((i for i in range(start + 1, len(lines))
+                if (h := HEADING.match(lines[i])) and len(h.group(1)) <= level), len(lines))
     return start, end
 
 

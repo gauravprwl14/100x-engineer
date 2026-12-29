@@ -409,8 +409,7 @@ def render_design_md(t):
 """
 
 
-TASTE_LOG_HEADING = re.compile(r"^#{2,3}\s*taste log\s*$", re.I | re.M)
-SECTION_START = re.compile(r"^#{1,3}\s", re.M)
+TASTE_LOG_HEADING = re.compile(r"^(#{2,3})\s+taste log\s*$", re.I | re.M)
 
 
 def taste_log_section(path):
@@ -421,7 +420,9 @@ def taste_log_section(path):
     start = TASTE_LOG_HEADING.search(text)
     if not start:
         return ""
-    nxt = SECTION_START.search(text, start.end())
+    # It ends at the next heading of its own level or higher; its "### " subheadings stay.
+    level = len(start.group(1))
+    nxt = re.compile(rf"^#{{1,{level}}}\s", re.M).search(text, start.end())
     return text[start.start():nxt.start() if nxt else len(text)].rstrip() + "\n"
 
 

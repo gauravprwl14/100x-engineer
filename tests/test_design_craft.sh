@@ -74,9 +74,9 @@ mkdir -p "$TMP/proj"
   && ok "design_theme init writes DESIGN.md and OKLCH tokens.css in workspace" \
   || bad "design_theme init failed"
 
-printf '%s\n' '' '## Taste log' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | Filters stay visible while the list scrolls | filters scrolled away | user |' >>"$TMP/proj/DESIGN.md"
+printf '%s\n' '' '## Taste log' '' '### Lists' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | Filters stay visible while the list scrolls | filters scrolled away | user |' '' '### Forms' '' '| T2 | Errors say what to do next | dead end | user |' >>"$TMP/proj/DESIGN.md"
 ( cd "$TMP/proj" && "$ROOT/bin/100x" design_theme init editorial-paper --out DESIGN.md --force ) >"$TMP/out" 2>&1 \
-  && grep -q "| T1 | Filters stay visible" "$TMP/proj/DESIGN.md" && grep -q "kept the Taste log" "$TMP/out" \
+  && grep -q "| T1 | Filters stay visible" "$TMP/proj/DESIGN.md" && grep -q "| T2 | Errors say" "$TMP/proj/DESIGN.md" && grep -q "kept the Taste log" "$TMP/out" \
   && ok "design_theme init --force keeps an existing Taste log" \
   || bad "design_theme init --force dropped the Taste log"
 if ( cd "$TMP/proj" && "$ROOT/bin/100x" design_theme init editorial-paper --out ../escape.md ) >"$TMP/out" 2>&1; then

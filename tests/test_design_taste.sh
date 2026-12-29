@@ -94,6 +94,11 @@ printf '%s\n' '# D' '' '## Taste Log' '' '| id | rule | why | source |' '|---|--
 expect 0 "a '## Taste Log' heading is the same section" "added T2" log add --design D3.md --rule "Errors say what to do next" --why "dead end"
 [ "$(grep -ci '^## taste log' D3.md)" -eq 1 ] && ok "no second section written" || bad "no second section written"
 printf '%s\n' '# D' '' '## Taste log' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | Show the todo count in the header | users lost track | user |' >"$TMP/todo.md"
+printf '%s\n' '# D' '' '## Taste log' '' '### Lists' '' '| id | rule | why | source |' '|---|---|---|---|' '| T1 | Search first in long lists | chip wall | user |' '' '### Forms' '' '| T2 | Errors say what to do next | dead end | user |' '' '## Motion' >"$TMP/sub.md"
+expect 0 "rows under ### subheadings stay in the log" "T2  Errors say what to do next" log show --design "$TMP/sub.md"
+expect 0 "the log ends at the next ## heading" "2 rules, 0 problems" log check --design "$TMP/sub.md"
+printf '%s\n' '# D' '' '##Taste log' '' '| T1 | x | y | z |' >"$TMP/nospace.md"
+expect 0 "'##Taste log' (not a heading) does not crash show" "no taste log" log show --design "$TMP/nospace.md"
 expect 0 "a rule that mentions a todo is not a placeholder" "1 rules, 0 problems" log check --design "$TMP/todo.md"
 mkdir -p "$TMP/nogit" && printf '# D\n' >"$TMP/nogit/DESIGN.md"
 (cd "$TMP/nogit" && "$BIN" design_taste log add --rule "x y z" --why "w" >"$TMP/out" 2>&1); [ $? -eq 2 ] && grep -q "not inside a git repository" "$TMP/out" && ok "refuses to write outside a git repo" || bad "refuses to write outside a git repo"
@@ -186,9 +191,9 @@ printf '%s\n' 'export function Button() { return <button className="x" /> }' >"$
 printf '%s\n' 'export function Old() { return <button>old</button> }' >"$B/pages/Old.tsx"
 (cd "$B" && git add -A && git commit -qm base)
 expect 1 "without --base an old raw button fails strict" "raw <button> x1 in pages/Old.tsx" components "$B" --strict
-(cd "$B" && expect 0 "with --base an untouched old raw button passes" "0 duplicate families and 0 files" components . --strict --base HEAD)
+cd "$B"; expect 0 "with --base an untouched old raw button passes" "0 duplicate families and 0 files" components "$B" --strict --base HEAD
 printf '%s\n' 'export function New() { return <button>new</button> }' >"$B/pages/New.tsx"
-(cd "$B" && expect 1 "with --base a new raw button fails" "1 files with raw elements touch" components . --strict --base HEAD)
+expect 1 "with --base a new raw button fails" "1 files with raw elements touch" components "$B" --strict --base HEAD; cd "$REPO"
 mkdir -p "$TMP/cls/src/node_modules/x" && printf '%s\n' 'export function Button(){return null}' >"$TMP/cls/src/node_modules/x/Button.tsx"
 run components "$TMP/cls/src"; grep -q "DUPLICATE\|^button" "$TMP/out" && bad "node_modules ignored" || ok "node_modules ignored"
 expect 0 "json output parses" "\"families\"" components "$C" --json
