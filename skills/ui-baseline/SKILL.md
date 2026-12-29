@@ -96,7 +96,8 @@ not repeat those rules. Layering (which file fetches) is `frontend-architecture`
     `100x plan_feature cases --screens "<pattern>"` (a name such as "Settings" or
     "Delete"; a project's own `<root>/screen_patterns.json` adds names) or
     `--kind <family>` (`settings`, `destructive-action`, `form`, `list-table`,
-    `detail-view`, `auth-screens`, `scheduling`, `checkout`, `money-transfer`),
+    `detail-view`, `auth-screens`, `scheduling`, `checkout`, `money-transfer`,
+    `search-filter-ui`, `feed-browse`, `agentic-run`),
     with `--roles <a,b>` naming every role the screen treats differently.
     Implement each row, or state in the PR why it does not apply. The rows are what
     users expect of that kind of screen: a discard prompt on unsaved settings, a

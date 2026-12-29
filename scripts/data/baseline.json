@@ -73,7 +73,7 @@
      "default": "resolve the matching app archetype and cardinality rules via `100x ux_pattern` before coding (never render 16+ tags as raw chips, never force chat onto direct-manipulation browse UIs)",
      "assumption_text": "layout and filter/list/agent controls follow the matched ux_pattern archetype and cardinality thresholds",
      "source": "research/43-findings-product-manager-skill-eval.md; Baymard Institute Filter UX; NN/g Progressive Disclosure; The Shape of AI",
-     "enforced_by": "100x ux_pattern list + review", "owner_skill": "ui-guardrail", "waivable": true},
+     "enforced_by": "review", "owner_skill": "ui-guardrail", "waivable": true},
     {"id": "web-ui.entry-point-parity", "work": ["web-ui", "mobile"], "class": "A", "from_tier": "prototype", "since": 2,
      "default": "wire new flows into the user's primary daily entry route, preserve every existing control and single-source-of-truth global picker on touched screens, and keep blocking prompts above the fold",
      "assumption_text": "no orphan entry routes, no silent feature drops, no duplicate model/global pickers, and no below-the-fold blocking prompts",
@@ -86,7 +86,7 @@
      "enforced_by": "review", "owner_skill": "ui-guardrail", "waivable": false},
     {"id": "web-ui.redesign-preview", "work": ["web-ui", "mobile"], "class": "A", "from_tier": "prototype", "since": 2,
      "default": "any redesign of an existing production screen ships beside the current screen behind a switchable preview on live data and waits for sign-off before replacing production UI",
-     "assumption_text": "redesigns are reversible and side-by-side comparable before cutover",
+     "assumption_text": "when redesigning an existing production screen, changes ship behind a switchable side-by-side preview before cutover (n/a for greenfield screens)",
      "source": "research/43-findings-product-manager-skill-eval.md; creator-os DESIGN.md T1",
      "enforced_by": "review", "owner_skill": "ui-guardrail", "waivable": true},
 

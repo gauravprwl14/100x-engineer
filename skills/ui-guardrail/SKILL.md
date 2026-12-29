@@ -36,7 +36,7 @@ better".
 
 | # | step |
 |---|---|
-| 1 | Pre-flight: run `100x ux_pattern resolve "<task>"` (archetype, cardinality rules, refs & taste log) + `100x design_taste log show` + `100x design_taste components <ui dir>`; write and check the brief (rule 3) |
+| 1 | Pre-flight: run `100x ux_pattern resolve "<task>"` (archetype, cardinality rules, refs & `DESIGN.md` taste log via `design_taste`) + `100x design_taste components <ui dir>`; write and check the brief (rule 3) |
 | 2 | Build with existing components and tokens; every data view gets default, loading, empty and error |
 | 3 | Run the three diff checkers (Verify) and fix what they flag |
 | 4 | Open the screen in a real browser at 1440 and 375 px, Tab through it, force each state |
@@ -51,8 +51,8 @@ better".
    instant-apply vs. mobile staged Apply) and reference apps; run `100x design_theme resolve
    --surface <surface>` for tokens (or `100x design_theme deal` for a distinct brand).
    `DESIGN.md`'s "Taste log" rules (`100x design_taste log show`) outrank defaults.
-   *Enforced by:* `100x ux_pattern list` and `100x design_slop_check --only slop-token-drift-hex-sprawl` (advisory: it
-   reports hex sprawl and exits 0)
+   *Enforced by:* `100x design_slop_check --only slop-token-drift-hex-sprawl` (advisory: it
+   reports hex sprawl and exits 0); archetype choice is review
 
 2. Inventory components before creating one: query a connected component source (shadcn,
    Storybook or Figma MCP) if there is one, otherwise list the repo's component folders

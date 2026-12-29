@@ -19,6 +19,7 @@ Python 3.9+ stdlib only.
 import argparse, json, pathlib, re, sys
 
 import _paths
+import design_taste
 
 PLUGIN = pathlib.Path(__file__).resolve().parent.parent
 DATA_PATH = PLUGIN / "scripts" / "data" / "ux_patterns.json"
@@ -37,14 +38,17 @@ def _load_file(path):
     return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 
 
-def load_registry(file_path=None, cwd=None):
+def load_registry(file_path=None, cwd=None, root=None):
     """Load plugin registry and merge optional `<records root>/ux_patterns.json`."""
     base = _load_file(file_path or DATA_PATH)
     if file_path is not None:
         return base
-    root, in_repo = _paths.git_root(cwd)
+    if root is not None:
+        repo_root, in_repo = pathlib.Path(root), True
+    else:
+        repo_root, in_repo = _paths.git_root(cwd)
     if in_repo:
-        records, _ = _paths.resolve(root)
+        records, _ = _paths.resolve(repo_root)
         proj = records / "ux_patterns.json"
         if proj.is_file():
             extra = _load_file(proj)
@@ -57,21 +61,43 @@ def load_registry(file_path=None, cwd=None):
 
 
 def parse_taste_log(path):
-    """Extract ordered `T<n>` taste rules from a project DESIGN.md file."""
+    """Extract ordered `T<n>` taste rules from a project DESIGN.md file.
+
+    Delegates first to `design_taste.parse_log` (the canonical 4-column `## Taste log`
+    parser). Falls back to 2-column table or bullet `T<n>` rows scoped strictly to the
+    `## Taste log` section when present (and skipping fenced code blocks) so earlier
+    typography tables never shadow real taste rules.
+    """
     p = pathlib.Path(path)
     if not p.is_file():
         return []
+    text = p.read_text(encoding="utf-8", errors="replace")
+    canonical = design_taste.parse_log(text)
+    if canonical:
+        return [{"id": r["id"], "rule": r["rule"][:240]} for r in canonical if r.get("rule")]
+
+    lines = text.splitlines()
+    span = design_taste.log_span(lines)
+    scan_lines = lines[span[0] + 1:span[1]] if span else lines
     rules = []
     seen = set()
-    for raw in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        m = TASTE_TABLE_RX.match(raw)
-        if m:
-            tid, body = m.group(1), " ".join(c.strip() for c in raw.strip().strip("|").split("|")[1:] if c.strip())
+    in_fence = False
+    for raw in scan_lines:
+        if raw.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        match = TASTE_TABLE_RX.match(raw)
+        if match:
+            tid = match.group(1)
+            cells = [c.strip() for c in raw.strip().strip("|").split("|")[1:] if c.strip()]
+            body = cells[0] if len(cells) >= 3 else " ".join(cells)
         else:
-            m = TASTE_BULLET_RX.match(raw)
-            if not m:
+            match = TASTE_BULLET_RX.match(raw)
+            if not match:
                 continue
-            tid, body = m.group(1), m.group(2).strip()
+            tid, body = match.group(1), match.group(2).strip()
         body = re.sub(r"\*\*", "", body).strip(" —–:-")
         if tid not in seen and body:
             seen.add(tid)
@@ -79,12 +105,12 @@ def parse_taste_log(path):
     return rules
 
 
-def find_design_md(explicit=None, cwd=None):
+def find_design_md(explicit=None, cwd=None, root=None):
     if explicit:
         p = pathlib.Path(explicit)
         return p if p.is_file() else None
-    root, _ = _paths.git_root(cwd)
-    for cand in (root / "DESIGN.md", pathlib.Path(cwd or ".") / "DESIGN.md"):
+    repo_root = pathlib.Path(root) if root is not None else _paths.git_root(cwd)[0]
+    for cand in (repo_root / "DESIGN.md", pathlib.Path(cwd or ".") / "DESIGN.md"):
         if cand.is_file():
             return cand
     return None
@@ -373,8 +399,9 @@ def cmd_resolve(args):
         return 2
     arch, mods = resolve_query(query, reg)
     taste_rules, taste_path = [], None
-    if args.taste is not None:
-        tp = find_design_md(args.taste if args.taste != "AUTO" else None)
+    if not getattr(args, "no_taste", False):
+        explicit = getattr(args, "design", None)
+        tp = find_design_md(explicit)
         if tp:
             taste_path = str(tp)
             taste_rules = parse_taste_log(tp)
@@ -443,7 +470,9 @@ def main(argv=None):
 
     p_res = sub.add_parser("resolve", help="Match plain-English request to 1 archetype + 1-2 modules")
     p_res.add_argument("query", nargs="+")
-    p_res.add_argument("--taste", nargs="?", const="AUTO", default="AUTO", help="Include T<n> rules from DESIGN.md [PATH]")
+    p_res.add_argument("--taste", action="store_true", help="Include T<n> rules from DESIGN.md (default on)")
+    p_res.add_argument("--no-taste", action="store_true", help="Omit DESIGN.md taste rules")
+    p_res.add_argument("--design", help="Path to DESIGN.md (defaults to repo root)")
     p_res.add_argument("--visuals", action="store_true", help="Include Layer 2 visual reference pointers (omitted by default)")
     p_res.add_argument("--json", action="store_true")
     p_res.set_defaults(func=cmd_resolve)
