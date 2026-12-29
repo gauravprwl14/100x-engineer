@@ -7,7 +7,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; trap 'rm -rf "$TMP" "$OUT"' EXIT
 PC="$ROOT/scripts/perf_check.py"
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src
 printf 'def noop():\n    return 1\n' > src/base.py
 git add -A; git commit -qm init

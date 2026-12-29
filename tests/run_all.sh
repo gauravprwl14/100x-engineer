@@ -2,13 +2,71 @@
 # Run every suite in this plugin. This is the plugin's own prove-it command.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 rc=0
-for t in tests/test_*.sh; do
-  echo "=== $t ==="
-  bash "$t" || rc=1
-  echo
-done
+
+JOBS="${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)}"
+case "$JOBS" in
+  ''|*[!0-9]*) JOBS=4 ;;
+  0) JOBS=1 ;;
+esac
+
+suites=(tests/test_*.sh)
+if [ "$JOBS" -le 1 ]; then
+  for t in "${suites[@]}"; do
+    echo "=== $t ==="
+    bash "$t" || rc=1
+    echo
+  done
+else
+  RUN_TMP="$(mktemp -d)"
+  cleanup_pool() {
+    local pids
+    pids="$(jobs -p 2>/dev/null)"
+    if [ -n "$pids" ]; then
+      kill $pids 2>/dev/null
+    fi
+    rm -rf "$RUN_TMP"
+  }
+  trap cleanup_pool EXIT
+
+  mkfifo "$RUN_TMP/sem"
+  exec 3<>"$RUN_TMP/sem"
+  rm -f "$RUN_TMP/sem"
+  slot=0
+  while [ "$slot" -lt "$JOBS" ]; do
+    printf '\n' >&3
+    slot=$((slot + 1))
+  done
+
+  idx=0
+  for t in "${suites[@]}"; do
+    read -r <&3
+    (
+      wtmp="$RUN_TMP/w_$idx"
+      mkdir -p "$wtmp"
+      TMPDIR="$wtmp" bash "$t" >"$RUN_TMP/out_$idx" 2>&1
+      printf '%d\n' "$?" >"$RUN_TMP/rc_$idx"
+      rm -rf "$wtmp"
+      printf '\n' >&3
+    ) &
+    idx=$((idx + 1))
+  done
+  wait
+  exec 3>&-
+
+  idx=0
+  for t in "${suites[@]}"; do
+    echo "=== $t ==="
+    cat "$RUN_TMP/out_$idx"
+    echo
+    suite_rc="$(cat "$RUN_TMP/rc_$idx" 2>/dev/null || echo 1)"
+    [ "$suite_rc" -eq 0 ] || rc=1
+    idx=$((idx + 1))
+  done
+  rm -rf "$RUN_TMP"
+  trap - EXIT
+fi
 # Prints the last <n> lines of a command's output (all of it on failure) and
 # returns the command's own exit status. A bare `cmd | tail` returns tail's
 # status, which silently passed an eval regression.

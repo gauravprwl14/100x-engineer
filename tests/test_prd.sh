@@ -27,7 +27,7 @@ PY
 
 # ---------- prd.py new/audit, in a CONSUMER repo ----------
 # These tools must write into the user's project, not into the installed plugin.
-CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS"
+CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo x > f.txt; git add -A; git commit -qm init
 
@@ -426,7 +426,7 @@ rc_is 0 $? "index: regenerates"
 [ -f "$CONS/docs/engineering/prds/INDEX.md" ] && ok "index: INDEX.md exists" || bad "index: no INDEX.md"
 
 # ---------- the plugin's own worked example ----------
-cd "$ROOT"
+cd "$ROOT" || exit 1
 python3 "$ROOT/scripts/prd.py" audit "$ROOT/examples/login" >$OUT/pd.out 2>&1
 rc_is 0 $? "audit: the worked example (examples/login/prd.md) passes"
 

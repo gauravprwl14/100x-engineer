@@ -11,7 +11,7 @@ ok()  { PASS=$((PASS+1)); printf '  ok   %-56s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL %-56s\n' "$1"; [ -s $OUT/sf.out ] && sed 's/^/       /' $OUT/sf.out | head -4; }
 tree_hash() { find "$1" -type f -not -path '*/.git/*' -exec shasum {} \; 2>/dev/null | sort | shasum | cut -d' ' -f1; }
 
-C="$TMP/repo"; mkdir -p "$C"; cd "$C"
+C="$TMP/repo"; mkdir -p "$C"; cd "$C" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo x > f.txt; git add -A; git commit -qm init
 
@@ -41,12 +41,12 @@ for name in "../../etc/passwd" "../escape" "/absolute" ".hidden"; do
 done
 
 # ---------- non-git directory ----------
-mkdir -p "$TMP/nogit"; cd "$TMP/nogit"
+mkdir -p "$TMP/nogit"; cd "$TMP/nogit" || exit 1
 python3 "$ROOT/scripts/decide.py" new "x" >$OUT/sf.out 2>&1
 grep -q "not inside a git repository" $OUT/sf.out \
   && ok "refuses to write outside a git repo" || bad "wrote outside a git repo"
 [ ! -d "$TMP/nogit/decisions" ] && ok "no records created outside a repo" || bad "created records outside a repo"
-cd "$C"
+cd "$C" || exit 1
 
 # ---------- --dry-run writes nothing ----------
 for tool in "plan_feature.py new dr --kind crud --tier small" "prd.py new dr --kind auth --tier small" "decide.py new dr"; do
@@ -85,7 +85,7 @@ grep -q "^## Contents" "$C/research/long.md" && ok "--fix-stubs --yes inserts th
   || bad "--fix-stubs --yes did nothing"
 
 # ---------- the hook fails open and respects opt-in ----------
-cd "$C"
+cd "$C" || exit 1
 echo '{"tool_name":"Bash","tool_input":{"command":"git commit -m x"}}' \
   | python3 "$ROOT/hooks/require_verification.py" >$OUT/sf.out 2>&1
 ! grep -q '"permissionDecision"' $OUT/sf.out && ok "hook does not block with no policy file" \

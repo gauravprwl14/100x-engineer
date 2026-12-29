@@ -13,7 +13,7 @@ rc_is(){ [ "$2" -eq "$1" ] && ok "$3" || bad "$3 (exit exp=$1 got=$2)"; }
 has()  { grep -qF -- "$1" "${2:-$TMP/out}" && ok "has: $1" || bad "missing: $1"; }
 no()   { grep -qF -- "$1" "${2:-$TMP/out}" && bad "false positive: $1" || ok "absent: $1"; }
 
-R="$TMP/repo"; mkdir -p "$R/pkg"; cd "$R"
+R="$TMP/repo"; mkdir -p "$R/pkg"; cd "$R" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 cat > pkg/mod.py <<'PY'
 """A module that registers checks."""

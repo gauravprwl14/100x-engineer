@@ -5,7 +5,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; trap 'rm -rf "$TMP" "$OUT"' EXIT
 BC="$ROOT/scripts/bloat_check.py"
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src tests docs
 printf 'def add(a, b):\n    return a + b\n' > src/core.py
 printf 'from src.core import add\ndef test_add():\n    assert add(1,2)==3\n' > tests/test_core.py

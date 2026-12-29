@@ -26,7 +26,7 @@ git config --global user.email t@t; git config --global user.name t; git config 
 # --- a remote whose default branch is "trunk", with PR 9999 published under refs/pull/
 git init -q --bare "$TMP/remote.git"
 git clone -q "$TMP/remote.git" "$TMP/author" 2>/dev/null
-cd "$TMP/author"
+cd "$TMP/author" || exit 1
 mkdir -p src/reset
 cat > src/reset/reset.controller.spec.ts <<'EOF'
 import { ResetLimiter } from './limiter';

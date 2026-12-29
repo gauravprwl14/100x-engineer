@@ -193,7 +193,7 @@ PY
 rc_is 0 $? "KNOWN_KINDS and plan_feature KINDS include the UI kinds, keep the rest"
 
 # ---------- plan_feature in a consumer repo ----------
-CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS"
+CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 git commit -q --allow-empty -m init
 SPECS="$CONS/docs/engineering/specs"
@@ -394,7 +394,7 @@ PY
 rc_is 0 $? "header without --screens/--roles has no screens or roles row"
 
 echo "# cases (AC-6)"
-EMPTY="$TMP/not-a-repo"; mkdir -p "$EMPTY"; cd "$EMPTY"
+EMPTY="$TMP/not-a-repo"; mkdir -p "$EMPTY"; cd "$EMPTY" || exit 1
 pf cases --kind settings
 rc_is 0 $? "cases --kind settings, outside a git repo"
 has "$OUT" "| # | source | edge case | why it gets missed | test |"
@@ -437,7 +437,7 @@ has "$ERR" "unknown screen 'nope'"
 pf cases --kind settings --roles "Bad"
 rc_is 2 $? "cases with a bad role exits 2"
 [ -z "$(ls -A "$EMPTY")" ] && ok "cases wrote nothing" || bad "cases wrote files: $(ls -A "$EMPTY")"
-cd "$CONS"
+cd "$CONS" || exit 1
 before="$(git status --porcelain | md5sum 2>/dev/null || git status --porcelain | md5)"
 pf cases --kind settings --screens delete
 after="$(git status --porcelain | md5sum 2>/dev/null || git status --porcelain | md5)"
@@ -445,7 +445,7 @@ after="$(git status --porcelain | md5sum 2>/dev/null || git status --porcelain |
 
 
 echo "# a project's own screen map (records root)"
-PROJ="$TMP/project"; mkdir -p "$PROJ/docs/engineering"; cd "$PROJ"
+PROJ="$TMP/project"; mkdir -p "$PROJ/docs/engineering"; cd "$PROJ" || exit 1
 git init -q; git commit -q --allow-empty -m init
 cat > docs/engineering/screen_patterns.json <<'JSON'
 {"patterns": [
@@ -473,7 +473,7 @@ pf cases --screens "delete"
 has "$OUT" "| settings |"                       # Workspace removal includes settings; plugin Delete does not
 
 # The records root moves with .100x.json, and the project map moves with it.
-CFG="$TMP/cfgproj"; mkdir -p "$CFG/eng"; cd "$CFG"
+CFG="$TMP/cfgproj"; mkdir -p "$CFG/eng"; cd "$CFG" || exit 1
 git init -q; git commit -q --allow-empty -m init
 echo '{"root": "eng"}' > .100x.json
 echo '{"patterns": [{"name": "Team roster", "aliases": [], "families": ["list-table"]}]}' > eng/screen_patterns.json
@@ -481,7 +481,7 @@ pf cases --screens "team roster"
 rc_is 0 $? "project map found under a configured records root"
 has "$OUT" "| C1 | list-table |"
 
-cd "$PROJ"
+cd "$PROJ" || exit 1
 for bad_doc in '{not json' '{"patterns": "x"}' \
   '{"patterns": [{"name": "Pay", "aliases": [], "families": ["checkout"]}]}' \
   '{"patterns": [{"name": "A|B", "aliases": [], "families": ["form"]}]}' \
@@ -506,13 +506,13 @@ rc_is 2 $? "new --screens refuses a bad project map too"
 [ ! -e docs/engineering/specs/p4 ] && ok "nothing written with a bad project map" || bad "wrote a spec with a bad map"
 pf new p5 --kind settings --tier small
 rc_is 0 $? "a bad project map does not affect new without --screens"
-cd "$CONS"
+cd "$CONS" || exit 1
 python3 "$PF" --help >"$OUT" 2>&1 && grep -q "cases" "$OUT" && ok "--help lists cases" || bad "--help lacks cases"
 python3 "$PF" new --help >"$OUT" 2>&1 && grep -q -- "--screens" "$OUT" && grep -q -- "--roles" "$OUT" \
   && ok "new --help documents --screens and --roles" || bad "new --help lacks the flags"
 
 echo "# AC-9: every instruction file that owes the checklist names the command"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 for f in skills/ui-baseline/SKILL.md skills/diff-review/SKILL.md \
          skills/feature-planning/SKILL.md skills/qa-strategy/SKILL.md \
          agents/qa-engineer.md agents/code-reviewer.md agents/frontend-engineer.md \
@@ -521,7 +521,7 @@ for f in skills/ui-baseline/SKILL.md skills/diff-review/SKILL.md \
     || bad "$f lost its plan_feature cases pointer"
 done
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 echo
 echo "screen-patterns: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

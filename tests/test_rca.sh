@@ -12,7 +12,7 @@ has()  { grep -q "$1" $OUT/rca.out && ok "reports: $1" || bad "does NOT report: 
 no()   { grep -q "$1" $OUT/rca.out && bad "false positive: $1" || ok "no false positive: $1"; }
 
 # rca.py must write into the CONSUMER repo, never into the plugin dir.
-CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS"
+CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo x > f.txt; git add -A; git commit -qm init
 
@@ -316,7 +316,7 @@ python3 "$ROOT/scripts/rca.py" link RCA-9999 --decision ADR-0001 >$OUT/rca.out 2
 rc_is 2 $? "link: rejects an unknown RCA id"
 has "no such RCA record"
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 echo
 echo "rca: $PASS passed, $FAIL failed"

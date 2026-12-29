@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"; OUT="$(mktemp -d)"; NOREPO="$(mktemp -d)"
 trap 'rm -rf "$TMP" "$OUT" "$NOREPO"' EXIT
 AS="$ROOT/scripts/appsec_check.py"
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src
 printf 'export const ok = 1;\n' > src/base.ts
 git add -A; git commit -qm init >/dev/null

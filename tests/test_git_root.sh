@@ -20,7 +20,7 @@ run() {
 }
 has() { grep -q -- "$1" "$OUT/r.out" && ok "  reports $1" || bad "  NOT reported: $1"; }
 
-cd "$TMP"; git init -q; git config user.email t@t; git config user.name t
+cd "$TMP" || exit 1; git init -q; git config user.email t@t; git config user.name t
 W=apps/web
 mkdir -p "$W/src/components" "$W/tests" "$W/tools"
 echo 'export const Card = ({ f }) => <button onClick={f}>x</button>;' > "$W/src/Card.tsx"
@@ -97,7 +97,7 @@ done
 
 # --- renamed+modified and non-ASCII paths are scanned (git diff -z -M) ---
 INJ='export async function f(db, id) {\n  await db.query(`SELECT * FROM t WHERE id = ${id}`);\n}\n'
-cd "$T2"; git init -q; git config user.email t@t; git config user.name t
+cd "$T2" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src
 { printf 'export async function find(db, id) {\n'
   for i in 1 2 3 4 5 6 7 8 9 10; do printf "  await db.query('SELECT %s FROM t WHERE id = \$1', [id]);\n" "$i"; done
@@ -122,7 +122,7 @@ git mv src/legacy.ts src/legacy_renamed.ts
 run 0 "appsec_check: pure rename of pre-existing code is not re-flagged" "$T2" appsec_check --only sql-concat --strict
 
 # --- unborn HEAD: staged files in a repo with no commit are diffed vs the empty tree ---
-cd "$UNBORN"; git init -q; git config user.email t@t; git config user.name t
+cd "$UNBORN" || exit 1; git init -q; git config user.email t@t; git config user.name t
 mkdir -p src migrations
 printf "$INJ" > src/db.ts
 printf 'def run():\n    try:\n        go()\n    except:\n        pass\n' > src/job.py

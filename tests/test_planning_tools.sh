@@ -57,7 +57,7 @@ rm "$TMP/src/note.ts"
 
 # ---------- plan_feature, in a CONSUMER repo ----------
 # These tools must write into the user's project, not into the installed plugin.
-CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS"
+CONS="$TMP/consumer"; mkdir -p "$CONS"; cd "$CONS" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo x > f.txt; git add -A; git commit -qm init
 
@@ -340,7 +340,7 @@ precedent "| P1 | session store | none: git grep -n Session -- src | new | |"
 audit_w; no "build new beside an existing path"
 
 # ---------- the plugin's own worked example ----------
-cd "$ROOT"
+cd "$ROOT" || exit 1
 python3 "$ROOT/scripts/plan_feature.py" audit "$ROOT/specs/login" >$OUT/pt.out 2>&1
 rc_is 0 $? "plan: the completed worked spec passes audit"
 grep -q "7 accepted as default" $OUT/pt.out && ok "plan: counts defaults correctly (pipe-escaping)" \
@@ -378,7 +378,7 @@ cat > "$CONS/docs/engineering/decisions/ADR-0009-thin.md" <<'MD'
  "options":[{"name":"Postgres","chosen":true}],"assumptions":[]}
 ```
 MD
-cd "$CONS"
+cd "$CONS" || exit 1
 python3 "$ROOT/scripts/decide.py" lint >$OUT/pt.out 2>&1
 rc_is 1 $? "decide: lint rejects a single-option record"
 has "not a decision"
@@ -438,10 +438,10 @@ no "Traceback"
 rm -f "$CONS/docs/engineering/decisions/ADR-0010-queue.md"
 python3 -c "import sys; sys.path.insert(0, '$ROOT/scripts'); import decide, prd; sys.exit(0 if prd.WEIGHTS is decide.WEIGHTS else 1)" >/dev/null 2>&1
 rc_is 0 $? "decide and prd score with one shared weight table"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # ---------- review_scope ----------
-cd "$CONS"
+cd "$CONS" || exit 1
 mkdir -p src
 cat > src/orders.ts <<'TS'
 export interface OrderSink { send(o: unknown): void; }
@@ -473,10 +473,10 @@ git add -A >/dev/null 2>&1; git commit -qm x >/dev/null 2>&1
 python3 "$ROOT/scripts/review_scope.py" >$OUT/pt.out 2>&1
 grep -q "no changes to review" $OUT/pt.out && ok "review_scope: quiet with no changes" \
   || bad "review_scope: noisy with no changes"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # ---------- plan_feature: record arguments, seeded rows, pinned baseline ----------
-cd "$CONS"
+cd "$CONS" || exit 1
 grep -q "^| feature | thing |" docs/engineering/specs/thing/spec.md && grep -q "^| baseline | 2 |" docs/engineering/specs/thing/spec.md \
   && ok "plan: new spec pins feature and baseline version in the header" || bad "plan: header lacks feature/baseline"
 for arg in docs/engineering/specs/thing specs/thing thing docs/engineering/specs/thing/spec.md; do
@@ -523,10 +523,10 @@ e, w = [], []; pf.audit_baseline(text.replace("| baseline | 1 |", "| baseline | 
 assert any("is not a baseline version" in x for x in e), e
 PY2
 rc_is 0 $? "audit: pinned baseline — newer items warn, pinned items required, deprecated optional"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # ---------- --kind is optional; §6 seeds at most five asks; deferred beyond five ----------
-cd "$CONS"
+cd "$CONS" || exit 1
 SP="$CONS/docs/engineering/specs"
 python3 "$ROOT/scripts/plan_feature.py" new tagging --tier small --work api,web-ui >$OUT/pt.out 2>&1
 rc_is 0 $? "plan: new without --kind succeeds (default universal)"
@@ -668,7 +668,7 @@ for line in ["AC-1: x" + " " * 200000 + "y", "AC-1: a" + " |" * 100000,
 assert _md.parse_criteria("AC-1: tag ten people. (R1, S2)")[0]["links"] == ["R1", "S2"]
 PY2
 rc_is 0 $? "_md: fences never end or open the AC section; AC-9 outside it not counted; 200KB line < 1s"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 echo
 echo "planning-tools: $PASS passed, $FAIL failed"

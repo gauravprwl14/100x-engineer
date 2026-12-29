@@ -12,7 +12,7 @@ rc_is(){ [ "$2" -eq "$1" ] && ok "$3" || bad "$3 (exit exp=$1 got=$2)"; }
 has()  { grep -q -- "$1" $OUT/l.out && ok "reports: $1" || bad "does NOT report: $1"; }
 no()   { grep -q -- "$1" $OUT/l.out && bad "false positive: $1" || ok "no false positive: $1"; }
 
-C="$TMP/consumer"; mkdir -p "$C/src/auth" "$C/src/authz" "$C/tests/integration"; cd "$C"
+C="$TMP/consumer"; mkdir -p "$C/src/auth" "$C/src/authz" "$C/tests/integration"; cd "$C" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo 'export const login = 1;' > src/auth/login.ts
 echo 'export const policy = 1;' > src/authz/policy.ts
@@ -200,7 +200,7 @@ has "Deep tree files"
 python3 "$L" relevant src/authz/policy.ts >$OUT/l.out 2>&1
 no "LESSON-0001"
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 echo
 echo "learn: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

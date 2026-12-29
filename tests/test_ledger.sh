@@ -19,7 +19,7 @@ mk_adr() { # mk_adr <n> <date> <affects> [extra-json]
 
 # No .100x.json in this repo: records go under the default root.
 E=docs/engineering
-C="$TMP/consumer"; mkdir -p "$C"; cd "$C"
+C="$TMP/consumer"; mkdir -p "$C"; cd "$C" || exit 1
 git init -q; git config user.email e@e; git config user.name e
 echo x > f.txt; git add -A; git commit -qm init
 
@@ -152,7 +152,7 @@ print("\n".join(dead) or "all links resolve"); sys.exit(1 if dead else 0)
 PY
 rc_is 0 $? "decide/rca/learn indexes: every sharded link resolves"
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 echo
 echo "ledger: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
