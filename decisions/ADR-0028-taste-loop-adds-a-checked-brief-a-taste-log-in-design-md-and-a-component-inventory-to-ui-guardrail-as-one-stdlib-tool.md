@@ -16,7 +16,7 @@
     "skills/ui-guardrail/**",
     "skills/design-craft/scripts/theme_deal.py"
   ],
-  "commit": "b7fe87b",
+  "commit": "d373a7e",
   "assumptions": [
     {
       "id": "A1",
