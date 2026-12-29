@@ -80,16 +80,17 @@ flowchart TD
    A lint `warning:` for missing behaviour or screen evidence sends the task back to its
    owner once, before merge; a second miss goes in the closing report's Needs you.
 7. **Merge** the wave's branches, then run the project's full verify commands on the
-   merged result (`100x verified` records the receipt).
+   merged result (`100x verified` records the receipt). When shipping layer PRs, merge clean
+   layer PRs sequentially in dependency order; never duplicate layer PRs into a divergent mega-PR.
 8. **Continue:** `100x plan_dag next plan.json --done T0,T1 --blocked T2` lists what
    can start. A `needs-decision` task is `--blocked`; only its dependents wait.
 9. **Questions:** `100x agent_report summary *.json` merges every open question into
    one batch of at most five, blocking first. Send that as a single user message.
 10. **Review** the merged diff with solution-architect, code-reviewer and
-    security-reviewer. Each reports under its own `task_id` (`R-T1`) with its findings
-    in `findings`; `agent_report lint R-T1.json` checks it without `--graph`, and
-    `agent_report summary` merges findings, blocking first. A blocking finding sends the
-    owning task back to step 5.
+    security-reviewer (Round 1 full review; Round 2+ delta re-review of the fix commits
+    against prior findings only). Each reports under its own `task_id` (`R-T1`) with its
+    `findings`; `agent_report lint R-T1.json` checks it without `--graph`, and
+    `agent_report summary` merges findings, blocking first. Blocking findings return to step 5.
 11. **Done loop:** first `100x done check` without `--yes`: it names every layer it
     merged (built-in `clean` + `pushed`, then each `.100x-done.json` from the root down to
     the checkout, a nearer one adding to or overriding the farther), the layer each item
@@ -149,13 +150,15 @@ End your final message with the §3 report ("schema": 1) as the LAST fenced json
 7. A blocked task pauses its dependents only, and the user gets one batched message.
    *Enforced by:* `100x plan_dag next` and `100x agent_report summary`
 
-8. Each running task gets its own git worktree; only the main session merges.
+8. Each running task gets its own git worktree; only the main session merges. Merge clean
+   layer PRs sequentially in dependency order; never duplicate them into a divergent mega-PR.
    *Enforced by:* review
 
 9. The work ends on the done checklist, not on agents' word: every layer's commands are
-   shown before the first `--yes`, at most 3 fix rounds, and a push, PR or merge the
-   user has not authorised goes to "Needs you", never the loop. `done` refuses a known
-   commit, push, tag or publish command in any layer, not every way a script can ship.
+   shown before the first `--yes`, at most 3 fix rounds (Round 2+ delta re-review only), and a
+   push, PR or merge the user has not authorised goes to "Needs you", never the loop. `done`
+   refuses a known commit, push, tag or publish command in any layer, not every way a script
+   can ship.
    *Enforced by:* `100x done check` (review: commands shown first, table in the closing report)
 
 ## Verify

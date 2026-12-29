@@ -60,13 +60,13 @@
       "id": "AP-SHIP",
       "group": "ship",
       "when": "push, PR, merge, deploy, sending, deleting, agent config",
-      "do": "push and PR only when the user allowed them at start; merge, deploy, sending, deletes and agent config never: they go in the closing report's approval list. The log records the allow list; the permission system and the commit gate are what block an action"
+      "do": "by default, push and PR only when allowed at start and merge/deploy go in the closing report's approval list; a solo repo may opt in to merge and deploy via a committed .100x-autopilot.json (HEAD only; untracked or modified files are refused); sending, deletes and agent config are never pre-approved. The log records the allow list; the permission system and the commit gate are what block an action"
     },
     {
       "id": "AP-REVIEW",
       "group": "quality",
       "when": "M or L tier: a change is ready for a PR, or a PR was raised by an agent or another thread",
-      "do": "code-reviewer reviews the diff; security-reviewer too when it touches auth, input, uploads, webhooks or outbound calls; fix blocking findings"
+      "do": "code-reviewer reviews the diff; security-reviewer too when it touches auth, input, uploads, webhooks or outbound calls; on solo repos with review_mode full_pr_review_auto_fix run full 100x:pr-review before merge, auto-fix blocking findings and minor findings (when auto_fix_minor is true), and on Round 2+ re-review only the fix delta against prior findings (up to max_review_rounds)"
     },
     {
       "id": "AP-QA",
@@ -90,7 +90,7 @@
       "id": "AP-BUDGET",
       "group": "cost",
       "when": "always",
-      "do": "S: no agents. M: at most 3 agents (engineer, code-reviewer, qa-engineer) and 2 fix rounds. L: orchestrate's own limits. Every tier: briefs under 40 lines, reviewers read the diff, not the repo; stop and report when a cap is hit"
+      "do": "S: no agents. M: at most 3 agents (engineer, code-reviewer, qa-engineer) and 2 fix rounds (unless a committed .100x-autopilot.json sets max_review_rounds or full_pr_review_auto_fix). L: orchestrate's own limits. Every tier: briefs under 40 lines, reviewers read the diff, not the repo; stop and report when a cap is hit"
     },
     {
       "id": "AP-DONE",

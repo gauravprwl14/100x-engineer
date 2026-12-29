@@ -9,20 +9,27 @@ Fails open: any error yields no context rather than a broken session start.
 import json, os, pathlib, subprocess, sys
 
 POLICY = ".claude/verification-policy.json"
+AUTOPILOT_POLICY = ".100x-autopilot.json"
 NO_POLICY = "100x: no verification policy here — commit/PR checks only warn."
 
 
-def _has_policy(cwd):
-    """True when the session's repository has a policy, or when there is no repository
-    to speak of (a line about one would be noise)."""
+def _git_toplevel(cwd):
+    """Git repository root path, or None when cwd is not in a git repo (or git timed out)."""
     try:
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd,
-                             capture_output=True, text=True, timeout=5)
+                             capture_output=True, text=True, timeout=3)
     except (OSError, subprocess.TimeoutExpired):
+        return None
+    return top.stdout.strip() if top.returncode == 0 and top.stdout.strip() else None
+
+
+def _has_policy(cwd, repo_root=None):
+    """True when the session's repository has a policy, or when there is no repository
+    to speak of (a line about one would be noise)."""
+    top = repo_root if repo_root is not None else _git_toplevel(cwd)
+    if not top:
         return True
-    if top.returncode != 0:
-        return True
-    return (pathlib.Path(top.stdout.strip()) / POLICY).is_file()
+    return (pathlib.Path(top) / POLICY).is_file()
 
 
 def _build_workspace_bridge_line(cwd, plugin_root):
@@ -39,6 +46,25 @@ def _build_workspace_bridge_line(cwd, plugin_root):
     repo_name = pathlib.Path(located["main_repo"]).name if located.get("main_repo") else "repo"
     return (f"100x: external worktree of `{repo_name}` — parent workspace rules are at "
             f"{inst} (read before cross-repo, port or routing choices).")
+
+
+def _build_autopilot_line(cwd, plugin_root, source, repo_root):
+    """One compact line for an active unclosed autopilot run (on compact) or committed repo policy."""
+    scripts_dir = str(pathlib.Path(plugin_root) / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        has_repo_policy = bool(repo_root and os.path.lexists(pathlib.Path(repo_root) / AUTOPILOT_POLICY))
+        has_log = False
+        if source == "compact":
+            import _paths
+            has_log = (_paths.user_path("autopilot", env="HUNDREDX_AUTOPILOT_DIR") / "log.jsonl").is_file()
+        if not has_repo_policy and not has_log:
+            return None
+        import autopilot
+        return autopilot.session_start_line(cwd, source=source, repo_root=repo_root)
+    except Exception:
+        return None
 
 
 def main(payload=None):
@@ -76,12 +102,17 @@ def main(payload=None):
         "second copy.",
     ]
     cwd = (payload or {}).get("cwd") if isinstance(payload, dict) else None
+    source = (payload or {}).get("source") if isinstance(payload, dict) else None
     if isinstance(cwd, str) and os.path.isdir(cwd):
-        if not _has_policy(cwd):
+        repo_root = _git_toplevel(cwd)
+        if not _has_policy(cwd, repo_root=repo_root):
             lines.append(NO_POLICY)
         bridge = _build_workspace_bridge_line(cwd, plugin_root)
         if bridge:
             lines.append(bridge)
+        ap_line = _build_autopilot_line(cwd, plugin_root, source, repo_root)
+        if ap_line:
+            lines.append(ap_line)
     return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                    "additionalContext": "\n".join(lines)}}
 
