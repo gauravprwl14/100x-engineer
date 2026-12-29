@@ -41,12 +41,17 @@ run_hook "Build a multi-agent Showrunner orchestrator in the workspace" "$REPO"
 [ -s "$OUT" ] && ok "fires on agentic workspace build prompt" || bad "missed agentic build prompt"
 has "$OUT" "agentic-workspace-ide"
 
+run_hook "Build a Chrome extension side panel and data table with bulk actions" "$REPO"
+[ -s "$OUT" ] && ok "fires on extension + data table prompt" || bad "missed extension/table prompt"
+has "$OUT" "browser-extension-overlay"
+
 # ---------- No false positives (must stay completely silent) ----------
 for quiet in \
   "yes go ahead with your recommendation" \
   "push it and open a PR, review the PR using 100x pr-review" \
   "what is the status?" \
   "yt-dlp is failing with HTTP 403, fix the retry timeout in transcript.py" \
+  "add a users table migration in postgres and change the file extension to .sql" \
   "/100x:ui-guardrail redesign the page" \
   "ok"; do
   run_hook "$quiet" "$REPO"

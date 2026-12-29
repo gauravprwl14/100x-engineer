@@ -6,8 +6,8 @@ Component Decision Modules on demand so agents load ~500-700 tokens for the
 exact screen they are building instead of a monolithic UX guide.
 
     ux_pattern.py list [--world agentic|traditional] [--json]
-    ux_pattern.py show [--app ID] [--modules A,B] [--taste [PATH]] [--json]
-    ux_pattern.py resolve "<plain english request>" [--taste [PATH]] [--json]
+    ux_pattern.py show [--app ID] [--modules A,B] [--taste [PATH]] [--visuals] [--json]
+    ux_pattern.py resolve "<plain english request>" [--taste [PATH]] [--visuals] [--json]
     ux_pattern.py taste [DESIGN.md] [--json]
     ux_pattern.py lint [--file PATH]
 
@@ -132,8 +132,15 @@ def resolve_query(text, reg):
     return best_arch, chosen_mods
 
 
-def render_card_md(arch, mods, taste_rules=None, taste_path=None):
+def _strip_visuals(item):
+    if not isinstance(item, dict):
+        return item
+    return {k: v for k, v in item.items() if k != "visual_refs"}
+
+
+def render_card_md(arch, mods, taste_rules=None, taste_path=None, include_visuals=False):
     lines = []
+    visual_items = []
     if arch:
         lines.append(f"## App Archetype: `{arch['id']}` ({arch['world']}) — {arch['name']}")
         lines.append(f"- **Use when:** {arch['when_to_use']}")
@@ -147,6 +154,8 @@ def render_card_md(arch, mods, taste_rules=None, taste_path=None):
         refs = ", ".join(f"{r['name']} ({r['url']})" for r in arch["references"])
         lines.append(f"- **References:** {refs}")
         lines.append("")
+        if include_visuals:
+            visual_items.extend(arch.get("visual_refs") or [])
     for m in mods:
         lines.append(f"## Component Module: `{m['id']}` — {m['name']}")
         lines.append(f"- **Attention rule:** {m['attention_rule']}")
@@ -157,6 +166,18 @@ def render_card_md(arch, mods, taste_rules=None, taste_path=None):
         refs = ", ".join(f"{r['name']} ({r['url']})" for r in m["references"])
         lines.append(f"- **References:** {refs}")
         lines.append("")
+        if include_visuals:
+            visual_items.extend(m.get("visual_refs") or [])
+    if include_visuals and visual_items:
+        seen_urls = set()
+        lines.append("## Visual References (Layer 2 — on demand)")
+        for vr in visual_items:
+            key = (vr["label"], vr["url"])
+            if key in seen_urls:
+                continue
+            seen_urls.add(key)
+            lines.append(f"- **{vr['label']}** ({vr['source']}: {vr['url']}) — look for: {vr['look_for']}")
+        lines.append("")
     if taste_rules:
         src = f" ({taste_path})" if taste_path else ""
         lines.append(f"## Project Taste Log{src} — overrides defaults")
@@ -164,6 +185,23 @@ def render_card_md(arch, mods, taste_rules=None, taste_path=None):
             lines.append(f"- **{r['id']}:** {r['rule']}")
         lines.append("")
     return "\n".join(lines).rstrip()
+
+
+def _lint_visual_refs(owner_label, vrefs, errs):
+    if vrefs is None:
+        return
+    if not isinstance(vrefs, list):
+        errs.append(f"{owner_label}: visual_refs must be a list")
+        return
+    for vr in vrefs:
+        if not isinstance(vr, dict):
+            errs.append(f"{owner_label}: visual_ref entry must be an object")
+            continue
+        for k in ("label", "source", "look_for"):
+            if not isinstance(vr.get(k), str) or not vr[k].strip():
+                errs.append(f"{owner_label}: visual_ref missing {k}")
+        if not URL_RX.match(str(vr.get("url", ""))):
+            errs.append(f"{owner_label}: invalid visual_ref url {vr.get('url')!r}")
 
 
 def lint_registry(reg):
@@ -208,6 +246,7 @@ def lint_registry(reg):
         for ref in refs:
             if not ref.get("name") or not URL_RX.match(ref.get("url", "")):
                 errs.append(f"module {mid}: invalid reference {ref!r}")
+        _lint_visual_refs(f"module {mid}", m.get("visual_refs"), errs)
 
     arch_ids = set()
     for a in archs:
@@ -228,6 +267,10 @@ def lint_registry(reg):
             errs.append(f"archetype {aid}: triggers must be non-empty list")
         if not isinstance(a.get("decision_rules"), list) or len(a["decision_rules"]) < 2:
             errs.append(f"archetype {aid}: needs >=2 decision_rules")
+        else:
+            for r in a["decision_rules"]:
+                if not r.get("condition") or not r.get("rule"):
+                    errs.append(f"archetype {aid}: decision_rule needs condition and rule")
         if not isinstance(a.get("anti_patterns"), list) or not a["anti_patterns"]:
             errs.append(f"archetype {aid}: needs anti_patterns")
         for dm in a.get("default_modules", []):
@@ -239,6 +282,7 @@ def lint_registry(reg):
         for ref in refs:
             if not ref.get("name") or not URL_RX.match(ref.get("url", "")):
                 errs.append(f"archetype {aid}: invalid reference {ref!r}")
+        _lint_visual_refs(f"archetype {aid}", a.get("visual_refs"), errs)
     return errs
 
 
@@ -299,9 +343,11 @@ def cmd_show(args):
             taste_path = str(tp)
             taste_rules = parse_taste_log(tp)
     if args.json:
-        print(json.dumps({"archetype": arch, "modules": mods, "taste": taste_rules}, indent=2))
+        out_arch = arch if args.visuals else _strip_visuals(arch)
+        out_mods = mods if args.visuals else [_strip_visuals(m) for m in mods]
+        print(json.dumps({"archetype": out_arch, "modules": out_mods, "taste": taste_rules}, indent=2))
         return 0
-    print(render_card_md(arch, mods, taste_rules, taste_path))
+    print(render_card_md(arch, mods, taste_rules, taste_path, include_visuals=args.visuals))
     return 0
 
 
@@ -319,9 +365,11 @@ def cmd_resolve(args):
             taste_path = str(tp)
             taste_rules = parse_taste_log(tp)
     if args.json:
-        print(json.dumps({"query": query, "archetype": arch, "modules": mods, "taste": taste_rules}, indent=2))
+        out_arch = arch if args.visuals else _strip_visuals(arch)
+        out_mods = mods if args.visuals else [_strip_visuals(m) for m in mods]
+        print(json.dumps({"query": query, "archetype": out_arch, "modules": out_mods, "taste": taste_rules}, indent=2))
         return 0
-    print(render_card_md(arch, mods, taste_rules, taste_path))
+    print(render_card_md(arch, mods, taste_rules, taste_path, include_visuals=args.visuals))
     return 0
 
 
@@ -375,12 +423,14 @@ def main(argv=None):
     p_show.add_argument("--app", help="App archetype id")
     p_show.add_argument("--modules", help="Comma-separated component module ids")
     p_show.add_argument("--taste", nargs="?", const="AUTO", default=None, help="Also include T<n> rules from DESIGN.md [PATH]")
+    p_show.add_argument("--visuals", action="store_true", help="Include Layer 2 visual reference pointers (omitted by default)")
     p_show.add_argument("--json", action="store_true")
     p_show.set_defaults(func=cmd_show)
 
     p_res = sub.add_parser("resolve", help="Match plain-English request to 1 archetype + 1-2 modules")
     p_res.add_argument("query", nargs="+")
     p_res.add_argument("--taste", nargs="?", const="AUTO", default="AUTO", help="Include T<n> rules from DESIGN.md [PATH]")
+    p_res.add_argument("--visuals", action="store_true", help="Include Layer 2 visual reference pointers (omitted by default)")
     p_res.add_argument("--json", action="store_true")
     p_res.set_defaults(func=cmd_resolve)
 
