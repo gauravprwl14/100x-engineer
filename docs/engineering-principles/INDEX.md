@@ -25,5 +25,5 @@ Back to [docs index](../INDEX.md).
 | Existing piece | Relationship |
 |---|---|
 | `skills/code-craft`, `minimal-diff`, `performance-budgets`, `api-contract`, `data-modeling`, `distributed-correctness`, `observability-design`, `test-design` | Cited per principle under "Already in 100x". This folder is the language-agnostic entry point that links them. |
-| `reviewers/_engineer-standards.md` (read by the four engineer agents) | Not edited here. Linking it to this folder is open item 2 in file 04. |
-| `scripts/craft_check.py` | Measures some readability signals for Python and JS/TS only. |
+| `reviewers/_engineer-standards.md` (read by the backend, frontend and mobile engineer agents and the code reviewer) | Rows 7 and 18 to 20 carry the duplication split, one owner per fact, stable error codes and N+1; the card links back here. |
+| `scripts/craft_check.py` | Measures readability signals: length, parameters, nesting and swallowed errors for Python, JS/TS, Go and Ruby; names and literals for Python and JS/TS. |

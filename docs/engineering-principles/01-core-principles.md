@@ -208,12 +208,12 @@ the original as its cause.
 **Smell.** Empty `catch`/`rescue`/`except`; `catch` that logs and returns `null`; the same
 failure logged at three layers; an alert fired by a validation error.
 
-**Check.** The `bare-except` check (blocking) flags empty handlers in Python and JS/TS; a
+**Check.** The `bare-except` check (blocking) flags empty handlers in Python, JS/TS, Go and Ruby; a
 handler that logs and then returns a default is not flagged, so review for log-and-continue.
 A lint that requires a cause on every wrapped error does not exist in this plugin yet.
 
-**Already in 100x.** `code-craft` rule 8 and `craft_check bare-except` (blocking, Python and
-JS/TS); `observability-design` rules 3 to 5.
+**Already in 100x.** `code-craft` rule 8 and `craft_check bare-except` (blocking, Python, JS/TS,
+Go and Ruby); `observability-design` rules 3 to 5.
 
 ---
 
@@ -603,5 +603,4 @@ can say "overrides CP-xx, because ...".
 | CP-19 keep bar vs "every changed behaviour gets a boundary and a negative test" (`reviewers/_engineer-standards.md` row 17, `test-design` rule 1) | Row 17 says what a behaviour change must cover; the keep bar says which cases earn a permanent place. A boundary or authorisation test for changed behaviour is high-consequence, so it stays. A cosmetic tweak or one-off proof does not. |
 | CP-15 readability vs CP-13 performance | Write the readable version, measure, then optimise the measured hot path and say so in a comment (CP-16). |
 
-The duplication threshold in the first row is open in the existing guidance: see
-[open items](04-evidence-and-adoption.md#open-items).
+`minimal-diff` rule 3 and the engineer standards card (row 7) state the same split.

@@ -57,7 +57,8 @@ extension point causes shotgun edits.
 ## Defaults to aim for
 
 Thresholds are signals to look harder, not hard caps. The existing `craft_check` tool
-measures these for Python and JS/TS.
+measures length, parameters and nesting for Python, JS/TS, Go and Ruby, and names for Python
+and JS/TS.
 
 | Signal | Default | Source |
 |---|---|---|

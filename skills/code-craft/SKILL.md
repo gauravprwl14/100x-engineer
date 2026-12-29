@@ -141,13 +141,14 @@ hand-written logic — there is no shape to review.
 100x craft_check --strict                # advisory findings also fail
 100x craft_check --only vague-names,money-as-float,bare-except
 100x craft_check --only short-names,abbreviations,function-verb,magic-number
-# .rb .go .kt .swift .dart .java files are named as "not checked", never passed
+# .go and .rb get function-length, param-count, nesting-depth and bare-except (heuristic);
+# .kt .swift .dart .java files are named as "not checked", never passed
 100x craft_check --func-len 80 --params 6 --depth 5
 
 # the reference doc for every rule above, with a before/after example
 sed -n '1,40p' reviewers/_code-craft.md
 
-# prove the checker itself still works (120 assertions; every check has a
+# prove the checker itself still works (183 assertions; every check has a
 # clean-file false-positive fixture, ~8s)
 bash tests/test_craft_check.sh
 ```
@@ -210,6 +211,6 @@ Full citations with `owner/repo@ref:path` for every threshold are in
   `SOURCE: original` — no surveyed repo enforces any of these mechanically;
   stated as an explicit absence finding, not papered over.
 - `scripts/craft_check.py`'s 14 diff-scoped checks and
-  `tests/test_craft_check.sh`'s 120 assertions: `SOURCE: original`, built
+  `tests/test_craft_check.sh`'s 183 assertions: `SOURCE: original`, built
   because the survey found no tool covering code *shape* the way
   `bloat_check.py` covers diff *volume*.
