@@ -58,6 +58,18 @@ mutate 'd["modules"][0]["visual_refs"] = [{"label": "Missing", "source": "", "ur
 rc_is 1 $? "lint rejects visual_refs missing source"
 has "$ERR" "visual_ref missing source"
 
+mutate 'd["archetypes"][0]["decision_rules"] = ["not-a-dict", "still-not"]'
+rc_is 1 $? "lint rejects non-dict archetype decision_rules without crashing"
+has "$ERR" "decision_rule needs condition and rule"
+
+mutate 'd["archetypes"][0]["decision_rules"][0] = {"condition": "   ", "rule": "   "}'
+rc_is 1 $? "lint rejects whitespace-only archetype decision_rules"
+has "$ERR" "decision_rule needs condition and rule"
+
+mutate 'd["modules"][0]["decision_rules"][0] = "plain string"'
+rc_is 1 $? "lint rejects non-dict module decision_rules without crashing"
+has "$ERR" "decision_rule needs condition and rule"
+
 # ---------- 3. list & show ----------
 python3 "$U" list --world agentic >"$OUT" 2>"$ERR"
 rc_is 0 $? "list --world agentic succeeds"
@@ -117,9 +129,19 @@ has "$OUT" "onboarding-and-empty-states"
 has "$OUT" "Zero-match filter"
 [ "$(wc -c < "$OUT")" -lt 6000 ] && ok "resolve empty states stays compact (<6000 chars)" || bad "resolve empty states bloated"
 
+# Standalone web queries must not misroute to browser-extension-overlay
+for web_q in \
+  "Add a file extension filter to the upload modal" \
+  "Build a photo lightbox overlay for the image viewer" \
+  "Create a Notion-style side panel for task details"; do
+  python3 "$U" resolve "$web_q" >"$OUT" 2>"$ERR"
+  no "$OUT" "App Archetype: \`browser-extension-overlay\`"
+done
+
 # ---------- 4b. Layer 2 --visuals is strictly opt-in ----------
 python3 "$U" resolve "Redesign Idea Library filters with 50 tags like Myntra" >"$OUT" 2>"$ERR"
 no "$OUT" "Visual References (Layer 2"
+has "$OUT" "--visuals"
 python3 "$U" resolve "Redesign Idea Library filters with 50 tags like Myntra" --json >"$OUT" 2>"$ERR"
 python3 - "$OUT" <<'PY' && ok "default resolve --json omits visual_refs" || bad "default resolve --json leaked visual_refs"
 import json, sys
@@ -132,6 +154,25 @@ python3 "$U" resolve "Redesign Idea Library filters with 50 tags like Myntra" --
 rc_is 0 $? "resolve --visuals includes Layer 2 visual pointers"
 has "$OUT" "Visual References (Layer 2"
 has "$OUT" "Mobbin"
+
+# Deduplication by URL across archetype + modules
+python3 "$U" resolve "Build an admin CRM data table with bulk actions and select all" --visuals >"$OUT" 2>"$ERR"
+python3 - "$OUT" <<'PY' && ok "--visuals deduplicates identical URLs across archetype/module" || bad "--visuals repeated duplicate URLs"
+import re, sys
+text = open(sys.argv[1]).read()
+sec = text.split("## Visual References (Layer 2", 1)[1]
+urls = re.findall(r"https?://[^\s)]+", sec)
+assert len(urls) == len(set(urls)), urls
+PY
+
+python3 "$U" show --app agentic-chat-artifact --modules agentic-control-hitl --json >"$OUT" 2>"$ERR"
+rc_is 0 $? "default show --json succeeds"
+python3 - "$OUT" <<'PY' && ok "default show --json omits visual_refs" || bad "default show --json leaked visual_refs"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert "visual_refs" not in (d["archetype"] or {}), d["archetype"]
+assert all("visual_refs" not in m for m in d["modules"]), d["modules"]
+PY
 
 python3 "$U" show --app agentic-chat-artifact --modules agentic-control-hitl --visuals --json >"$OUT" 2>"$ERR"
 rc_is 0 $? "show --visuals --json succeeds"
@@ -178,13 +219,17 @@ cat > "$PROJ/docs/engineering/ux_patterns.json" <<'JSON'
     "default_modules": ["async-and-destructive"],
     "decision_rules": [{"condition": "Tap", "rule": ">=56px targets"}, {"condition": "Fail", "rule": "Offline queue"}],
     "anti_patterns": ["Tiny hover menus"],
-    "references": [{"name": "Open UI", "url": "https://open-ui.org/", "why": "Control ergonomics"}]
+    "references": [{"name": "Open UI", "url": "https://open-ui.org/", "why": "Control ergonomics"}],
+    "visual_refs": [{"label": "POS", "url": "https://example.com/pos"}, "not-a-dict"]
   }]
 }
 JSON
 (cd "$PROJ" && python3 "$U" resolve "Build a fast POS register screen") >"$OUT" 2>"$ERR"
 rc_is 0 $? "project override archetype resolves inside consumer repo"
 has "$OUT" "custom-pos"
+(cd "$PROJ" && python3 "$U" show --app custom-pos --visuals) >"$OUT" 2>"$ERR"
+rc_is 0 $? "unlinted malformed visual_refs in project override does not crash --visuals"
+has "$OUT" "https://example.com/pos"
 
 echo
 echo "ux-pattern: $PASS passed, $FAIL failed"

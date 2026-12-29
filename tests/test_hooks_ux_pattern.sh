@@ -45,6 +45,16 @@ run_hook "Build a Chrome extension side panel and data table with bulk actions" 
 [ -s "$OUT" ] && ok "fires on extension + data table prompt" || bad "missed extension/table prompt"
 has "$OUT" "browser-extension-overlay"
 
+# Plural UI phrases & mobile/extension parity
+for fire_p in \
+  "Build admin data tables for customer invoices" \
+  "Add browser side panels to our tools" \
+  "Build a mobile bottom nav with pull to refresh" \
+  "Add a Shadow DOM content script widget"; do
+  run_hook "$fire_p" "$REPO"
+  [ -s "$OUT" ] && ok "fires on UI prompt: ${fire_p:0:45}" || bad "missed UI prompt: ${fire_p:0:45}"
+done
+
 # ---------- No false positives (must stay completely silent) ----------
 for quiet in \
   "yes go ahead with your recommendation" \
@@ -52,6 +62,9 @@ for quiet in \
   "what is the status?" \
   "yt-dlp is failing with HTTP 403, fix the retry timeout in transcript.py" \
   "add a users table migration in postgres and change the file extension to .sql" \
+  "create a kustomize overlay for production cluster deployment" \
+  "update the docker overlay network for backend microservices" \
+  "add a nix overlay to pin python 3.11 in flake.nix" \
   "/100x:ui-guardrail redesign the page" \
   "ok"; do
   run_hook "$quiet" "$REPO"

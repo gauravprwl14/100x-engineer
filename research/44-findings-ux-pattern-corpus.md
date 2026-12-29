@@ -1,22 +1,22 @@
 # Findings: Agentic-World & Traditional UI/UX Pattern Corpus (Registry v2)
 
-**Answer:** Enriching `scripts/data/ux_patterns.json` from v1 (8 archetypes, 6 modules) to **v2 (10 archetypes, 8 modules, live-verified `https://` references, and opt-in Layer 2 `visual_refs`)** closes the four biggest missing production UI surfaces — **mobile consumer feeds**, **browser extension side panels/overlays**, **data tables & bulk actions**, and **onboarding/empty states** — while **reducing or holding flat** default `100x ux_pattern resolve` size (`4,054–4,607` chars across 12 representative queries, down `194–503` chars on flagship v1 queries and well under the `6,000`-char ceiling).
+**Answer:** Enriching `scripts/data/ux_patterns.json` from v1 (8 archetypes, 6 modules) to **v2 (10 archetypes, 8 modules, live-verified `https://` references, and opt-in Layer 2 `visual_refs`)** closes the four biggest missing production UI surfaces — **mobile consumer feeds**, **browser extension side panels/overlays**, **data tables & bulk actions**, and **onboarding/empty states** — while **reducing or holding flat** default `100x ux_pattern resolve` size (`4,114–4,667` chars across 12 representative queries, down `134–443` chars on flagship v1 queries and well under the `6,000`-char ceiling).
 
 Two design rules unify both worlds (agentic and traditional): **(1) Progressive Disclosure with a 2-level cap** — hide anything that does not need immediate user attention (Layer 0 calm stream/toolbar -> Layer 1 artifact/primary grid -> Layer 2 on-demand trace/inspector), and **(2) Cardinality- & Latency-Driven Switching** — never treat 3 options and 500 tags, or a 100ms desktop sidebar and a mobile filter drawer, with the same UI control. Equally important, **chat is not a universal interface**: for deterministic catalog browsing, filtering, structured tables, and CRUD forms, direct manipulation beats conversational prompting.
 
-Window: 2026-12-29 (UTC). Evidence: comparative audit of 9 flagship agentic products (Claude Artifacts/Cowork, Claude Code, T3 Code, Cursor, v0, Lovable, Perplexity, OpenAI Canvas, Linear Agents, Devin, OpenHands), 7 public UX pattern & empirical research libraries (Open UI, The Shape of AI, Component Gallery, AI UX Playground, Baymard Institute, NN/g, Refero & Mobbin), live HTTP verification of every shipped reference URL, and local token-budget benchmarks across `scripts/ux_pattern.py` (`SOURCE: original`).
+Window: 2026-12-29 (UTC). Evidence: comparative audit of 11 flagship agentic products (8 product groups: Claude Artifacts/Cowork, Claude Code, T3 Code, Cursor, v0, Lovable, Perplexity, OpenAI Canvas, Linear Agents, Devin, OpenHands), 7 public UX pattern & empirical research libraries (Open UI, The Shape of AI, Component Gallery, AI UX Playground, Baymard Institute, NN/g, Refero & Mobbin), live HTTP verification of every shipped reference URL, and local token-budget benchmarks across `scripts/ux_pattern.py` (`SOURCE: original`).
 
 ## Contents
 
 | Section | Answers | Size |
 |---|---|---|
-| [1. Audit of Registry v1 Baseline](#1-audit-of-registry-v1-baseline) | What v1 already covered, which surfaces and controls were missing, and which URLs drifted | ~30 lines |
-| [2. Agentic-World UX Patterns (2025–2026)](#2-agentic-world-ux-patterns-20252026) | How flagship agentic apps structure plans, traces, artifacts, diffs, steering, and autonomy | ~65 lines |
-| [3. When NOT to Force a Chat or Agent Interface](#3-when-not-to-force-a-chat-or-agent-interface) | Concrete boundary rules separating generative surfaces from direct-manipulation GUIs | ~25 lines |
-| [4. Public UI/UX Pattern & Empirical Libraries](#4-public-uiux-pattern--empirical-libraries) | Cardinality, latency, table, empty-state, mobile-feed, and browser-extension rules by source | ~70 lines |
-| [5. Registry v2 Architecture & Layer 2 Visual Pointers](#5-registry-v2-architecture--layer-2-visual-pointers) | Exact v2 additions, opt-in `--visuals` schema, and before/after token-budget measurements | ~55 lines |
-| [6. Verification & Limits](#6-verification--limits) | Live URL verification results, trigger-collision fixes, and scope boundaries | ~25 lines |
-| [Sources](#sources) | Live-verified HTTP 200 citations for all agentic products, research libraries, and benchmarks | ~25 lines |
+| [1. Audit of Registry v1 Baseline](#1-audit-of-registry-v1-baseline) | What v1 already covered, which surfaces and controls were missing, and which URLs drifted | 12 lines |
+| [2. Agentic-World UX Patterns (2025–2026)](#2-agentic-world-ux-patterns-20252026) | How flagship agentic apps structure plans, traces, artifacts, diffs, steering, and autonomy | 26 lines |
+| [3. When NOT to Force a Chat or Agent Interface](#3-when-not-to-force-a-chat-or-agent-interface) | Concrete boundary rules separating generative surfaces from direct-manipulation GUIs | 14 lines |
+| [4. Public UI/UX Pattern & Empirical Libraries](#4-public-uiux-pattern--empirical-libraries) | Cardinality, latency, table, empty-state, mobile-feed, and browser-extension rules by source | 31 lines |
+| [5. Registry v2 Architecture & Layer 2 Visual Pointers](#5-registry-v2-architecture--layer-2-visual-pointers) | Exact v2 additions, opt-in `--visuals` schema, and before/after token-budget measurements | 31 lines |
+| [6. Verification & Limits](#6-verification--limits) | Live URL verification results, trigger-collision fixes, and scope boundaries | 6 lines |
+| [Sources](#sources) | Live-verified HTTP 200 citations for all agentic products, research libraries, and benchmarks | 8 lines |
 
 ---
 
@@ -34,7 +34,7 @@ Auditing v1 (`SOURCE: original`) revealed four concrete gaps:
 
 ## 2. Agentic-World UX Patterns (2025–2026)
 
-Comparing nine production agentic applications reveals a clear convergence away from monolithic scrolling chat logs toward **observable, interruptible, reversible control surfaces** where the human role shifts from prompt typist to coordinator and editor:
+Comparing 11 production agentic applications (grouped into 8 product archetypes below) reveals a clear convergence away from monolithic scrolling chat logs toward **observable, interruptible, reversible control surfaces** where the human role shifts from prompt typist to coordinator and editor:
 
 | Flagship Product | Primary UX Paradigm | Reusable Pattern Extracted for Registry v2 |
 |---|---|---|
@@ -109,31 +109,35 @@ Mining seven established pattern and usability libraries produced concrete numer
 - **Schema & version:** Kept `"schema": 1` (backward-compatible with consumer overrides in `<records root>/ux_patterns.json`), bumped `"version": 2`.
 - **Archetypes (8 -> 10):** Enriched all 8 starter archetypes with verified URLs and sharper rules; added `mobile-consumer-feed` and `browser-extension-overlay`.
 - **Modules (6 -> 8):** Enriched all 6 starter modules; added `tables-and-bulk-actions` and `onboarding-and-empty-states`.
-- **Layer 2 Visual References (`--visuals`):** Added optional `"visual_refs": [{"label", "source", "url", "look_for"}]` validated by `ux_pattern lint`. Default `show` and `resolve` (both Markdown and `--json`) **strip/omit `visual_refs`** so baseline token cost stays flat; passing `--visuals` appends a concise `## Visual References (Layer 2 — on demand)` block.
+- **Layer 2 Visual References (`--visuals`):** Added optional `"visual_refs": [{"label", "source", "url", "look_for"}]` validated by `ux_pattern lint` and deduplicated by URL across archetypes and modules. Default `show` and `resolve` strip `visual_refs` from `--json` and replace them in Markdown with a 1-line `--visuals` footer hint; passing `--visuals` appends `## Visual References (Layer 2 — on demand)`.
 
 ### 5.2 Measured Token-Budget Benchmark (`SOURCE: original`)
 
-Running `python3 scripts/ux_pattern.py resolve "<query>"` across 12 representative prompts (without `--visuals` vs. with `--visuals`) and comparing v1 vs. v2 on the core v1 queries:
+Running `python3 scripts/ux_pattern.py resolve "<query>"` across all 12 representative prompts (default vs. `--visuals`) and comparing v1 vs. v2 on the three flagship v1 queries:
 
 | Query | v1 Chars | v2 Default Chars | Delta | v2 + `--visuals` | Matched Archetype + Modules |
 |---|---:|---:|---:|---:|---|
-| Redesign Idea Library filters with 50 tags like Myntra | 5,110 | **4,607** | **-503** | 5,535 | `catalog-commerce-browse` + `filters-and-tags`, `lists-feeds-and-media` |
-| Build a multi-agent Showrunner workspace like T3 and Cursor | 4,424 | **4,230** | **-194** | 4,957 | `agentic-workspace-ide` + `agentic-control-hitl`, `navigation-and-entry` |
-| Add a Claude Artifacts side-by-side preview and Perplexity citations | 4,335 | **4,494** | +159 | 5,280 | `agentic-chat-artifact` + `agentic-control-hitl`, `progressive-disclosure` |
-| Build an async Devin / Linear Agents background pipeline | — | **4,338** | — | 5,093 | `agentic-background-crew` + `agentic-control-hitl`, `async-and-destructive` |
-| Build an admin CRM data table with bulk actions and select all | — | **4,229** | — | 5,099 | `dense-workspace-tracker` + `tables-and-bulk-actions`, `progressive-disclosure` |
-| Design a React Native consumer feed with bottom sheets | — | **4,597** | — | 5,348 | `mobile-consumer-feed` + `lists-feeds-and-media`, `filters-and-tags` |
-| Build a Chrome extension side panel and Shadow DOM overlay | — | **4,527** | — | 5,136 | `browser-extension-overlay` + `progressive-disclosure`, `async-and-destructive` |
-| Add onboarding and zero-result empty states for a blank workspace | — | **4,533** | — | 5,430 | `agentic-workspace-ide` + `onboarding-and-empty-states`, `agentic-control-hitl` |
+| Redesign Idea Library filters with 50 tags like Myntra | 5,110 | **4,667** | **-443** | 5,342 | `catalog-commerce-browse` + `filters-and-tags`, `lists-feeds-and-media` |
+| Build a multi-agent Showrunner workspace like T3 and Cursor | 4,424 | **4,290** | **-134** | 4,957 | `agentic-workspace-ide` + `agentic-control-hitl`, `navigation-and-entry` |
+| Add a Claude Artifacts side-by-side preview and Perplexity citations | 4,335 | **4,554** | +219 | 5,087 | `agentic-chat-artifact` + `agentic-control-hitl`, `progressive-disclosure` |
+| Build an async Devin / Linear Agents background pipeline | — | **4,398** | — | 5,069 | `agentic-background-crew` + `agentic-control-hitl`, `async-and-destructive` |
+| Build an admin CRM data table with bulk actions and select all | — | **4,289** | — | 4,771 | `dense-workspace-tracker` + `tables-and-bulk-actions`, `progressive-disclosure` |
+| Design a React Native consumer feed with bottom sheets and pull to refresh | — | **4,657** | — | 5,330 | `mobile-consumer-feed` + `lists-feeds-and-media`, `filters-and-tags` |
+| Build a Chrome extension side panel and Shadow DOM overlay | — | **4,587** | — | 4,907 | `browser-extension-overlay` + `progressive-disclosure`, `async-and-destructive` |
+| Add onboarding and zero-result empty states for a blank workspace | — | **4,593** | — | 5,247 | `agentic-workspace-ide` + `onboarding-and-empty-states`, `agentic-control-hitl` |
+| Build a multi-step checkout billing flow | — | **4,210** | — | 4,537 | `guided-transactional-flow` + `onboarding-and-empty-states`, `async-and-destructive` |
+| Build a video production creator studio with templates | — | **4,114** | — | 4,633 | `creator-media-studio` + `lists-feeds-and-media`, `agentic-control-hitl` |
+| Build a PostHog style analytics metrics dashboard | — | **4,413** | — | 5,077 | `analytics-ops-dashboard` + `filters-and-tags`, `progressive-disclosure` |
+| Clean up a noisy dashboard screen with too many buttons | — | **4,413** | — | 5,077 | `analytics-ops-dashboard` + `progressive-disclosure`, `filters-and-tags` |
 
-Across all 12 queries, default `resolve` stays within **`4,054–4,607` chars** (~1,013–1,151 chars/4 tokens, leaving >1,390 chars of headroom below the `6,000`-char ceiling even when a consumer repo adds a 12-rule `DESIGN.md` taste log). Opt-in `--visuals` adds ~600–900 chars only when explicitly requested.
+Across all 12 queries, default `resolve` stays within **`4,114–4,667` chars** (`~1,028–1,167` tokens at 4 chars/token), leaving `1,333–1,886` chars of headroom below the `6,000`-char ceiling for a project `DESIGN.md` taste log (short 12-rule taste logs stay around `~5,450` chars; long 12×100-char logs sit near `~6,050` chars). Opt-in `--visuals` adds ~320–680 chars only when explicitly requested.
 
 ---
 
 ## 6. Verification & Limits
 
 - **Live URL verification (`SOURCE: original`):** Every candidate reference URL was probed via HTTP HEAD/GET on 2026-12-29. Three initially drafted paths returned HTTP 404 (`shapeof.ai/patterns/action-plans`, `nngroup.com/articles/data-tables-user-tasks/`, `nngroup.com/articles/empty-states/`) and were replaced with their live HTTP 200 canonical pages (`shapeof.ai/patterns/action-plan`, `nngroup.com/articles/data-tables/`, `nngroup.com/articles/empty-state-interface-design/`). Zero unverified or 404 URLs ship in v2.
-- **Trigger-collision fixes:** Tightened `"preview"` -> `"switchable preview"` in `navigation-and-entry` and `"templates"` -> `"starter template"` in `onboarding-and-empty-states` so artifact-preview and media-studio queries route cleanly without false module hits; expanded `hooks/ux_pattern_hook.py` with high-precision phrases (`data table`, `bulk actions`, `empty states`, `bottom sheets`, `side panel`, `chrome extension`) while deliberately excluding bare `table` / `extension` to prevent SQL-migration or file-extension false positives.
+- **Trigger-collision fixes:** Tightened `"preview"` -> `"switchable preview"` in `navigation-and-entry`, `"templates"` -> `"starter template"` in `onboarding-and-empty-states`, and removed bare `"extension"`/`"overlay"`/`"side panel"` from `browser-extension-overlay` so standalone web queries never misroute; expanded `hooks/ux_pattern_hook.py` with plural-safe UI phrases (`data tables?`, `bulk actions?`, `empty states?`, `bottom sheets?`, `bottom nav`, `side panels?`, `chrome extensions?`, `shadow dom`, `(?:ui|page|dom|extension) overlays?`) while deliberately excluding bare `table`, `extension`, and `overlay` to prevent SQL, file, and Docker/Kustomize/Nix false positives.
 - **Limits:** Visual reference pointers in Layer 2 link to public web index pages (Mobbin, Refero, Component Gallery, Baymard, Shape of AI) rather than bundled binary screenshots, keeping the plugin zero-dependency and git-light. Deep login-gated Mobbin flows require the user's browser session if opened directly.
 
 ## Sources

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "version": 2,
-  "_doc": "Token-efficient UX pattern registry: App Archetypes (agentic vs traditional) and cardinality/latency-aware Component Decision Modules. Queried on demand via `100x ux_pattern show|resolve` (~600-900 tokens). Optional Layer 2 `visual_refs` are emitted only with `--visuals`. Project overrides live in `<records root>/ux_patterns.json`.",
+  "_doc": "Token-efficient UX pattern registry: App Archetypes (agentic vs traditional) and cardinality/latency-aware Component Decision Modules. Queried on demand via `100x ux_pattern show|resolve` (~1,000-1,200 tokens). Optional Layer 2 `visual_refs` are emitted only with `--visuals`. Project overrides live in `<records root>/ux_patterns.json`.",
   "archetypes": [
     {
       "id": "agentic-chat-artifact",
@@ -223,7 +223,7 @@
         {"name": "Figma", "url": "https://www.figma.com/", "why": "Bounded left layers rail, central canvas, focused right inspector"}
       ],
       "visual_refs": [
-        {"label": "Figma 3-pane studio layout", "source": "Figma", "url": "https://www.figma.com/", "look_for": "Collapsible left rail, center viewport dominance, contextual right inspector"}
+        {"label": "Refero — Editor & Media Studios", "source": "Refero", "url": "https://refero.design/screens", "look_for": "Collapsible left rail, center viewport dominance, contextual right inspector"}
       ]
     },
     {
@@ -339,7 +339,7 @@
       "name": "Browser Extension Side Panel & Overlay",
       "summary": "Zero-intrusion browser companion choosing Chrome Side Panel for workspaces and Shadow DOM for element-anchored overlays.",
       "triggers": [
-        "extension", "chrome extension", "browser extension", "side panel", "sidepanel", "content script", "shadow dom", "overlay", "bookmarklet", "injected ui", "host page"
+        "chrome extension", "browser extension", "extension side panel", "sidepanel", "content script", "shadow dom", "extension overlay", "bookmarklet", "injected ui", "host page"
       ],
       "when_to_use": "Browser extensions assisting, clipping, or acting alongside arbitrary host pages without breaking host styles.",
       "avoid_when": "Standalone web apps that own the full viewport.",
@@ -364,9 +364,6 @@
         {"name": "Chrome Side Panel API", "url": "https://developer.chrome.com/docs/extensions/reference/api/sidePanel", "why": "Non-intrusive companion panel surviving navigation without broad host injection"},
         {"name": "Chrome Extension UI Guide", "url": "https://developer.chrome.com/docs/extensions/develop/ui", "why": "Choosing between action popup, side panel, and content-script UI"},
         {"name": "Open UI — Popover", "url": "https://open-ui.org/components/popover.research.explainer/", "why": "Light-dismiss, top-layer stacking, and accessible focus return"}
-      ],
-      "visual_refs": [
-        {"label": "Chrome Extension UI surface matrix", "source": "Chrome Developers", "url": "https://developer.chrome.com/docs/extensions/develop/ui", "look_for": "Side panel vs popup vs inline content-script boundary and tab-context cues"}
       ]
     }
   ],
@@ -455,7 +452,7 @@
         {"name": "Airbnb", "url": "https://www.airbnb.com/", "why": "Fixed-aspect thumbnails, zero CLS, and calm high-volume grid scanning"}
       ],
       "visual_refs": [
-        {"label": "Component Gallery — Card Patterns", "source": "Component Gallery", "url": "https://component.gallery/components/card/", "look_for": "Fixed aspect ratio media slot, 2-line title clamp, single primary affordance"}
+        {"label": "Mobbin — Web Media Grids & Feeds", "source": "Mobbin", "url": "https://mobbin.com/discover/apps/web", "look_for": "Fixed aspect ratio media slot, 2-line title clamp, single primary affordance"}
       ]
     },
     {
@@ -537,7 +534,7 @@
         {"name": "Component Gallery — Toast", "url": "https://component.gallery/components/toast/", "why": "Non-blocking feedback and timed Undo affordances"}
       ],
       "visual_refs": [
-        {"label": "Component Gallery — Toast & Modal", "source": "Component Gallery", "url": "https://component.gallery/components/toast/", "look_for": "Inline Undo inside toast; specific action verb on destructive modal"}
+        {"label": "Refero — Dialogs & Recovery States", "source": "Refero", "url": "https://refero.design/screens", "look_for": "Inline Undo inside toast; specific action verb on destructive modal"}
       ]
     },
     {
@@ -565,7 +562,6 @@
         {"name": "Component Gallery — Table", "url": "https://component.gallery/components/table/", "why": "Cross-system standards for sortable headers and row selection"}
       ],
       "visual_refs": [
-        {"label": "Component Gallery — Table", "source": "Component Gallery", "url": "https://component.gallery/components/table/", "look_for": "Sticky header, right-aligned tabular numbers, contextual bulk bar"},
         {"label": "Refero — Data Table Screens", "source": "Refero", "url": "https://refero.design/screens", "look_for": "Floating bottom or sticky top bulk action bar with selection scope"}
       ]
     },
@@ -594,7 +590,6 @@
         {"name": "Component Gallery — Empty State", "url": "https://component.gallery/components/empty-state/", "why": "Headline, explanation, and single start/recovery CTA anatomy"}
       ],
       "visual_refs": [
-        {"label": "Component Gallery — Empty State", "source": "Component Gallery", "url": "https://component.gallery/components/empty-state/", "look_for": "Concise status headline, 1-line next step, single focused CTA"},
         {"label": "Mobbin — Onboarding Flows", "source": "Mobbin", "url": "https://mobbin.com/discover/apps/web", "look_for": "Sample-data toggles, starter templates, non-blocking checklists"}
       ]
     }

@@ -2,7 +2,7 @@
 """Token-efficient UX pattern registry & DESIGN.md taste-log reader.
 
 Queries curated App Archetypes (agentic vs. traditional) and cardinality-aware
-Component Decision Modules on demand so agents load ~500-700 tokens for the
+Component Decision Modules on demand so agents load ~1,000-1,200 tokens for the
 exact screen they are building instead of a monolithic UX guide.
 
     ux_pattern.py list [--world agentic|traditional] [--json]
@@ -138,9 +138,31 @@ def _strip_visuals(item):
     return {k: v for k, v in item.items() if k != "visual_refs"}
 
 
+def _collect_visual_refs(arch, mods):
+    seen_urls = set()
+    items = []
+    for owner in ([arch] if arch else []) + list(mods):
+        vrefs = owner.get("visual_refs")
+        if not isinstance(vrefs, list):
+            continue
+        for vr in vrefs:
+            if not isinstance(vr, dict):
+                continue
+            label = vr.get("label")
+            url = vr.get("url")
+            if not isinstance(label, str) or not label.strip() or not isinstance(url, str) or not url.strip():
+                continue
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            source = vr.get("source") if isinstance(vr.get("source"), str) and vr["source"].strip() else "ref"
+            look_for = vr.get("look_for") if isinstance(vr.get("look_for"), str) else ""
+            items.append({"label": label, "source": source, "url": url, "look_for": look_for})
+    return items
+
+
 def render_card_md(arch, mods, taste_rules=None, taste_path=None, include_visuals=False):
     lines = []
-    visual_items = []
     if arch:
         lines.append(f"## App Archetype: `{arch['id']}` ({arch['world']}) — {arch['name']}")
         lines.append(f"- **Use when:** {arch['when_to_use']}")
@@ -154,8 +176,6 @@ def render_card_md(arch, mods, taste_rules=None, taste_path=None, include_visual
         refs = ", ".join(f"{r['name']} ({r['url']})" for r in arch["references"])
         lines.append(f"- **References:** {refs}")
         lines.append("")
-        if include_visuals:
-            visual_items.extend(arch.get("visual_refs") or [])
     for m in mods:
         lines.append(f"## Component Module: `{m['id']}` — {m['name']}")
         lines.append(f"- **Attention rule:** {m['attention_rule']}")
@@ -166,17 +186,15 @@ def render_card_md(arch, mods, taste_rules=None, taste_path=None, include_visual
         refs = ", ".join(f"{r['name']} ({r['url']})" for r in m["references"])
         lines.append(f"- **References:** {refs}")
         lines.append("")
-        if include_visuals:
-            visual_items.extend(m.get("visual_refs") or [])
+    visual_items = _collect_visual_refs(arch, mods)
     if include_visuals and visual_items:
-        seen_urls = set()
         lines.append("## Visual References (Layer 2 — on demand)")
         for vr in visual_items:
-            key = (vr["label"], vr["url"])
-            if key in seen_urls:
-                continue
-            seen_urls.add(key)
-            lines.append(f"- **{vr['label']}** ({vr['source']}: {vr['url']}) — look for: {vr['look_for']}")
+            tail = f" — look for: {vr['look_for']}" if vr["look_for"] else ""
+            lines.append(f"- **{vr['label']}** ({vr['source']}: {vr['url']}){tail}")
+        lines.append("")
+    elif not include_visuals and visual_items:
+        lines.append(f"_Pass `--visuals` for {len(visual_items)} Layer 2 visual reference link(s)._")
         lines.append("")
     if taste_rules:
         src = f" ({taste_path})" if taste_path else ""
@@ -202,6 +220,34 @@ def _lint_visual_refs(owner_label, vrefs, errs):
                 errs.append(f"{owner_label}: visual_ref missing {k}")
         if not URL_RX.match(str(vr.get("url", ""))):
             errs.append(f"{owner_label}: invalid visual_ref url {vr.get('url')!r}")
+
+
+def _lint_common_fields(owner_label, item, errs):
+    if not isinstance(item.get("triggers"), list) or not item["triggers"]:
+        errs.append(f"{owner_label}: triggers must be non-empty list")
+    rules = item.get("decision_rules")
+    if not isinstance(rules, list) or len(rules) < 2:
+        errs.append(f"{owner_label}: needs >=2 decision_rules")
+    else:
+        for r in rules:
+            if (
+                not isinstance(r, dict)
+                or not isinstance(r.get("condition"), str)
+                or not r["condition"].strip()
+                or not isinstance(r.get("rule"), str)
+                or not r["rule"].strip()
+            ):
+                errs.append(f"{owner_label}: decision_rule needs condition and rule")
+    if not isinstance(item.get("anti_patterns"), list) or not item["anti_patterns"]:
+        errs.append(f"{owner_label}: needs anti_patterns")
+    refs = item.get("references") or []
+    if not isinstance(refs, list) or not refs:
+        errs.append(f"{owner_label}: needs >=1 reference")
+    else:
+        for ref in refs:
+            if not isinstance(ref, dict) or not ref.get("name") or not URL_RX.match(str(ref.get("url", ""))):
+                errs.append(f"{owner_label}: invalid reference {ref!r}")
+    _lint_visual_refs(owner_label, item.get("visual_refs"), errs)
 
 
 def lint_registry(reg):
@@ -230,23 +276,7 @@ def lint_registry(reg):
         for k in ("name", "summary", "attention_rule"):
             if not isinstance(m.get(k), str) or not m[k].strip():
                 errs.append(f"module {mid}: missing {k}")
-        if not isinstance(m.get("triggers"), list) or not m["triggers"]:
-            errs.append(f"module {mid}: triggers must be non-empty list")
-        if not isinstance(m.get("decision_rules"), list) or len(m["decision_rules"]) < 2:
-            errs.append(f"module {mid}: needs >=2 decision_rules")
-        else:
-            for r in m["decision_rules"]:
-                if not r.get("condition") or not r.get("rule"):
-                    errs.append(f"module {mid}: decision_rule needs condition and rule")
-        if not isinstance(m.get("anti_patterns"), list) or not m["anti_patterns"]:
-            errs.append(f"module {mid}: needs anti_patterns")
-        refs = m.get("references") or []
-        if not refs:
-            errs.append(f"module {mid}: needs >=1 reference")
-        for ref in refs:
-            if not ref.get("name") or not URL_RX.match(ref.get("url", "")):
-                errs.append(f"module {mid}: invalid reference {ref!r}")
-        _lint_visual_refs(f"module {mid}", m.get("visual_refs"), errs)
+        _lint_common_fields(f"module {mid}", m, errs)
 
     arch_ids = set()
     for a in archs:
@@ -263,26 +293,10 @@ def lint_registry(reg):
                 errs.append(f"archetype {aid}: missing {k}")
         if not isinstance(a.get("journey"), list) or len(a["journey"]) < 2:
             errs.append(f"archetype {aid}: journey needs >=2 steps")
-        if not isinstance(a.get("triggers"), list) or not a["triggers"]:
-            errs.append(f"archetype {aid}: triggers must be non-empty list")
-        if not isinstance(a.get("decision_rules"), list) or len(a["decision_rules"]) < 2:
-            errs.append(f"archetype {aid}: needs >=2 decision_rules")
-        else:
-            for r in a["decision_rules"]:
-                if not r.get("condition") or not r.get("rule"):
-                    errs.append(f"archetype {aid}: decision_rule needs condition and rule")
-        if not isinstance(a.get("anti_patterns"), list) or not a["anti_patterns"]:
-            errs.append(f"archetype {aid}: needs anti_patterns")
         for dm in a.get("default_modules", []):
             if dm not in mod_ids:
                 errs.append(f"archetype {aid}: unknown default_module {dm!r}")
-        refs = a.get("references") or []
-        if not refs:
-            errs.append(f"archetype {aid}: needs >=1 reference")
-        for ref in refs:
-            if not ref.get("name") or not URL_RX.match(ref.get("url", "")):
-                errs.append(f"archetype {aid}: invalid reference {ref!r}")
-        _lint_visual_refs(f"archetype {aid}", a.get("visual_refs"), errs)
+        _lint_common_fields(f"archetype {aid}", a, errs)
     return errs
 
 
