@@ -1,7 +1,6 @@
 {
  "_doc": "Screen-behaviour families: what users expect from a kind of screen, independent of stack. Same shape as edge_cases.json: kind -> [[what, why it gets missed, the test that catches it], ...]. Merged into plan_feature.py's catalogue. Family names never collide with edge_cases.json or edge_cases_infra.json, and no `what` repeats an entry in any catalogue (gather() drops repeats silently). Items already owned by skills/ui-baseline (loading/empty/error states, field validation, double submit, optimistic rollback) and skills/accessibility (focus trap, focus return) are not repeated here. `settings` holds only settings-specific rows and builds on `form` (unsaved edits, conflicting saves), so a pattern with editable settings lists both. `_roles` rows are expanded once per --roles name; `_planned` lists families scripts/data/screen_patterns.json maps names to before they are written.",
  "_planned": [
-  "feed-browse",
   "modal-drawer",
   "onboarding",
   "consent",
@@ -14,8 +13,7 @@
   "notifications",
   "dashboard",
   "location",
-  "media-device",
-  "search-filter-ui"
+  "media-device"
  ],
  "_roles": [
   [
@@ -355,6 +353,117 @@
    "A new payee or a large amount needs no extra verification",
    "step-up checks are left to the backend",
    "add a new payee and send above the threshold; assert the step-up the spec names (one-time code, cooling-off period) is required"
+  ]
+ ],
+ "search-filter-ui": [
+  [
+   "High-cardinality tags or facets (16+ values) render as unwrapped inline chips that bury the results grid",
+   "the screen is designed against 4 sample tags",
+   "seed 40 tags; assert options move into a searchable combobox with counts and only applied filters show as removable chips"
+  ],
+  [
+   "Search input and primary filters scroll out of view while browsing a long list",
+   "the toolbar is tested with 5 items that fit on one screen",
+   "seed 200 items and scroll halfway down; assert search and active filters remain reachable in a sticky bar"
+  ],
+  [
+   "Instant-applying filters on mobile or slow queries jumps scroll or freezes mid-selection",
+   "desktop fast-filter behaviour is hardcoded everywhere",
+   "at 375px or with a 500ms throttled filter endpoint, select 3 facets; assert staged Apply with a live result count instead of thrashing on each tap"
+  ],
+  [
+   "Active filters hide inside closed dropdowns with no summary or one-click Clear all",
+   "the author remembers which facet they clicked",
+   "apply 3 filters across 2 facets; assert removable applied-filter chips and a Clear all control sit above the results"
+  ],
+  [
+   "Rapidly typing or toggling filters lets an older slower response overwrite the newer result",
+   "local dev responses arrive in order",
+   "delay request 1 behind request 2; assert the UI renders request 2's results and discards request 1"
+  ],
+  [
+   "Switching view mode, preview toggle or global model picker wipes the active search query and filters",
+   "filter state lives inside a view-specific child component",
+   "set a query and filter, toggle view mode or global picker; assert query and filter remain applied"
+  ],
+  [
+   "Clearing search or filtering to zero matches leaves stale counts or no recovery button",
+   "only non-empty queries are tested",
+   "filter to 0 results; assert match count reads 0 and clicking Clear filters restores the full list"
+  ]
+ ],
+ "feed-browse": [
+  [
+   "Video or media cards show blank boxes instead of first-frame thumbnails, or jump the layout when images load",
+   "media items are tested with text stubs or local cached files",
+   "render mixed video and text items; assert fixed aspect-ratio thumbnail frames with lazy loading, zero CLS and a clean fallback on 404"
+  ],
+  [
+   "Hovering one card blurs, dims or shifts neighboring cards in the feed",
+   "spotlight hover effects look clever on a 3-card demo",
+   "hover across 10 adjacent cards; assert only a quiet indicator marks the hovered card with zero blur/dimming of siblings"
+  ],
+  [
+   "A 200-item library or feed lags on scroll or renders walls of competing buttons on every card",
+   "the grid is built against 6 mock cards",
+   "seed 200 items; assert smooth scrolling, 1 clear primary card action and secondary/destructive actions separated cleanly"
+  ],
+  [
+   "Destructive card actions (Archive, Delete) sit right beside the primary open action with tiny hit targets",
+   "buttons are packed into one flex row",
+   "inspect card footer; assert destructive action is spatially separated with >=32px hit target (44px touch) and safe undo or confirm"
+  ],
+  [
+   "Mixed-length titles or descriptions turn the card grid ragged or clip important hooks",
+   "all fixture titles are 4 words long",
+   "seed 10-char and 180-char titles; assert consistent 2-3 line clamping and aligned card actions"
+  ],
+  [
+   "Opening an item from deep in a scrolled feed and going back resets to the top",
+   "navigation is tested from card 1",
+   "scroll to item 80, open it, press Back; assert the feed restores near item 80 with filters intact"
+  ]
+ ],
+ "agentic-run": [
+  [
+   "A new orchestrator or agent workflow is built on a separate orphan page instead of wired into the user's primary workspace",
+   "the agent screen is built in isolation from the existing app",
+   "start from the user's primary daily route; assert the workflow launches there and shares its existing composer and outputs"
+  ],
+  [
+   "A blocking ownership or approval question card renders below the fold under a tall list while the button says Waiting",
+   "the page is tested with 1 short item in the list",
+   "seed 20+ sources; trigger a checkpoint and assert the decision card is visible above the fold without scrolling"
+  ],
+  [
+   "Slow multi-step generation runs as an unreviewed black box with no Guided checkpoint or Autonomous toggle",
+   "the happy path assumes one-shot perfection",
+   "run a multi-step job; assert Guided mode pauses for review/edits before slow rendering and Autonomous mode is opt-in"
+  ],
+  [
+   "A Cancel button aborts only the browser fetch while a synchronous backend keeps running and writes results anyway",
+   "AbortController is wired without checking backend cancellation",
+   "click Stop/Cancel mid-run; assert backend work halts cleanly with no ghost writes — or the button is truthfully labelled Stop waiting"
+  ],
+  [
+   "A rich source (long transcript or document) is collapsed 1-to-1 into one generic output instead of selectable angles",
+   "the pipeline schema models only a single output per input",
+   "feed a long multi-topic source; assert 3-5 grounded selectable angles/candidates before generating final assets"
+  ],
+  [
+   "Agent output is marked done on HTTP 200 or file-exists alone while failing user-value craft (missing hook, text-only slides, no attribution)",
+   "tests assert schema validity rather than user-facing quality",
+   "inspect generated outputs against explicit quality criteria (hook, visuals/templates, captions, source citation)"
+  ],
+  [
+   "A duplicate provider/model picker is added in a drawer, or auth copy contradicts the app's automatic subscription setup",
+   "the component author did not audit existing global controls and auth",
+   "assert exactly one global model picker exists in the DOM and auth copy matches real backend behaviour"
+  ],
+  [
+   "An autonomous run publishes externally or overwrites approved work without an explicit manual user click",
+   "publish is wired into the final orchestrator step",
+   "run Autonomous mode end-to-end; assert publish endpoint receives 0 calls until explicit manual click"
   ]
  ]
 }

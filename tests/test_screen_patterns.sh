@@ -35,7 +35,8 @@ cat > "$TMP/check_ui.py" <<'PY'
 import json, pathlib, re, sys
 path, data_dir = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 FAMILIES = ["settings", "destructive-action", "form", "list-table", "detail-view",
-            "auth-screens", "scheduling", "checkout", "money-transfer"]
+            "auth-screens", "scheduling", "checkout", "money-transfer",
+            "search-filter-ui", "feed-browse", "agentic-run"]
 d = json.loads(path.read_text())
 errs = []
 kinds = [k for k in d if not k.startswith("_")]
@@ -254,11 +255,11 @@ pf new u4 --screens " , ," --tier small
 rc_is 2 $? "a --screens of only separators exits 2"
 
 echo "# planned, baseline and none screens (AC-4)"
-pf new s6 --screens "favorite, System states, Filter and sort" --tier small
+pf new s6 --screens "favorite, System states, Import and export" --tier small
 rc_is 0 $? "unchecked screens still succeed"
 has "$ERR" "not yet checked: Like and follow (social-actions)"
 has "$ERR" "not yet checked: System states (baseline)"
-has "$ERR" "not yet checked: Filter and sort (search-filter-ui)"
+has "$ERR" "not yet checked: Import and export (file-transfer)"
 has "$SPECS/s6/spec.md" "| kinds | list-table |"       # the built family of the mixed one
 no "$ERR" "not yet checked: Settings"
 pf new s7 --screens "Settings" --tier small
@@ -266,6 +267,10 @@ no "$ERR" "not yet checked"                            # a fully built screen is
 no "$ERR" "risk raised"                                # settings,form imply no risk
 pf new s8 --screens "System states" --tier small
 has "$SPECS/s8/spec.md" "| kinds | universal |"        # nothing built: the default kind
+pf new s9 --screens "Agentic workspace, Filter and sort, Feed" --tier small
+rc_is 0 $? "built agentic, search-filter and feed screens resolve cleanly"
+no "$ERR" "not yet checked"
+has "$SPECS/s9/spec.md" "| kinds | agentic-run, search-filter-ui, list-table, feed-browse |"
 
 python3 -c "import json,sys; print(', '.join(p['name'] for p in json.load(open(sys.argv[1]))['patterns']))" \
   "$SP" > "$TMP/all_names"
@@ -328,20 +333,42 @@ if git -C "$ROOT" cat-file -e "$OLD_REF^{commit}" 2>/dev/null; then
     script="$PF"; [ "$v" = old ] && script="$TMP/old/scripts/plan_feature.py"
     python3 "$script" new same --kind crud,payment --work api,web-ui --tier small --stack nestjs >"$TMP/$v.stdout" 2>&1
     python3 "$script" new plain --tier small >>"$TMP/$v.stdout" 2>&1
-    # §3b Precedent postdates OLD_REF; this golden isolates the screen/role flags, so the
-    # new side drops exactly that section and its missing-section warning, nothing else.
+    # §3b Precedent and baseline v2 items postdate OLD_REF; this golden isolates the
+    # screen/role flags, so the new side normalizes those additions and nothing else.
     if [ "$v" = new ]; then
       python3 - docs/engineering/specs/same/spec.md docs/engineering/specs/plain/spec.md <<'PY'
 import pathlib, re, sys
+V2_IDS = ("web-ui.ux-archetype-cardinality", "web-ui.entry-point-parity",
+          "web-ui.copy-truthfulness", "web-ui.redesign-preview")
 for f in sys.argv[1:]:
     p = pathlib.Path(f)
-    p.write_text(re.sub(r"## 3b\. Precedent\n.*?(?=## 4\. Sequence\n)", "", p.read_text(),
-                        count=1, flags=re.S))
+    txt = re.sub(r"## 3b\. Precedent\n.*?(?=## 4\. Sequence\n)", "", p.read_text(),
+                 count=1, flags=re.S)
+    txt = txt.replace("| baseline | 2 |", "| baseline | 1 |")
+    removed = 0
+    kept = []
+    for l in txt.splitlines(True):
+        if any(l.startswith(f"| {vid} |") for vid in V2_IDS):
+            removed += 1
+        else:
+            kept.append(l)
+    txt = "".join(kept)
+    if removed:
+        txt = re.sub(r"(\d+) baseline item\(s\)", lambda m: f"{int(m.group(1)) - removed} baseline item(s)", txt, count=1)
+    p.write_text(txt)
+PY
+      python3 - "$TMP/new.stdout" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+p.write_text(re.sub(r"(\d+) implicit requirements seeded", lambda m: f"{int(m.group(1)) - 4} implicit requirements seeded", p.read_text(), count=1))
 PY
     fi
     python3 "$script" audit docs/engineering/specs/same >"$TMP/$v.audit" 2>&1
-    [ "$v" = new ] && grep -v "WARN  no '## 3b. Precedent' section" "$TMP/new.audit" >"$TMP/new.audit2" \
-      && mv "$TMP/new.audit2" "$TMP/new.audit"
+    if [ "$v" = new ]; then
+      grep -v -e "WARN  no '## 3b. Precedent' section" \
+              -e "baseline item(s) added after the pinned v1:" \
+              "$TMP/new.audit" >"$TMP/new.audit2" && mv "$TMP/new.audit2" "$TMP/new.audit"
+    fi
   done
   cd "$CONS"
   diff "$TMP/old-repo/docs/engineering/specs/same/spec.md" "$TMP/new-repo/docs/engineering/specs/same/spec.md" >"$OUT" \

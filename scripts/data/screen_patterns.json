@@ -568,6 +568,44 @@
    "families": [
     "baseline"
    ]
+  },
+  {
+   "name": "Agentic workspace",
+   "category": "Agentic",
+   "aliases": [
+    "orchestrator",
+    "showrunner",
+    "ai workspace",
+    "agentic studio"
+   ],
+   "families": [
+    "agentic-run"
+   ]
+  },
+  {
+   "name": "Agent run",
+   "category": "Agentic",
+   "aliases": [
+    "ai run",
+    "agent crew",
+    "background agent",
+    "generation pipeline"
+   ],
+   "families": [
+    "agentic-run"
+   ]
+  },
+  {
+   "name": "Chat with artifact",
+   "category": "Agentic",
+   "aliases": [
+    "ai chat",
+    "artifact canvas",
+    "copilot"
+   ],
+   "families": [
+    "agentic-run"
+   ]
   }
  ]
 }

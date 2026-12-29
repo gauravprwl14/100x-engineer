@@ -419,6 +419,28 @@ def lint(plan, spec=None, agents_dir=None, spec_label=None):
         warns.append(f"{c}: contract task with no consumer — list it in a dependent's "
                      f"\"consumes\" or drop \"contract\": true")
 
+    # Cross-layer convergence gate (research/43-findings-product-manager-skill-eval.md):
+    # Parallel backend + UI lanes that each pass mocked unit tests still ship broken
+    # routes, disabled flags or missing asset URLs unless a post-merge task converges
+    # both sides and verifies them live. Hard error on spec-backed plans, warning on
+    # standalone snippets.
+    backend_lanes = {tid for tid, t in by_id.items()
+                     if t.get("owner") == "backend-engineer" and t.get("contract") is not True}
+    ui_lanes = {tid for tid, t in by_id.items()
+                if t.get("owner") in ("frontend-engineer", "mobile-engineer")
+                and t.get("contract") is not True}
+    if backend_lanes and ui_lanes:
+        has_convergence = any(
+            (anc[tid] & backend_lanes) and (anc[tid] & ui_lanes)
+            for tid in by_id
+        )
+        if not has_convergence:
+            msg = (f"plan has parallel backend ({', '.join(sorted(backend_lanes))}) and UI "
+                   f"({', '.join(sorted(ui_lanes))}) lanes with no post-merge live-acceptance "
+                   f"task depending on both — add a qa-engineer or independent-verifier task "
+                   f"that boots the real app and checks live routes, payloads and assets")
+            (errors if spec else warns).append(msg)
+
     if spec:
         try:
             text = pathlib.Path(spec).read_text()

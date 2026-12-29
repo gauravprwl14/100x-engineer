@@ -1,0 +1,419 @@
+{
+  "schema": 1,
+  "version": 1,
+  "_doc": "Token-efficient UX pattern registry: App Archetypes (agentic vs traditional) and cardinality-aware Component Decision Modules. Queried on demand via `100x ux_pattern show|resolve` so agents load ~500-700 tokens for the current task instead of a bulky UX manual. A project may layer custom archetypes/modules in `<records root>/ux_patterns.json` (matching ids override).",
+  "archetypes": [
+    {
+      "id": "agentic-chat-artifact",
+      "world": "agentic",
+      "name": "Agentic Chat + Live Artifact",
+      "summary": "Single-screen conversation paired with a live, directly editable side-by-side artifact canvas.",
+      "triggers": [
+        "chat", "artifact", "canvas", "copilot", "assistant", "draft", "claude", "perplexity", "interactive preview", "prompt to preview"
+      ],
+      "when_to_use": "Open-ended creation, drafting, visual prototyping, or research where human and AI iterate on one concrete output.",
+      "avoid_when": "High-volume catalog browsing, multi-field CRUD forms, or rapid deterministic lookup where direct controls beat typing.",
+      "attention_rule": "Keep the conversation calm and compact; push the actual output into the artifact pane and collapse tool/reasoning logs to one line until clicked.",
+      "journey": [
+        "Prompt composer (single primary focus, zero clutter)",
+        "Streamed compact step status (collapsed by default) -> live artifact opens beside chat",
+        "Direct inline edit or targeted follow-up on a specific section -> explicit save/export"
+      ],
+      "default_modules": ["agentic-control-hitl", "progressive-disclosure"],
+      "decision_rules": [
+        {"condition": "Output is >15 lines of code, prose, table, or visual", "rule": "Promote out of the chat stream into a side-by-side artifact pane with direct edit/copy/version controls."},
+        {"condition": "Agent runs multi-step tool calls", "rule": "Show a 1-line live status summary collapsed by default; expand tool inputs/outputs only on user click."},
+        {"condition": "First-time blank canvas", "rule": "Offer 3-4 domain-concrete starter prompts (no generic marketing fluff) that disappear once typing begins."}
+      ],
+      "anti_patterns": [
+        "Dumping long editable artifacts or visual previews inline inside a narrow chat bubble",
+        "Showing raw JSON tool payloads or wall-of-text reasoning expanded by default",
+        "Blocking the composer with fake 'Thinking...' spinners that hide real backend steps"
+      ],
+      "references": [
+        {"name": "Claude.ai Artifacts", "url": "https://claude.ai", "why": "Side-by-side interactive artifact canvas separated from chat thread"},
+        {"name": "The Shape of AI", "url": "https://www.shapeof.ai/", "why": "Taxonomy of AI interaction patterns, wayfinders, and progressive disclosure"},
+        {"name": "AI UX Playground", "url": "https://aiuxplayground.com/", "why": "Interactive reference patterns for chat, artifacts, and trust cues"}
+      ]
+    },
+    {
+      "id": "agentic-workspace-ide",
+      "world": "agentic",
+      "name": "Agentic Workspace & Builder",
+      "summary": "Multi-thread workspace with visible plan steps, inline diff/approval cards, interruptible runs, and autonomy dials.",
+      "triggers": [
+        "agentic", "workspace", "t3", "cursor", "v0", "lovable", "ide", "thread", "threads", "diff", "code builder", "multi-agent", "showrunner", "orchestrator"
+      ],
+      "when_to_use": "Multi-step building, coding, or content orchestration where the human directs, inspects, approves, and interrupts work.",
+      "avoid_when": "Simple consumer browsing, checkout, or single-form settings where multi-step agent chrome adds unnecessary friction.",
+      "attention_rule": "Hide finished or low-risk tool steps in collapsible groups; surface ONLY active plans, blocking decisions, and diffs above the fold.",
+      "journey": [
+        "Thread/task rail (left) + primary workspace/composer (center)",
+        "Visible short plan -> streamed tool activity (collapsed) -> inline approval/diff or decision card above the fold",
+        "Interrupt/steer mid-run at any point -> explicit apply, save, or manual publish"
+      ],
+      "default_modules": ["agentic-control-hitl", "navigation-and-entry", "progressive-disclosure"],
+      "decision_rules": [
+        {"condition": "Run requires user clarification or approval", "rule": "Anchor the decision card inline above the fold inside the active workspace — never below a long list."},
+        {"condition": "Action modifies files, spends money, or publishes externally", "rule": "Gate behind an explicit diff/review card (Guided default); offer an opt-in autonomy dial for low-risk steps only."},
+        {"condition": "Global model/provider selector is needed", "rule": "Keep ONE single-source-of-truth picker in the top bar; never duplicate pickers inside side drawers or sub-pages."}
+      ],
+      "anti_patterns": [
+        "Building an orchestrator on a separate orphan route disconnected from the user's primary workspace",
+        "Faux chat bubbles with cartoon agent avatars when structured status rows are clearer",
+        "Hiding blocking questions below a tall scrollable source list while the CTA says 'Waiting'"
+      ],
+      "references": [
+        {"name": "The Shape of AI — Agents & Governors", "url": "https://www.shapeof.ai/", "why": "Autonomy dials, intent previews, and human-in-the-loop checkpoints"},
+        {"name": "Cursor", "url": "https://cursor.com", "why": "Inline granular diff approval and bounded workspace context"},
+        {"name": "v0 by Vercel", "url": "https://v0.dev", "why": "Prompt-to-live-preview workspace with version switcher and code/preview split"}
+      ]
+    },
+    {
+      "id": "agentic-background-crew",
+      "world": "agentic",
+      "name": "Async Delegated Agent Crew",
+      "summary": "Background multi-agent pipeline with status rail, exception-only checkpoint inbox, and grouped artifact review.",
+      "triggers": [
+        "crew", "pipeline", "background agent", "delegat", "batch", "repurpos", "multi-angle", "autonomous", "job queue", "radar", "scan"
+      ],
+      "when_to_use": "Long-running multi-step jobs (>15s) or 1-to-many generation pipelines where the user kicks off work and reviews results when ready.",
+      "avoid_when": "Sub-second interactive edits where queueing feels sluggish.",
+      "attention_rule": "Do not spam the user with intermediate worker chatter; surface only stage progress, real cancel/stop status, and decision checkpoints.",
+      "journey": [
+        "Trigger from existing primary surface (not an isolated page) with clear scope & mode (Guided vs Autonomous)",
+        "Compact live stage rail + truthful Stop/Cancel control -> pause at checkpoint before slow render/spend",
+        "Grouped multi-asset review (1..N outputs selectable independently) -> manual publish/export"
+      ],
+      "default_modules": ["agentic-control-hitl", "async-and-destructive"],
+      "decision_rules": [
+        {"condition": "One rich source (long video/podcast/doc) enters pipeline", "rule": "Extract 3-5 selectable angles/candidates (1-to-N) before committing slow generation — never collapse into 1 generic output."},
+        {"condition": "Backend step is slow (>10s) and synchronous", "rule": "Either add real cooperative backend cancellation OR label the button honestly ('Stop waiting — finishes in background')."},
+        {"condition": "One specialist worker fails in a multi-asset run", "rule": "Preserve all succeeded outputs immediately and offer single-asset retry without re-running the whole pipeline."}
+      ],
+      "anti_patterns": [
+        "Fake client-only 'Cancel' buttons that abort fetch while the server keeps running and writes results",
+        "Black-box auto-generation that burns slow CPU/LLM work before letting the user approve the angle/script",
+        "Auto-publishing generated drafts without an explicit manual user click"
+      ],
+      "references": [
+        {"name": "Linear Method", "url": "https://linear.app/method", "why": "Calm status progression, exception-first attention, and fast keyboard triage"},
+        {"name": "The Shape of AI — Background & Streamed Steps", "url": "https://www.shapeof.ai/", "why": "Observable, interruptible, reversible async agent UX"}
+      ]
+    },
+    {
+      "id": "catalog-commerce-browse",
+      "world": "traditional",
+      "name": "Catalog, Library & E-Commerce Browse",
+      "summary": "High-volume visual scanning (50-10,000 items) with sticky search, adaptive facets, applied filter chips, and crisp thumbnails.",
+      "triggers": [
+        "catalog", "ecommerce", "e-commerce", "myntra", "shop", "store", "library", "browse", "marketplace", "explore", "grid", "gallery", "items", "products"
+      ],
+      "when_to_use": "Users visually scan, filter, compare, and pick from dozens to thousands of products, ideas, videos, or templates.",
+      "avoid_when": "Open-ended generative drafting (use agentic-chat-artifact) or linear multi-step checkout (use guided-transactional-flow).",
+      "attention_rule": "Let thumbnails and titles own 80% of the visual weight; keep filters sticky, compact, and quiet, and hide secondary card actions cleanly.",
+      "journey": [
+        "Sticky search + high-signal filter bar (desktop instant-apply <200ms; mobile drawer with 'Show N results')",
+        "Active removable filter chips + live match count + 'Clear all' above the grid",
+        "Scannable card grid (fixed-aspect media/first-frame thumbnail, 2-line title, 1 primary action) -> detail or Studio handoff"
+      ],
+      "default_modules": ["filters-and-tags", "lists-feeds-and-media", "progressive-disclosure"],
+      "decision_rules": [
+        {"condition": "Dataset has 50-500+ items with media/video clips", "rule": "Render fixed-aspect first-frame thumbnails (`loading=lazy`, 0 CLS) and sticky search/filter chrome."},
+        {"condition": "Filter has >15 values (tags, brands, creators)", "rule": "Switch from inline chips to a searchable combobox with counts + an applied-filters chip bar."},
+        {"condition": "Card has >=3 actions (e.g. Open, Export, Archive)", "rule": "Keep 1 primary action visually clear; place destructive/tertiary actions spatially separated or in a quiet menu — never hover-blur neighboring cards."}
+      ],
+      "anti_patterns": [
+        "Dumping 30+ filter tags as unwrapped chips that push the entire grid below the fold",
+        "Hovering one card blurs or dims the rest of the feed (causes flicker and breaks scanning)",
+        "Forcing a chat box in front of a catalog when direct search + facets are 5x faster"
+      ],
+      "references": [
+        {"name": "Myntra", "url": "https://www.myntra.com/", "why": "Fast desktop faceted sidebar with live background listing updates and removable applied chips"},
+        {"name": "Baymard Institute — Filter UX", "url": "https://baymard.com/blog/current-state-of-ecommerce-filtering", "why": "Empirical benchmarks on applied-filter overviews, instant vs Apply, and mobile filter drawers"},
+        {"name": "Airbnb", "url": "https://www.airbnb.com/", "why": "Clean media-first card scanning with sticky horizontal category bar + modal overflow filters"}
+      ]
+    },
+    {
+      "id": "dense-workspace-tracker",
+      "world": "traditional",
+      "name": "Dense Productivity Workspace & Tracker",
+      "summary": "Calm, hairline-structured workspace for power users: progressive disclosure, keyboard shortcuts, saved views, zero chrome bloat.",
+      "triggers": [
+        "saas", "workspace", "tracker", "linear", "notion", "issues", "tasks", "crm", "inbox", "table", "admin", "settings", "project management"
+      ],
+      "when_to_use": "Daily operational tools (issue trackers, CRMs, admin consoles, knowledge bases) where speed, clarity, and low visual fatigue matter most.",
+      "avoid_when": "Visual consumer media browsing or marketing landing pages.",
+      "attention_rule": "If a control does not need attention right now, hide it behind hairline density, `⌘K`, or contextual hover/focus without layout shift.",
+      "journey": [
+        "Slim collapsible sidebar + single top bar (view switcher, filter trigger, global settings/model picker)",
+        "Compact hairline rows with tabular numbers, single status signal, and keyboard navigation",
+        "Slide-over or focused detail view that preserves list filters and scroll position on Back"
+      ],
+      "default_modules": ["progressive-disclosure", "filters-and-tags", "navigation-and-entry"],
+      "decision_rules": [
+        {"condition": "Table or list has >5 filter/sort controls", "rule": "Collapse behind a single '+ Filter' popover/combobox and show only active filter chips."},
+        {"condition": "User visits the same screen 50+ times/day", "rule": "Delete decorative entrance animations, heavy shadows, and marketing banners; prioritize instant state changes."},
+        {"condition": "Global setting applies across views (theme, workspace, AI model)", "rule": "Place once in the global shell/top bar; never duplicate inside individual sub-views."}
+      ],
+      "anti_patterns": [
+        "Five competing solid primary buttons on every row or toolbar",
+        "Nested card-inside-card boxes where 1px hairlines and whitespace suffice",
+        "Losing sort, filters, and scroll position when navigating to a detail view and pressing Back"
+      ],
+      "references": [
+        {"name": "Linear", "url": "https://linear.app/method", "why": "Gold standard for hairline density, progressive disclosure, and keyboard-first triage"},
+        {"name": "Stripe Dashboard", "url": "https://stripe.com/docs", "why": "Calm operational clarity, crisp tabular numbers, and unmistakable action hierarchy"},
+        {"name": "Component Gallery", "url": "https://component.gallery/", "why": "Cross-design-system taxonomy of production UI components"}
+      ]
+    },
+    {
+      "id": "creator-media-studio",
+      "world": "traditional",
+      "name": "Creator & Media Production Studio",
+      "summary": "Multi-pane authoring studio with bounded source rail, live visual/video preview canvas, template switcher, and explicit export gate.",
+      "triggers": [
+        "studio", "creator", "video", "podcast", "carousel", "editor", "media", "storyboard", "script", "director", "thumbnail", "slides", "export"
+      ],
+      "when_to_use": "Authoring, editing, and previewing visual, audio, video, or multi-format content before slow local/cloud rendering or manual publishing.",
+      "avoid_when": "Simple read-only dashboards or pure text chat.",
+      "attention_rule": "Keep the preview canvas and current creative decision center-stage above the fold; bound source lists inside collapsible side rails.",
+      "journey": [
+        "Bounded collapsible source rail (left) + single composer/URL input (top)",
+        "Selectable angles/templates + instant lightweight preview + inline script/slide editing (checkpoint before slow render)",
+        "Explicit render trigger with real progress/cancel -> inspect real served media -> manual export/queue"
+      ],
+      "default_modules": ["lists-feeds-and-media", "agentic-control-hitl", "navigation-and-entry"],
+      "decision_rules": [
+        {"condition": "Source list can grow to >10 items", "rule": "Cap height inside a scrollable/collapsible side rail (`max-height: 100vh`) so it never pushes active prompts below the fold."},
+        {"condition": "Output is visual (carousels, video, social cards)", "rule": "Offer selectable curated templates with live preview — never hardcode a single dark text-only layout."},
+        {"condition": "Rendering takes >5s (e.g. ffmpeg CPU)", "rule": "Pause for human edit/approval BEFORE rendering; deliver fast assets (slides/drafts) while slow video encodes."}
+      ],
+      "anti_patterns": [
+        "Vertical source list (e.g. 760px tall) pushing mandatory questions or preview controls below the fold",
+        "Treating 'HTTP 200 / file > 0 bytes' as done while shipping text-only slides or missing 3-second video hooks",
+        "Serving raw local filesystem paths to the browser instead of verified HTTP asset routes"
+      ],
+      "references": [
+        {"name": "Descript", "url": "https://www.descript.com/", "why": "Transcript-anchored video editing with fast multi-clip selection and clear preview canvas"},
+        {"name": "Figma", "url": "https://www.figma.com/", "why": "Bounded left layers/assets rail, central canvas, focused right inspector"},
+        {"name": "YouTube Studio", "url": "https://studio.youtube.com/", "why": "First-frame thumbnails, clear status badges, and explicit publish gates"}
+      ]
+    },
+    {
+      "id": "analytics-ops-dashboard",
+      "world": "traditional",
+      "name": "Analytics & Ops Dashboard",
+      "summary": "Decision-oriented telemetry with pinned time/scope controls, inline-labeled charts, and direct anomaly drill-down.",
+      "triggers": [
+        "dashboard", "analytics", "metrics", "charts", "kpi", "monitoring", "telemetry", "report", "insights", "stats", "usage"
+      ],
+      "when_to_use": "Tracking health, funnels, costs, or operational metrics where users spot anomalies and drill down into underlying events.",
+      "avoid_when": "Primary CRUD editing or creative authoring.",
+      "attention_rule": "Show at most 3-5 top-level signals above the fold; label series directly on charts and push secondary breakdowns into drill-down drawers.",
+      "journey": [
+        "Pinned time-range + environment/segment filter bar at top (shared across all widgets)",
+        "Headline KPI strip (tabular nums, delta vs baseline) + inline-labeled trend visual",
+        "Click any spike/row -> inspect underlying raw records or logs without losing dashboard filters"
+      ],
+      "default_modules": ["filters-and-tags", "progressive-disclosure", "lists-feeds-and-media"],
+      "decision_rules": [
+        {"condition": "Chart has 1-4 series", "rule": "Place direct inline labels on the lines/bars instead of forcing eye-ping-pong to a separate legend box."},
+        {"condition": "Data is stale, partial, or loading", "rule": "Show exact last-updated timestamp and per-panel error isolation so one failed widget never blanks the dashboard."},
+        {"condition": "KPI counts or currency shown", "rule": "Use `tabular-nums`, explicit units, and never animate count-up numbers on every visit."}
+      ],
+      "anti_patterns": [
+        "12 equal-weight KPI boxes with zero visual hierarchy or anomaly cue",
+        "Dual-axis charts with tiny unreadable mobile labels and detached legends",
+        "One failed API call blanking the entire analytics page"
+      ],
+      "references": [
+        {"name": "PostHog", "url": "https://posthog.com/", "why": "Fast time-range bar, funnel/trend drill-down to real sessions, and clean filtering"},
+        {"name": "Vercel Dashboard", "url": "https://vercel.com/", "why": "Restrained monochrome density, tabular metrics, and direct deployment-to-log drill-down"}
+      ]
+    },
+    {
+      "id": "guided-transactional-flow",
+      "world": "traditional",
+      "name": "Guided Transactional Flow & Checkout",
+      "summary": "Focused single-goal flow (onboarding, booking, payment, transfer) with strict 1-primary-action steps, inline validation, and review-before-commit.",
+      "triggers": [
+        "checkout", "payment", "onboarding", "booking", "transfer", "signup", "wizard", "stepper", "form", "billing", "subscription"
+      ],
+      "when_to_use": "High-stakes or multi-step transactions where errors cost money, trust, or abandonment.",
+      "avoid_when": "Exploratory browsing or non-linear multi-pane editing.",
+      "attention_rule": "Strip all unrelated navigation and upsell noise; show only the current step's decision, exact totals/consequences, and one unmistakable primary button.",
+      "journey": [
+        "Focused step container (<=5 visible inputs per step, progressive disclosure for optional fields)",
+        "Inline validation on blur/submit preserving all input on error",
+        "Explicit review summary (who, what, total, side effects) -> idempotent commit -> permanent receipt"
+      ],
+      "default_modules": ["progressive-disclosure", "async-and-destructive"],
+      "decision_rules": [
+        {"condition": "Form has >5 fields", "rule": "Group into logical sections or progressive steps; hide optional/advanced fields until toggled."},
+        {"condition": "Action moves money, books a slot, or changes billing", "rule": "Require an explicit review step with exact server-calculated total and disable submit on click to prevent double-charge."},
+        {"condition": "Server error or session expiry occurs mid-form", "rule": "Preserve 100% of entered values and name the exact failing field with a clear recovery path."}
+      ],
+      "anti_patterns": [
+        "Vague 'Submit' or 'OK' buttons on irreversible or paid actions",
+        "Pre-selecting consequential options (paid add-ons, auto-renew upgrades, recipients)",
+        "Wiping all form inputs when one server validation check fails"
+      ],
+      "references": [
+        {"name": "Stripe Checkout", "url": "https://stripe.com/payments/checkout", "why": "Zero-distraction layout, crisp inline validation, clear totals, and idempotent payment states"},
+        {"name": "Baymard Checkout Research", "url": "https://baymard.com/checkout-usability", "why": "Empirical benchmarks on form field reduction, inline errors, and review steps"},
+        {"name": "Open UI", "url": "https://open-ui.org/", "why": "Community specifications and anatomy research for native web UI controls"}
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "filters-and-tags",
+      "name": "Filters, Facets & High-Cardinality Tags",
+      "summary": "Scale filter UI cleanly from 3 quick pills to 500+ tags without layout explosion or jarring reloads.",
+      "triggers": [
+        "filter", "filters", "tag", "tags", "facet", "facets", "chip", "chips", "combobox", "search", "sort", "category", "myntra"
+      ],
+      "attention_rule": "Never display every possible tag on screen at once; show only what is quick to scan or currently applied.",
+      "decision_rules": [
+        {"condition": "1-6 mutually exclusive or quick options", "rule": "Use inline segmented control or compact pills in a single sticky row."},
+        {"condition": "7-15 options", "rule": "Use a popover dropdown or collapsible sidebar facet group (not a wrapping wall of chips)."},
+        {"condition": "16-500+ options (high-cardinality tags/brands)", "rule": "Use a searchable multi-select combobox with live item counts (`Design (14)`) plus a separate removable applied-chips strip and `Clear all`."},
+        {"condition": "Desktop sidebar/bar AND query latency <200ms AND no scroll jump", "rule": "Use Instant Apply (Myntra desktop style) so results update live without clicking Apply."},
+        {"condition": "Mobile slide-over drawer OR slow/expensive query (>300ms) OR multi-selecting inside a combobox", "rule": "Use Staged Apply with a sticky live-count CTA (`Show 42 results`) so selections never thrash the page mid-click."},
+        {"condition": "Zero matches under active filters", "rule": "Show a dedicated 'No matches for current filters' state with a one-click `Clear filters` button — never reuse the first-time empty state."}
+      ],
+      "anti_patterns": [
+        "Rendering 20-100+ tag options as raw inline chips that bury the content grid",
+        "Instant-applying filters on mobile drawers or triggering full scroll-to-top jumps after each checkbox click",
+        "Hiding active filters inside closed dropdowns with no visible applied-chips summary or 'Clear all'",
+        "Resetting search query or filters when toggling view mode, switching model, or pressing Back"
+      ],
+      "references": [
+        {"name": "Baymard — Applied Filters & Instant vs Apply", "url": "https://baymard.com/blog/current-state-of-ecommerce-filtering", "why": "Research-backed split between desktop instant-apply and mobile/complex staged Apply"},
+        {"name": "NN/g — Filtering & Facets", "url": "https://www.nngroup.com/articles/filter-categories-values/", "why": "Guidance on high-cardinality filter controls, counts, and preventing scroll jumps"},
+        {"name": "Myntra", "url": "https://www.myntra.com/", "why": "Fast desktop background filter refresh with clear removable filter chips"},
+        {"name": "Open UI — Combobox & Select", "url": "https://open-ui.org/components/combobox.explainer/", "why": "Standard anatomy and keyboard behavior for searchable filter pickers"}
+      ]
+    },
+    {
+      "id": "progressive-disclosure",
+      "name": "Progressive Disclosure & Attention Budget",
+      "summary": "Show only what needs user attention right now; tuck secondary detail and controls cleanly away.",
+      "triggers": [
+        "calm", "clean", "clutter", "modern", "minimal", "overflow", "disclosure", "attention", "simple", "noisy", "busy", "hierarchy", "primary action"
+      ],
+      "attention_rule": "A first-time user must spot the screen's single primary action within 5 seconds; everything secondary stays quiet or collapsed until asked.",
+      "decision_rules": [
+        {"condition": "View or card has >1 action", "rule": "Promote exactly ONE primary CTA; demote secondary actions to ghost/outline or a keyboard-accessible `...` menu."},
+        {"condition": "Panel has >5 inputs, settings, or metadata rows", "rule": "Show the 3-5 essential items by default and fold advanced options into an accordion, drawer, or secondary tab."},
+        {"condition": "Global setting (model picker, workspace, account)", "rule": "Render ONCE in the global header/shell as the single source of truth; link/focus it instead of duplicating controls."},
+        {"condition": "Background agent trace or raw logs", "rule": "Default to a 1-line human summary; expand full steps only when clicked."}
+      ],
+      "anti_patterns": [
+        "Walls of equal-weight colored buttons across every card in a 200-item grid",
+        "Duplicating a global picker (e.g. AI model selector) inside individual drawers or pages",
+        "Exposing internal DB IDs, stack traces, or framework jargon to end users by default"
+      ],
+      "references": [
+        {"name": "NN/g — Progressive Disclosure", "url": "https://www.nngroup.com/articles/progressive-disclosure/", "why": "Foundational rules for deferring secondary features and lowering cognitive load"},
+        {"name": "Linear Method", "url": "https://linear.app/method", "why": "Practical minimalism and attention restraint in daily software"}
+      ]
+    },
+    {
+      "id": "lists-feeds-and-media",
+      "name": "Lists, Feeds & Media Libraries at Real Scale",
+      "summary": "Design for 200-10,000 real items with sticky controls, first-frame thumbnails, and calm pointer ergonomics.",
+      "triggers": [
+        "feed", "list", "library", "cards", "grid", "thumbnail", "thumbnails", "video", "media", "scroll", "hover", "200", "items", "extension"
+      ],
+      "attention_rule": "Scanning speed beats clever hover effects; keep card geometry stable, media immediately recognizable, and controls reachable while scrolled.",
+      "decision_rules": [
+        {"condition": "List/grid holds >25 items", "rule": "Pin search and primary filters in a compact sticky header so controls never scroll out of reach."},
+        {"condition": "Items include videos or visual media", "rule": "Render first-frame thumbnails in fixed aspect-ratio containers (`loading=lazy`, 0 CLS) with clean fallback frames on missing/404 media."},
+        {"condition": "List grows past ~200-500 DOM-heavy cards", "rule": "Use `content-visibility: auto` or list virtualization (`FlashList` on RN) to preserve 60fps scrolling."},
+        {"condition": "Card has destructive action (Delete/Archive) beside Open", "rule": "Spatially separate destructive actions from primary click targets and keep hit targets >=32-40px (44px touch)."}
+      ],
+      "anti_patterns": [
+        "Hovering a card blurs, dims, or shifts neighboring feed items (creates flicker and breaks visual scanning)",
+        "Designing a 200-item library using a 3-item mock fixture with no sticky filter bar",
+        "Showing generic blank video boxes when first-frame thumbnails are extractable"
+      ],
+      "references": [
+        {"name": "Component Gallery — Cards & Media", "url": "https://component.gallery/components/card/", "why": "Production card anatomy and action restraint across major design systems"},
+        {"name": "YouTube Studio / Airbnb", "url": "https://www.airbnb.com/", "why": "Fixed-aspect thumbnails, zero CLS, and calm high-volume grid scanning"}
+      ]
+    },
+    {
+      "id": "agentic-control-hitl",
+      "name": "Agentic Control, Checkpoints & Interruptibility",
+      "summary": "Make AI runs observable, interruptible, reversible, and clear about Guided vs. Autonomous control.",
+      "triggers": [
+        "agent", "agents", "orchestrator", "autonomous", "manual", "checkpoint", "hitl", "cancel", "stop", "progress", "stream", "review", "hook", "slop"
+      ],
+      "attention_rule": "Never force the user to guess whether an agent is working, stuck, or about to do something irreversible.",
+      "decision_rules": [
+        {"condition": "Multi-step generation has slow or costly downstream stages", "rule": "Default to Guided Mode (pause at an above-the-fold checkpoint to pick angles/edit script before rendering) with an explicit opt-in Autonomous toggle."},
+        {"condition": "Agent run can take >5 seconds", "rule": "Show real per-stage backend status and a real cancellation endpoint; if backend is synchronous, label the button honestly ('Stop waiting') rather than lying with 'Cancel'."},
+        {"condition": "Output targets external audiences (posts, emails, deploys)", "rule": "Enforce a hard manual-publish gate even in Autonomous mode, plus observable user-value quality checks beyond 'HTTP 200'."},
+        {"condition": "Source input contains many distinct ideas (long transcript/doc)", "rule": "Extract 3-5 selectable angles/candidates (1-to-N) instead of silently collapsing to 1 generic draft."}
+      ],
+      "anti_patterns": [
+        "Black-box 'Generating...' spinner with no cancel button and no review step before slow rendering",
+        "Placing a blocking ownership/approval question card below the fold",
+        "Judging AI output complete on schema validity / HTTP 200 alone without checking user-facing craft (hook, visuals, source attribution)"
+      ],
+      "references": [
+        {"name": "The Shape of AI — Governors & Trust", "url": "https://www.shapeof.ai/", "why": "Autonomy dials, checkpoint gates, and observable agent states"},
+        {"name": "NN/g — Cognitive Walkthrough", "url": "https://www.nngroup.com/articles/cognitive-walkthroughs/", "why": "Four user-shoes checks catching hidden prompts and unclear progress"}
+      ]
+    },
+    {
+      "id": "navigation-and-entry",
+      "name": "Entry Points, Control Parity & Safe Redesigns",
+      "summary": "Wire new features into where users already work, keep every existing control intact, and preview redesigns before cutover.",
+      "triggers": [
+        "redesign", "navigation", "nav", "route", "sidebar", "header", "entry", "integrate", "wire", "preview", "mockup", "mock", "switchable"
+      ],
+      "attention_rule": "Users should reach new capabilities from their habitual entry point without hunting across orphan tabs or losing familiar actions.",
+      "decision_rules": [
+        {"condition": "Adding a new workflow to an existing product", "rule": "Breadboard from the user's primary daily route (e.g. `#/studio`), not a disconnected orphan page."},
+        {"condition": "Redesigning an existing production screen", "rule": "Inventory every existing action/control first (zero silent drops), ship as a switchable side-by-side preview on live data, and replace production only after owner sign-off."},
+        {"condition": "Navigating from a filtered list into a detail screen and back", "rule": "Restore exact filters, search query, and scroll position via URL/state."}
+      ],
+      "anti_patterns": [
+        "Building a working feature on `#/new-page` while 90% of sessions stay on `#/studio` with no link or wiring",
+        "Overwriting a production screen during a redesign without a switchable comparison preview",
+        "Silently dropping secondary card/toolbar actions during a visual cleanup"
+      ],
+      "references": [
+        {"name": "Shape Up — Breadboarding", "url": "https://basecamp.com/shapeup/1.3-chapter-04", "why": "Lightweight places -> affordances -> connection lines map before coding"},
+        {"name": "Open UI", "url": "https://open-ui.org/", "why": "Consistent control semantics and keyboard navigation conventions"}
+      ]
+    },
+    {
+      "id": "async-and-destructive",
+      "name": "Truthful Copy, Async States & Destructive Safety",
+      "summary": "Every button, auth message, and async state must tell the exact truth about what the backend does.",
+      "triggers": [
+        "copy", "label", "auth", "subscription", "api key", "delete", "archive", "undo", "error", "fallback", "upload", "sync", "async", "cancel"
+      ],
+      "attention_rule": "Make consequences and real backend behavior unmistakable before a click, and make every error immediately recoverable inline.",
+      "decision_rules": [
+        {"condition": "Button or helper text describes auth, billing, or cancellation", "rule": "Verify against real backend code: never show 'API key required' for auto-subscription auth, and never label client-only detach as 'Cancel'."},
+        {"condition": "Action is reversible (soft delete / archive with restore)", "rule": "Execute immediately and show a non-blocking Undo toast; if one-way, require an inline confirmation naming the object."},
+        {"condition": "High-impact irreversible delete (account, workspace, data)", "rule": "Require explicit confirmation naming what is lost (and typed confirmation for destructive scope), with focus starting on Cancel."},
+        {"condition": "External fetch/ingest fails (e.g. blocked URL/captions)", "rule": "Keep user input intact and surface direct inline escape hatches (Retry, Paste/Upload manually, or continue with notes)."}
+      ],
+      "anti_patterns": [
+        "Buttons labelled 'Cancel scan' that only abort the browser fetch while the server finishes and saves anyway",
+        "Misleading setup copy contradicting the app's actual local/subscription auth flow",
+        "Dead-end red error toasts that wipe user input and offer no recovery path"
+      ],
+      "references": [
+        {"name": "NN/g — Confirmation Dialogs & Error Recovery", "url": "https://www.nngroup.com/articles/confirmation-dialog/", "why": "When to use Undo vs. explicit confirmation and outcome-specific button copy"},
+        {"name": "Component Gallery — Alerts & Dialogs", "url": "https://component.gallery/components/modal/", "why": "Safe focus management and clear destructive hierarchy"}
+      ]
+    }
+  ]
+}

@@ -36,7 +36,7 @@ better".
 
 | # | step |
 |---|---|
-| 1 | Pre-flight: read the design contract and its taste log (`100x design_taste log show`); list the existing components (`100x design_taste components <ui dir>`); write and check the brief (rule 3) |
+| 1 | Pre-flight: run `100x ux_pattern resolve "<task>"` (archetype, cardinality rules, refs & taste log) + `100x design_taste log show` + `100x design_taste components <ui dir>`; write and check the brief (rule 3) |
 | 2 | Build with existing components and tokens; every data view gets default, loading, empty and error |
 | 3 | Run the three diff checkers (Verify) and fix what they flag |
 | 4 | Open the screen in a real browser at 1440 and 375 px, Tab through it, force each state |
@@ -45,13 +45,13 @@ better".
 
 ## Rules
 
-1. Read the design contract before writing UI. Use its colours, type scale, spacing and radius;
-   invent no hex value or size outside it. Run `100x design_theme resolve --surface <surface>`:
-   it names the project's `DESIGN.md` if there is one, else prints the verified default for
-   that surface, which you build against until the project supplies its own. For a distinct
-   brand, `100x design_theme deal` and write a `DESIGN.md`. Its "Taste log" section holds rules
-   the owner taught by rejecting earlier designs: they outrank your defaults.
-   *Enforced by:* `100x design_slop_check --only slop-token-drift-hex-sprawl` (advisory: it
+1. Read the design contract and UX archetype before writing UI. Run
+   `100x ux_pattern resolve "<task>"` to load the matching app archetype (agentic vs.
+   traditional), cardinality/latency rules (e.g. chips vs. searchable combobox, desktop
+   instant-apply vs. mobile staged Apply) and reference apps; run `100x design_theme resolve
+   --surface <surface>` for tokens (or `100x design_theme deal` for a distinct brand).
+   `DESIGN.md`'s "Taste log" rules (`100x design_taste log show`) outrank defaults.
+   *Enforced by:* `100x ux_pattern list` and `100x design_slop_check --only slop-token-drift-hex-sprawl` (advisory: it
    reports hex sprawl and exits 0)
 
 2. Inventory components before creating one: query a connected component source (shadcn,
@@ -77,14 +77,14 @@ better".
    *Enforced by:* `100x a11y_check` and `100x ui_baseline_check --only fetch-no-states` (the
    second is advisory); the one dominant primary action is review
 
-5. Plain-language copy and progressive disclosure: name each button for its outcome ("Create
-   invoice", "Save changes"), never "Submit", "Process" or "OK" alone; show no table or field
-   names, raw ids or error codes; past five inputs or controls, group them or move the advanced
-   ones into a drawer, tab or accordion. These fit first-time and occasional users; for a daily
-   user (the brief's frequency) keep density, shortcuts and bulk actions, and never force a
-   wizard on a task done many times a day.
-   *Enforced by:* review (the `ux-audit` skill runs the same test afterwards, with its stranger and
-   minimalist lenses)
+5. Truthful plain-language copy, progressive disclosure and safe redesign previews: name
+   each button for what the backend actually does ("Create invoice", "Stop waiting" on sync
+   endpoints that keep running — never "Cancel" if work does not stop, never "API key
+   required" when subscription auth is automatic); past five controls or 15 tags, fold into
+   a drawer, popover or searchable combobox + applied-chips strip; for a daily user (the
+   brief's frequency) keep density, shortcuts and bulk actions, never a wizard; ship any
+   redesign of an existing screen behind a switchable side-by-side preview until sign-off.
+   *Enforced by:* review (`100x ux_pattern show --modules progressive-disclosure,async-and-destructive`; `ux-audit` checks copy afterwards)
 
 6. Look at the page before saying it works: render at 1440 and 375 px, confirm no horizontal
    scroll or clipped text, Tab through every control, check that a modal traps focus and closes
@@ -122,6 +122,7 @@ better".
 ## Verify
 
 ```bash
+100x ux_pattern resolve "<task>"                # ~0.1s, archetype, cardinality rules & DESIGN.md taste log
 100x design_slop_check --base origin/main       # ~0.3s, tokens and banned defaults in the diff
 100x ui_baseline_check --base origin/main       # ~0.2s, fixed widths, zoom, missing states
 100x a11y_check --base origin/main              # ~0.3s, names, labels, focus, contrast tells
@@ -179,3 +180,5 @@ colour fix and keep it for new screens and flows.
 - The four root causes, the step order and the reuse-first inventory rule: `SOURCE: original`.
 - The brief fields, the taste log, rejection mining and `scripts/design_taste.py`:
   `SOURCE: original`; detection and false-positive cases in `tests/test_design_taste.sh`.
+- UX pattern registry, cardinality thresholds, truthful copy and switchable preview gate:
+  `research/43-findings-product-manager-skill-eval.md`.
