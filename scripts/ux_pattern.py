@@ -7,7 +7,7 @@ exact screen they are building instead of a monolithic UX guide.
 
     ux_pattern.py list [--world agentic|traditional] [--json]
     ux_pattern.py show [--app ID] [--modules A,B] [--taste [PATH]] [--visuals] [--json]
-    ux_pattern.py resolve "<plain english request>" [--taste [PATH]] [--visuals] [--json]
+    ux_pattern.py resolve "<plain english request>" [--design PATH] [--no-taste] [--visuals] [--json]
     ux_pattern.py taste [DESIGN.md] [--json]
     ux_pattern.py lint [--file PATH]
 
@@ -32,6 +32,7 @@ TASTE_BULLET_RX = re.compile(
     r"^\s*(?:[-*+]|#{2,4})?\s*\*{0,2}(T\d{1,3})\b\s*(?:[—–:\-|]+\s*)?(.*?)\*{0,2}\s*$"
 )
 TASTE_TABLE_RX = re.compile(r"^\s*\|\s*\*{0,2}(T\d{1,3})\*{0,2}\s*\|\s*(.+?)\s*\|")
+MULTI_COL_TABLE_MIN = 3
 
 
 def _load_file(path):
@@ -81,18 +82,18 @@ def parse_taste_log(path):
     scan_lines = lines[span[0] + 1:span[1]] if span else lines
     rules = []
     seen = set()
-    in_fence = False
+    is_in_fence = False
     for raw in scan_lines:
         if raw.lstrip().startswith("```"):
-            in_fence = not in_fence
+            is_in_fence = not is_in_fence
             continue
-        if in_fence:
+        if is_in_fence:
             continue
         match = TASTE_TABLE_RX.match(raw)
         if match:
             tid = match.group(1)
             cells = [c.strip() for c in raw.strip().strip("|").split("|")[1:] if c.strip()]
-            body = cells[0] if len(cells) >= 3 else " ".join(cells)
+            body = cells[0] if len(cells) >= MULTI_COL_TABLE_MIN else " ".join(cells)
         else:
             match = TASTE_BULLET_RX.match(raw)
             if not match:
@@ -399,9 +400,8 @@ def cmd_resolve(args):
         return 2
     arch, mods = resolve_query(query, reg)
     taste_rules, taste_path = [], None
-    if not getattr(args, "no_taste", False):
-        explicit = getattr(args, "design", None)
-        tp = find_design_md(explicit)
+    if not args.no_taste:
+        tp = find_design_md(args.design)
         if tp:
             taste_path = str(tp)
             taste_rules = parse_taste_log(tp)

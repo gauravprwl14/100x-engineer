@@ -173,7 +173,7 @@ cannot make the record writers write outside the project.
 
 ## The hooks
 
-Ten hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
+Eleven hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
 `${CLAUDE_PLUGIN_ROOT}/hooks/`.
 
 | hook | event | what it can do |

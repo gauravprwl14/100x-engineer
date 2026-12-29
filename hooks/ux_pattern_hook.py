@@ -29,7 +29,7 @@ INTENT_RX = re.compile(
 )
 SURFACE_RX = re.compile(
     r"\b(?:ui|ux|ui/ux|screen|screens|page|pages|dashboard|sidebar|navbar|toolbar|"
-    r"(?:page|nav|sticky|top)\s+header|facet|facets|tag\s+(?:filter|filtering|chips?|pills?|picker|bar)|"
+    r"(?:page|nav|sticky|top)\s+header|facet|facets|tag\s+(?:filters?|filtering|chips?|pills?|picker|bar)|"
     r"(?:search|price|category|sidebar|ui)\s+filters?|filter\s+(?:bar|panel|drawer|chips?|ui)|"
     r"chip|chips|combobox|dropdown|modal|drawer|card|cards|grid|"
     r"(?:media|content|social|consumer|video|news|card)\s+feed|"
@@ -132,6 +132,6 @@ if __name__ == "__main__":
         out = main(payload)
         if out:
             print(json.dumps(out))
-    except Exception:  # fail-open: a prompt hook that crashes would block every message
+    except (Exception, SystemExit):  # fail-open: a prompt hook that crashes or exits non-zero would block every message
         pass
     sys.exit(0)

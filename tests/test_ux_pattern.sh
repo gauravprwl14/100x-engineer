@@ -238,6 +238,38 @@ assert d["rules"] == [
 ], d
 PY
 
+# Fallback bullet/2-col ## Taste log must also stay scoped to ## Taste log and ignore earlier tables/fences
+cat > "$TMP/FALLBACK_DESIGN.md" <<'MD'
+# Design system
+## Typography Scale
+| T1 | 48px | Display |
+
+## Taste log
+```css
+T2: 2rem;
+```
+- **T1:** Use 1px hairlines instead of nested cards
+| T2 | Keep destructive actions separated |
+MD
+python3 "$U" taste "$TMP/FALLBACK_DESIGN.md" --json >"$OUT" 2>"$ERR"
+rc_is 0 $? "fallback ## Taste log ignores earlier typography table and code fence"
+python3 - "$OUT" <<'PY' && ok "fallback ## Taste log extracts exact T1/T2 rules" || bad "fallback ## Taste log mismatch"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["rules"] == [
+    {"id": "T1", "rule": "Use 1px hairlines instead of nested cards"},
+    {"id": "T2", "rule": "Keep destructive actions separated"},
+], d
+PY
+
+python3 "$U" resolve --design "$TMP/CANON_DESIGN.md" "Redesign filters with 50 tags" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve --design loads explicit DESIGN.md taste rules"
+has "$OUT" "Never blur sibling cards on hover"
+
+python3 "$U" resolve --design "$TMP/CANON_DESIGN.md" --no-taste "Redesign filters with 50 tags" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve --no-taste suppresses taste rules"
+no "$OUT" "Never blur sibling cards on hover"
+
 # ---------- 6. Project-local override in <records root>/ux_patterns.json ----------
 PROJ="$TMP/proj"; mkdir -p "$PROJ/docs/engineering"
 git -C "$PROJ" init -q && git -C "$PROJ" commit -q --allow-empty -m init
