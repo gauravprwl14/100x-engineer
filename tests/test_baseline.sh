@@ -69,7 +69,7 @@ has "id(s) removed since the committed catalogue: api.rate-limit"
 mutate 'items["api.rate-limit"]["id"] = "api.rate-limits"'
 python3 "$B" lint --file "$TMP/b.json" --against HEAD >"$OUT" 2>&1
 rc_is 1 $? "lint rejects: a renamed id"
-mutate 'items["api.rate-limit"]["deprecated"] = True; d["version"] = 2; d["items"].append(dict(items["api.ssrf-guard"], id="api.new-rule", since=2))'
+mutate 'items["api.rate-limit"]["deprecated"] = True; d["version"] = 3; d["items"].append(dict(items["api.ssrf-guard"], id="api.new-rule", since=3))'
 python3 "$B" lint --file "$TMP/b.json" --against HEAD >"$OUT" 2>&1
 rc_is 0 $? "lint accepts a deprecated item and a newer item with since (no false positive)"
 fi
@@ -77,16 +77,17 @@ python3 - "$ROOT" <<'PY' && ok "show/applicable: deprecated items and items past
 import sys; sys.path.insert(0, sys.argv[1] + "/scripts")
 import baseline as bl
 d = bl.load()
-d["version"] = 2
-d["items"].append(dict(next(i for i in d["items"] if i["id"] == "api.ssrf-guard"), id="api.new-rule", since=2))
+d["version"] = 3
+d["items"].append(dict(next(i for i in d["items"] if i["id"] == "api.ssrf-guard"), id="api.new-rule", since=3))
 next(i for i in d["items"] if i["id"] == "api.authz-every-endpoint")["deprecated"] = True
 ids = lambda **k: {i["id"] for i in bl.applicable(["api"], "small", "none", d, **k)}
-assert "api.new-rule" in ids() and "api.new-rule" not in ids(upto=1)
+assert "api.new-rule" in ids() and "api.new-rule" not in ids(upto=2)
 assert "api.authz-every-endpoint" not in ids() and "api.authz-every-endpoint" in ids(deprecated=True)
 PY
 python3 "$B" show --work web-ui --tier prototype --json >"$OUT"
-has '"version": 1'
+has '"version": 2'
 has "100x ui_baseline_check --only fixed-width + review"
+has "web-ui.ux-archetype-cardinality"
 
 # no false positive: a pending skill and an external command are accepted
 mutate 'items["api.rate-limit"]["owner_skill"] = "qa-strategy"; items["api.rate-limit"]["enforced_by"] = "npx k6 run load.js"'

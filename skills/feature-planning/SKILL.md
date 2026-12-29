@@ -150,7 +150,8 @@ never deleted; a retired item is marked `deprecated`.
 #    + infra: cache queue cron webhook third-party-api multi-tenancy pii-compliance
 #      batch-job file-storage notification
 #    + screens: settings destructive-action form list-table detail-view auth-screens
-#      scheduling checkout money-transfer (preview: 100x plan_feature cases --kind <k>)
+#      scheduling checkout money-transfer search-filter-ui feed-browse agentic-run
+#      (preview: 100x plan_feature cases --kind <k>; UX patterns: 100x ux_pattern resolve)
 #    combine them — a checkout feature is `payment,crud`
 
 # 2. fill §0b and sections 1-14, resolve every edge case, then gate on it
@@ -203,10 +204,9 @@ This skill rejects:
   looks finished while being empty.
 
 **Honest limitations:**
-- The catalogue covers 28 kinds and 200 edge cases: 9 kinds (including `universal`) and 60 cases
-  in `edge_cases.json`, 10 and 80 in `edge_cases_infra.json`, 9 screen families and 60 in `edge_cases_ui.json`.
-  A feature outside those gets only the 10 universal cases — add to the catalogue
-  rather than pretending coverage.
+- The catalogue covers 31 kinds and 221 edge cases: 9 kinds (60 cases) in `edge_cases.json`,
+  10 (80) in `edge_cases_infra.json`, 12 screen families (81, incl. `search-filter-ui`,
+  `feed-browse`, `agentic-run`) in `edge_cases_ui.json`. Add to it rather than pretending coverage.
 - The audit checks **structure, not judgement**. It cannot tell whether a test named
   in the `test` column actually exercises the edge case. That gap is real and is why
   rule 2 requires a *named* test a reviewer can open.

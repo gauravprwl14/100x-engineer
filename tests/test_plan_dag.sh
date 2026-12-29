@@ -320,6 +320,20 @@ python3 "$P" lint "$TMP/subdir.json" >"$O" 2>&1; rc_is 1 $? "lint: a trailing-sl
 echo '{nope' > "$TMP/broken.json"
 python3 "$P" lint "$TMP/broken.json" >"$O" 2>&1; rc_is 2 $? "lint: invalid JSON is exit 2, not a crash"
 
+# --- cross-layer convergence gate: backend + UI lanes without post-merge live acceptance ---
+python3 - "$RPLAN" "$RS/no-converge.json" <<'PY2'
+import json, sys
+d = json.load(open(sys.argv[1]))
+# Drop T3 (qa-engineer) and move its ACs onto T1/T2 so ACs are still covered, but
+# backend T1 and frontend T2 never converge into a post-merge acceptance task.
+d["tasks"] = [t for t in d["tasks"] if t["id"] != "T3"]
+d["tasks"][1]["acceptance"] += ["AC-4", "AC-5", "AC-6"]
+json.dump(d, open(sys.argv[2], "w"), indent=1)
+PY2
+python3 "$P" lint "$RS/no-converge.json" >"$O" 2>&1
+rc_is 1 $? "lint: spec-backed backend+UI plan without convergence task fails"
+has "no post-merge live-acceptance task depending on both"
+
 # --- the roster must track OPERATING-MODEL.md §1 ---
 python3 - "$ROOT" >"$O" 2>&1 <<'PY'
 import sys, pathlib

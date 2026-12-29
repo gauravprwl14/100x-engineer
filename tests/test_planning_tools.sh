@@ -477,7 +477,7 @@ cd "$ROOT"
 
 # ---------- plan_feature: record arguments, seeded rows, pinned baseline ----------
 cd "$CONS"
-grep -q "^| feature | thing |" docs/engineering/specs/thing/spec.md && grep -q "^| baseline | 1 |" docs/engineering/specs/thing/spec.md \
+grep -q "^| feature | thing |" docs/engineering/specs/thing/spec.md && grep -q "^| baseline | 2 |" docs/engineering/specs/thing/spec.md \
   && ok "plan: new spec pins feature and baseline version in the header" || bad "plan: header lacks feature/baseline"
 for arg in docs/engineering/specs/thing specs/thing thing docs/engineering/specs/thing/spec.md; do
   python3 "$ROOT/scripts/plan_feature.py" audit "$arg" >$OUT/pt.out 2>&1
@@ -507,11 +507,11 @@ import sys, copy
 sys.path.insert(0, sys.argv[1] + "/scripts")
 import plan_feature as pf
 text = open(sys.argv[2]).read()
-new = copy.deepcopy(pf.BASE_BY_ID["api.ssrf-guard"]); new["id"] = "api.new-rule"; new["since"] = 2
-pf.BASELINE["version"] = 2; pf.BASELINE["items"].append(new); pf.BASE_BY_ID[new["id"]] = new
+new = copy.deepcopy(pf.BASE_BY_ID["api.ssrf-guard"]); new["id"] = "api.new-rule"; new["since"] = 3
+pf.BASELINE["version"] = 3; pf.BASELINE["items"].append(new); pf.BASE_BY_ID[new["id"]] = new
 e, w = [], []; pf.audit_baseline(text, ["api"], "small", "elevated", e, w)
 assert not e and any("added after the pinned v1: api.new-rule" in x for x in w), (e, w)
-e, w = [], []; pf.audit_baseline(text.replace("| baseline | 1 |", "| baseline | 2 |"), ["api"], "small", "elevated", e, w)
+e, w = [], []; pf.audit_baseline(text.replace("| baseline | 1 |", "| baseline | 3 |"), ["api"], "small", "elevated", e, w)
 assert any("missing from §0b (first: api.new-rule)" in x for x in e), e
 pf.BASE_BY_ID["api.ssrf-guard"]["deprecated"] = True
 e, w = [], []; pf.audit_baseline(text, ["api"], "small", "elevated", e, w)

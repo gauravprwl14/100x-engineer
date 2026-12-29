@@ -46,7 +46,7 @@ flowchart LR
 |---|---|
 | 1 restate | outcome, actor, success signal, out of scope — at most three sentences plus a list |
 | 2 work types + tier | one or more of `web-ui`, `mobile`, `api`, `worker`, `data-pipeline`, `cli`, `iac`; one tier of `prototype`, `small`, `growth`, `scale` |
-| 3 baseline | `100x baseline show --work <type> --tier <tier>` per work type: A items (always on, from `prototype`), B items (start at a later tier) on at this tier, C items |
+| 3 baseline | `100x baseline show --work <type> --tier <tier>` per work type (A/B/C items), plus `100x ux_pattern resolve "<goal>"` when work includes `web-ui` or `mobile` |
 | 4 repo search | existing auth, tenancy, error shape, i18n, design system, test stack, deploy model, each with the path that answered it |
 | 5 classify | every gap tagged A, B or C with its basis |
 | 6 questions | at most five, ordered by how much the answer changes the plan |
@@ -68,7 +68,14 @@ When nothing points to one, the tier is itself a question.
 | why it matters | what in the plan changes with the answer |
 | options | two or three, concrete |
 | recommendation | the one you would pick, and the basis |
-| blocking | `true` for residency, compliance regime, retention, money; otherwise `false` |
+| blocking | `true` for residency, compliance regime, retention, money (when `baseline show` emits them at the declared tier/risk); otherwise `false` |
+
+At `prototype` / solo local-first (`risk=none`), `baseline show` omits residency, compliance,
+retention and tenancy — do not invent enterprise questionnaires for local apps. Spend the
+≤5 question slots on Value & Usability instead: primary entry point, input→output cardinality
+(`1→1` vs `1→N`), Guided HITL checkpoints vs. autonomous mode, and observable output quality
+bar (`research/43-findings-product-manager-skill-eval.md`). Keep questions plain without
+exposing internal `Class A/B/C` labels to the user.
 
 A non-blocking question left unanswered proceeds on its recommendation, marked `ASSUMED`. A blocking
 one stops the `ready` audit until answered (§5).

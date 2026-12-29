@@ -7,7 +7,7 @@
 | 0 start here | [100x](100x/SKILL.md) | START HERE for any engineering task — build, fix, debug, incident, review, onboard, plan, PRD, test plan, release: classifies intent, asks at most fiv | 179 |
 | 0 start here | [autopilot](autopilot/SKILL.md) | Autopilot, run this autonomously: the session becomes an executive manager that sizes the goal, delegates to the right agents, reviews and QA-checks t | 196 |
 | 0 start here | [orchestrate](orchestrate/SKILL.md) | Split work across engineers or agents: turn an approved plan into a parallel task graph, run backend, frontend, mobile and QA agents in worktrees, lin | 242 |
-| 0 start here | [requirements-intake](requirements-intake/SKILL.md) | Vague request, ticket or one-line ask → requirements: restate the goal, apply industry defaults, ask at most five plan-changing questions with recomme | 180 |
+| 0 start here | [requirements-intake](requirements-intake/SKILL.md) | Vague request, ticket or one-line ask → requirements: restate the goal, apply industry defaults, ask at most five plan-changing questions with recomme | 187 |
 | 1 before code | [api-contract](api-contract/SKILL.md) | REST, GraphQL or gRPC API contract: versioning, error shape, pagination, idempotency, PATCH, renaming or removing a field without breaking clients, de | 237 |
 | 1 before code | [approach-selection](approach-selection/SKILL.md) | Decide between options — which database, ORM (Prisma vs TypeORM), queue, state manager, monolith vs service, library vs hand-rolled: weighted scoring  | 203 |
 | 1 before code | [data-modeling](data-modeling/SKILL.md) | Database schema, tables, ORM model or migration: money columns, soft delete, audit trails, state machines, multi-tenant and PII columns, indexes on ex | 242 |
@@ -34,7 +34,7 @@
 | 2 while writing | [stack-reviewer](stack-reviewer/SKILL.md) | Framework stack review — Rails, Django, FastAPI, Express, Go, NestJS, Next.js, React Native, Flutter, Android, iOS, Kubernetes, Terraform: stack mista | 144 |
 | 2 while writing | [test-design](test-design/SKILL.md) | Writing unit or integration tests for new or changed code — which cases: boundary values, equivalence classes, pairwise inputs, state transitions, neg | 247 |
 | 2 while writing | [ui-baseline](ui-baseline/SKILL.md) | Page, screen, form, dashboard, table or layout: responsive to 320px, looks good on mobile, loading/empty/error states, touch targets, design tokens, f | 198 |
-| 2 while writing | [ui-guardrail](ui-guardrail/SKILL.md) | Frontend UI task guardrail, before and after writing a page, screen, form, modal or flow: read the design contract, reuse existing components, name on | 143 |
+| 2 while writing | [ui-guardrail](ui-guardrail/SKILL.md) | Frontend UI task guardrail, before and after writing a page, screen, form, modal or flow: read the design contract, reuse existing components, name on | 147 |
 | 2 while writing | [web-vitals](web-vitals/SKILL.md) | Core Web Vitals — LCP, INP, CLS: hero images, web fonts, client JS and hydration, use client boundaries, lab vs field data. Not for backend latency (→ | 209 |
 | 3 before shipping | [diff-review](diff-review/SKILL.md) | Review a diff, PR or pull request — your own changes before you push, or a teammate's or agent's before you approve: authz gaps, races, speculative ab | 197 |
 | 3 before shipping | [pr-description](pr-description/SKILL.md) | PR description, pull request body, commit message or review reply: summary table, root cause, a diagram when logic changes, before/after images for UI | 177 |
