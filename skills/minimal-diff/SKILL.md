@@ -34,7 +34,11 @@ document, or dependency.
    diff; `depcheck` / `deptry .` / `go mod tidy && git diff --exit-code` in CI
 
 3. Do not add an abstraction until the second caller exists. An interface with one
-   implementation is a guess about the future.
+   implementation is a guess about the future. This is about abstractions. Copied
+   logic is a separate question: copy once, extract on the third copy, and only if
+   the copies change together. A repeated fact (a limit, a code, a literal set)
+   gets one owner at the second use. See `docs/engineering-principles/01-core-principles.md`
+   (CP-01, CP-17 and the tensions table).
    *Enforced by:* `100x bloat_check --only single-use-abstraction` (advisory —
    the tool flags it, a human decides load-bearing vs speculative)
 
