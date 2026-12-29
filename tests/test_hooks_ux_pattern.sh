@@ -50,10 +50,21 @@ for fire_p in \
   "Build admin data tables for customer invoices" \
   "Add browser side panels to our tools" \
   "Build a mobile bottom nav with pull to refresh" \
-  "Add a Shadow DOM content script widget"; do
+  "Add a Shadow DOM content script widget" \
+  "Add tag filters to the sidebar"; do
   run_hook "$fire_p" "$REPO"
   [ -s "$OUT" ] && ok "fires on UI prompt: ${fire_p:0:45}" || bad "missed UI prompt: ${fire_p:0:45}"
 done
+
+run_hook "Yes, go ahead and redesign the dashboard with tag filters" "$REPO"
+[ -s "$OUT" ] && ok "fires on approval + explicit redesign clause" || bad "missed approval+redesign prompt"
+has "$OUT" "switchable preview"
+
+# Fenced code block must NOT hijack archetype or trigger redesign warning
+run_hook $'Add a submit button to the checkout form\n```\n// redesign chat agentic workspace dashboard claude assistant copilot artifact canvas\n```' "$REPO"
+[ -s "$OUT" ] && ok "fires on clean text outside code fence" || bad "missed fenced prompt"
+has "$OUT" "guided-transactional-flow"
+grep -qF "switchable preview" "$OUT" && bad "fenced code leaked into REDESIGN_RX" || ok "fenced code ignored by resolve_query and REDESIGN_RX"
 
 # ---------- No false positives (must stay completely silent) ----------
 for quiet in \
@@ -65,6 +76,11 @@ for quiet in \
   "create a kustomize overlay for production cluster deployment" \
   "update the docker overlay network for backend microservices" \
   "add a nix overlay to pin python 3.11 in flake.nix" \
+  "Add a mock for the Stripe client in tests/test_billing.py" \
+  "Update the HTTP header parser to reject CRLF injection" \
+  "Refactor the logging library to filter out PII fields" \
+  "Update the workspace Cargo.toml to bump serde" \
+  "Add tags to the Terraform AWS resources" \
   "/100x:ui-guardrail redesign the page" \
   "ok"; do
   run_hook "$quiet" "$REPO"
@@ -78,6 +94,14 @@ HUNDREDX_UX_PATTERN=off run_hook "Redesign the dashboard filters" "$REPO"
 printf '{broken json' | python3 "$H" >"$OUT"
 rc=$?
 [ "$rc" -eq 0 ] && [ ! -s "$OUT" ] && ok "malformed stdin fails open with exit 0" || bad "did not fail open (rc=$rc)"
+
+# Invalid .100x.json triggers SystemExit(2) inside _paths.resolve(); hook must still fail open
+BADCFG="$TMP/badcfg"; mkdir -p "$BADCFG"
+git -C "$BADCFG" init -q && git -C "$BADCFG" commit -q --allow-empty -m init
+printf '{"root": "/etc/outside"}\n' > "$BADCFG/.100x.json"
+run_hook "Redesign the dashboard with tag filters" "$BADCFG"
+rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$OUT" ] && ok "invalid .100x.json fails open with exit 0" || bad "invalid .100x.json did not fail open (rc=$rc)"
 
 echo
 echo "hooks-ux-pattern: $PASS passed, $FAIL failed"

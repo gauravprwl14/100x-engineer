@@ -1,12 +1,12 @@
 # Findings: Does 100x Need a Dedicated Product Manager Skill/Agent?
 
-**Answer:** **No — do not add a standalone `product-manager` skill or persona agent.** Adding a 57th passive skill fails on two independent grounds: (1) **0% passive activation** — across 146 real `creator-os` sessions (Dec 24–29, 2026), all seven existing planning/UI skills (`requirements-intake`, `feature-planning`, `solution-architecture`, `ui-guardrail`, `ui-baseline`, `ux-audit`, `qa-strategy`) fired **0 times** while CLI-backed gates (`plan_feature`: 30, `plan_dag`: 10, `agent_report`: 7) ran reliably; and (2) **statistically worse output** — in a 50-run, blind, placebo-controlled `prompt-bench` study across two rounds, a PM-persona arm (`pm-persona`) scored **6.88 vs 8.62 placebo (-1.74, `p = 0.0078`, 0/0/8)** with +35% bloat and worst concision (`5.12/10`).
+**Answer:** **No — do not add a standalone `product-manager` skill or persona agent.** Adding another passive skill fails on two independent grounds: (1) **0% passive activation** — across 146 real `creator-os` sessions (Dec 24–29, 2026), all seven existing planning/UI skills (`requirements-intake`, `feature-planning`, `solution-architecture`, `ui-guardrail`, `ui-baseline`, `ux-audit`, `qa-strategy`) fired **0 times** while CLI-backed gates (`plan_feature`: 30, `plan_dag`: 10, `agent_report`: 7) ran reliably; and (2) **statistically worse output** — in a 68-run, blind, placebo-controlled `prompt-bench` study across three rounds (Round 1 = 32, Round 2 = 18, Round 3 = 18), a PM-persona arm (`pm-persona`) scored **6.88 vs 8.62 placebo (-1.74, `p = 0.0078`, 0/0/8)** with +35% bloat and worst concision (`5.12/10`).
 
-Equally important, the benchmark exposed an unexpected defect in **`current-100x`** itself: across both rounds combined, `current-100x` (`requirements-intake` + `feature-planning` + `ui-guardrail` as written today) lost **0/0/14** matched runs against placebo (`p = 0.00012`) on solo local-first apps by forcing irrelevant residency/retention/compliance ceremony while still missing entry-point wiring, 1-to-many cardinality, human review checkpoints, truthful copy, and mock-free live acceptance.
+Equally important, the benchmark exposed an unexpected defect in **`current-100x`** itself: across Rounds 1–2 combined, `current-100x` (`requirements-intake` + `feature-planning` + `ui-guardrail` as written before PR #57) lost **0/0/14** matched runs against placebo (`p = 0.00012`) on solo local-first apps by forcing irrelevant residency/retention/compliance ceremony while still missing entry-point wiring, 1-to-many cardinality, human review checkpoints, truthful copy, and mock-free live acceptance.
 
-**Recommendation (Refined Option B — Upgrade Existing Gates + Subtract Solo Ceremony):** Embed a compact **5-point Product & UX Contract** directly into the stages that already execute (`plan_feature new/audit`, `ui-guardrail`, `scripts/data/edge_cases_ui.json`, and `plan_dag` / `orchestrate`), while stripping enterprise Class-C questionnaires on `--tier solo`. In Round 2 forward-design testing from 1–2 sentence founder asks, this compact gate (`pm-gate-v2`) scored **9.00/10 overall** (vs **7.67** placebo, **6.33** `current-100x`), **9.33 recall** (vs **6.67** `current-100x`), and **0.00 wrong claims** — gaining **+2.0 to +2.5 points over placebo** and **+3.5 to +4.0 points over `current-100x`** on both non-ceiling greenfield tasks.
+**Recommendation (Refined Option B — Upgrade Existing Gates + Subtract Solo Ceremony):** Embed a compact **5-point Product & UX Contract** directly into the stages that already execute (`plan_feature new/audit`, `ui-guardrail`, `scripts/data/edge_cases_ui.json`, and `plan_dag` / `orchestrate`), while stripping enterprise Class-C questionnaires on `--tier prototype`. In Round 2 forward-design testing from 1–2 sentence founder asks, this compact gate (`pm-gate-v2`) scored **9.00/10 overall** (vs **7.67** placebo, **6.33** `current-100x`), **9.33 recall** (vs **6.67** `current-100x`), and **0.00 wrong claims** — gaining **+2.0 to +2.5 points over placebo** and **+3.5 to +4.0 points over `current-100x`** on both non-ceiling greenfield tasks; Round 3 head-to-head post-PR-#54 testing confirmed **8.67 vs 6.67 placebo (`+2.00`, `p = 0.0312`, 6/0/0)** and **-28.0% length**.
 
-Window: 2026-12-23 to 2026-12-29 (UTC). Evidence: audit of 56 skills & 11 agents in `100x`; 146 `creator-os` sessions, git history, and `DESIGN.md` T1–T12; external PM/UX literature; 50 isolated subagent runs across 2 blind `prompt-bench` rounds scored by 7 fresh blind judges.
+Window: 2026-12-23 to 2026-12-29 (UTC). Evidence: audit of 56 pre-PR-#61 skills (57 on `main`) & 11 agents in `100x`; 146 `creator-os` sessions, git history, and `DESIGN.md` T1–T12; external PM/UX literature; 68 isolated subagent runs across 3 blind `prompt-bench` rounds scored by 10 fresh blind judges.
 
 ## Contents
 
@@ -15,9 +15,9 @@ Window: 2026-12-23 to 2026-12-29 (UTC). Evidence: audit of 56 skills & 11 agents
 | [1. Audit of Current 100x Skills & Agents](#1-audit-of-current-100x-skills--agents) | Which PM/UX responsibilities 100x already covers vs. its structural blind spot | ~45 lines |
 | [2. Empirical Audit of `creator-os` (Dec 23–29)](#2-empirical-audit-of-creator-os-dec-2329) | How often 100x skills actually fired, and the 5 concrete failure classes behind T1–T12 | ~65 lines |
 | [3. External PM & UX Craft Research](#3-external-pm--ux-craft-research) | Which PM/UX practices catch AI-coding blind spots and why PM-persona agents fail | ~40 lines |
-| [4. Blind `prompt-bench` Evaluation (50 Runs)](#4-blind-prompt-bench-evaluation-50-runs) | Exact scores, p-values, warnings, and why `pm-persona` & `current-100x` both lost | ~95 lines |
+| [4. Blind `prompt-bench` Evaluation (68 Runs)](#4-blind-prompt-bench-evaluation-68-runs) | Exact scores, p-values, warnings, and why `pm-persona` & `current-100x` both lost | ~110 lines |
 | [5. Option Comparison (A vs B vs C)](#5-option-comparison-a-vs-b-vs-c) | Weighted trade-offs across standalone PM agent, upgraded existing gates, and hybrid | ~35 lines |
-| [6. Draft Gate & Skill Upgrade Proposal](#6-draft-gate--skill-upgrade-proposal) | Exact edits to existing skills, `plan_feature`, `edge_cases_ui.json`, and `plan_dag` | ~55 lines |
+| [6. Gate & Skill Upgrade Proposal (Implemented in PR #54 & PR #57)](#6-gate--skill-upgrade-proposal-implemented-in-pr-54--pr-57) | Exact edits to existing skills, `plan_feature`, `edge_cases_ui.json`, and `plan_dag` | ~55 lines |
 | [7. Limits & Open Questions for Owner Sign-Off](#7-limits--open-questions-for-owner-sign-off) | Benchmark limits and the 3 decisions needed before modifying core skills | ~20 lines |
 | [Sources](#sources) | Citations to repo audits, `creator-os` sessions/commits, PM/UX literature, and benches | ~10 lines |
 
@@ -30,7 +30,7 @@ Inspecting all 56 skills (`skills/INDEX.md`) and 11 specialist agents (`agents/*
 | 100x Component | Primary Risk Owned | What It Already Covers Well | Structural Gap Exposed by `creator-os` |
 |---|---|---|---|
 | `skills/100x/SKILL.md` | Routing | Routes by intent (`build`, `fix`, `review`, `plan`) to skills/agents | Relies on voluntary skill loading; no mandatory product/UX acceptance check before shipping UI features |
-| `skills/requirements-intake/SKILL.md` & `agents/requirements-analyst.md` | Viability + Feasibility | A/B/C baseline (`scripts/data/baseline.json`), ≤5 Class-C questions (Cost, Residency, Retention, SLOs, Compliance) | **Zero Value/Usability questions.** On `--tier solo` local apps, Class-C asks for Residency/Compliance/Retention instead of user entry point, input cardinality, HITL control, or output quality bar |
+| `skills/requirements-intake/SKILL.md` & `agents/requirements-analyst.md` | Viability + Feasibility | A/B/C baseline (`scripts/data/baseline.json`), ≤5 Class-C questions (Cost, Residency, Retention, SLOs, Compliance) | **Zero Value/Usability questions.** On `--tier prototype` local apps, Class-C asks for Residency/Compliance/Retention instead of user entry point, input cardinality, HITL control, or output quality bar |
 | `skills/feature-planning/SKILL.md` & `references/design-brief.md` | Feasibility + Scope | `plan_feature new/audit`, §3b precedent reuse, edge-case seeding, runnable `AC-<n>`, `design-brief.md` | `plan_feature audit` checks technical AC structure, never entry-point wiring, existing-control parity, copy truthfulness, or user-value quality criteria beyond `"HTTP 200"` |
 | `skills/solution-architecture/SKILL.md` & `agents/solution-architect.md` | Feasibility + Viability | PRD framing, weighted approach selection (with do-nothing), risk register, `prd align` | Evaluates architecture options, not interactive user journeys or screen-level feature parity |
 | `skills/design-craft/SKILL.md` | Visual Craft | OKLCH `DESIGN.md` themes, anti-slop visual grammar, `design_slop_check` | Governs aesthetics & CSS tokens, not functional completeness, copy accuracy, or backend-to-UI truthfulness |
@@ -61,7 +61,7 @@ Scanning all 146 `creator-os` / `content` JSONL transcripts created between Dec 
 
 ### 2.2 Five Concrete Failure Classes Extracted (`DESIGN.md` T1–T12, Git Log & Transcripts)
 
-Cross-referencing `/Users/gauravporwal/Sites/projects/gp/content/creator-os/DESIGN.md` (taste log T1–T12), Dec 23–29 git commits, and verbatim user pushbacks in transcripts isolates five recurring failure classes:
+Cross-referencing `creator-os/DESIGN.md` (taste log T1–T12), Dec 23–29 git commits, and verbatim user pushbacks in transcripts isolates five recurring failure classes:
 
 | # | Failure Class | Concrete `creator-os` Evidence | Stage That Let It Slip |
 |---|---|---|---|
@@ -87,9 +87,9 @@ Targeted literature review of product management, UX walkthroughs, and multi-age
 
 ---
 
-## 4. Blind `prompt-bench` Evaluation (50 Runs)
+## 4. Blind `prompt-bench` Evaluation (68 Runs)
 
-To test Options A, B, and C without confirmation bias, we ran two placebo-controlled, blind `prompt-bench` studies (`scripts/prompt_bench.py`, `SOURCE: original`) grounded directly in the `creator-os` failures above. Every runner executed in an isolated subagent with zero network access and stripped fixture hints; outputs were shuffled into blind labels (`WARN possible arm leak`: **0** in both rounds) and scored by fresh per-task blind judges against hidden ground truth and decoys/over-engineering bait.
+To test Options A, B, and C without confirmation bias, we ran three placebo-controlled, blind `prompt-bench` studies (`scripts/prompt_bench.py`, `SOURCE: original`) grounded directly in the `creator-os` failures above. Every runner executed in an isolated subagent with zero network access and stripped fixture hints; outputs were shuffled into blind labels (`WARN possible arm leak`: **0** in all three rounds) and scored by fresh per-task blind judges against hidden ground truth and decoys/over-engineering bait.
 
 ### 4.1 Round 1 — Defect-Review Bench (32 Runs, 4 Blind Judges, `seed=20261229`)
 
@@ -148,7 +148,7 @@ After PR #54 (`design_taste`) and PR #61 (`design-dissect`) landed on `main` and
 
 ### 4.4 Combined Empirical Takeaways Across All 68 Runs
 
-1. **`current-100x` has a real, statistically significant solo-tier penalty:** Across both rounds combined, `current-100x` lost **0/0/14** matched runs against placebo (exact two-sided sign test `p = 0.00012`), with `+34%` to `+44%` answer bloat and lowest recall (`6.67` in Round 2). Bolting more checklists onto it without removing solo-tier ceremony will fail.
+1. **`current-100x` has a real, statistically significant prototype-tier penalty:** Across Rounds 1–2 combined, `current-100x` lost **0/0/14** matched runs against placebo (exact two-sided sign test `p = 0.00012`), with `+34%` to `+44%` answer bloat and lowest recall (`6.67` in Round 2). Bolting more checklists onto it without removing prototype-tier ceremony will fail.
 2. **PM personas actively hurt (`0/0/8`, `p = 0.0078`):** Named PM frameworks (JTBD, OST, Cagan, LNO, Shape Up) create jargon headers and volume without catching a single extra defect.
 3. **Compact, domain-independent Product & UX gates move forward-design recall from 6.0 to 9.5 on non-ceiling greenfield tasks:** Removing jargon leakage (`pm-gate-v2`) raised concision from `5.12` (`pm-persona`) / `7.33` (`current-100x`) to `8.50`, cut wrong claims to **0.00**, and lifted greenfield recall from **5.5–6.0** (`current-100x` / `placebo`) to **9.0–10.0** (`pm-gate-v2`).
 4. **Prompting alone is still insufficient for F2 (mock-vs-live drift) and activation (0/146):** Prompt gates improve pre-code plans, but only **mechanical hooks and pipeline nodes** (`plan_feature audit`, `plan_dag lint`, `edge_cases_ui.json`, and `ui-guardrail` preview checks) ensure those checks actually fire and hold after parallel implementation.
@@ -161,7 +161,7 @@ After PR #54 (`design_taste`) and PR #61 (`design-dissect`) landed on `main` and
 |---|---|---|---|
 | **Solves 0/146 activation gap?** | **No** — 57th passive skill faces same 0% load rate | **Yes** — rides `plan_feature` (30), `plan_dag` (10), `agent_report` (7), `ui_baseline` (5) | Partially — mechanical gates fire; new discovery skill still risks low activation |
 | **Benchmark signal (`prompt-bench`)** | **Rejected** (`pm-persona`: 6.88, `-1.74`, `p = 0.0078`, 0/0/8) | **Best** (`pm-gate-v2`: 9.00 overall, 9.33 recall, 0 wrong claims; +2.0–2.5 on non-ceiling tasks) | Same prompt gain as B, plus extra routing surface to maintain |
-| **Fixes `current-100x` solo-tier bloat (-1.34 to -1.74)?** | **No** — adds a new layer on top of bloated intake | **Yes** — explicitly prunes enterprise Class-C/compliance noise on `--tier solo` | Yes if it also prunes existing skills |
+| **Fixes `current-100x` prototype-tier bloat (-1.34 to -1.74)?** | **No** — adds a new layer on top of bloated intake | **Yes** — explicitly prunes enterprise Class-C/compliance noise on `--tier prototype` | Yes if it also prunes existing skills |
 | **Catches F1–F5 (`creator-os` misses)?** | Poorly on F2 (mock-vs-live) & F4 (real-data ergonomics) | **Yes, all 5 classes** (pre-code breadboard/parity/HITL/quality bar + preview gate + post-merge live walkthrough) | Yes, all 5 classes |
 | **Maintenance & `100x` skill budget** | High (+1 skill, +1 agent, routing overlap with `requirements-intake` & `solution-architecture`) | **Lowest** — zero new skills/agents; completes `_planned` UI edge cases & tightens existing tools | Medium (+1 skill to route & keep distinct from `requirements-intake`) |
 | **Reversibility** | Medium (new routing & user mental model) | **High** — additive flags/checks in existing scripts; Option C remains open later for 0→1 ideation | Medium |
@@ -170,18 +170,18 @@ After PR #54 (`design_taste`) and PR #61 (`design-dissect`) landed on `main` and
 
 ---
 
-## 6. Draft Gate & Skill Upgrade Proposal
+## 6. Gate & Skill Upgrade Proposal (Implemented in PR #54 & PR #57)
 
-*Draft only — no existing skills, agents, or scripts have been modified yet pending owner sign-off.*
+*Status: implemented across PR #54 (`scripts/design_taste.py`) and PR #57 (`scripts/ux_pattern.py`, `hooks/ux_pattern_hook.py`, `baseline.json` v2, `edge_cases_ui.json`, `screen_patterns.json`, `plan_dag.py`, and updated skills).*
 
-### 6.1 Fix `current-100x` Solo-Tier Bloat First (Subtraction)
+### 6.1 Fix `current-100x` Prototype-Tier Bloat First (Subtraction)
 
-- **`skills/requirements-intake/SKILL.md` & `scripts/data/baseline.json`:** When `--tier solo` and local-first (`localhost`), automatically mark **Data Residency**, **Multi-Tenant Auth/RBAC**, **GDPR Erasure**, and **Cloud APM** as `N/A (solo local)` instead of burning Class-C question slots on them. Reallocate the ≤5 plan-changing question slots on user-facing work to **Value & Usability**: (1) primary user entry point, (2) input→output cardinality (`1→1` vs `1→N`), (3) HITL review checkpoints vs. autonomous mode, (4) observable output quality bar, and (5) visual comparison preview vs. direct replacement.
+- **`skills/requirements-intake/SKILL.md` & `scripts/data/baseline.json`:** When `--tier prototype` and local-first (`localhost`), automatically mark **Data Residency**, **Multi-Tenant Auth/RBAC**, **GDPR Erasure**, and **Cloud APM** as `N/A (prototype local)` instead of burning Class-C question slots on them. Reallocate the ≤5 plan-changing question slots on user-facing work to **Value & Usability**: (1) primary user entry point, (2) input→output cardinality (`1→1` vs `1→N`), (3) HITL review checkpoints vs. autonomous mode, (4) observable output quality bar, and (5) visual comparison preview vs. direct replacement.
 - **Anti-verbosity discipline:** Keep answers concise without `Class A/B/C` or `Gate #1..#4` process labels leaking into user-facing plans (the exact fix that raised concision from `5.12`/`7.33` to `8.50` in Round 2).
 
 ### 6.2 Compact `## Product & UX Contract` in `plan_feature new` / `plan_feature audit`
 
-Whenever `plan_feature new --work ...` includes `ui` or `workflow` (any user-facing feature), seed and mechanically audit 5 short, concrete rows (failing `plan_feature audit` if deleted or left `TBD`):
+Whenever `plan_feature new --work ...` includes `web-ui` or `mobile` (any user-facing feature), seed and mechanically audit 5 short, concrete rows (failing `plan_feature audit` if deleted or left `TBD`):
 
 ```markdown
 ## Product & UX Contract
@@ -212,18 +212,18 @@ Whenever `plan_feature new --work ...` includes `ui` or `workflow` (any user-fac
 ## 7. Limits & Open Questions for Owner Sign-Off
 
 ### Benchmark Limits
-- **Sample size & ceiling:** Round 2 had `n = 6` runs per arm across 3 tasks (`r2-t2` hit the 9.0 ceiling), so `pm-gate-v2` vs `placebo` is directionally strong (`+1.33` overall, `+2.0` to `+2.5` on non-ceiling greenfield tasks, `0.00` wrong claims) rather than crossing `p < 0.05` vs placebo (`p = 0.375`). By contrast, the negative results are statistically decisive: `pm-persona` lost `0/0/8` (`p = 0.0078`) and `current-100x` lost `0/0/14` across both rounds (`p = 0.00012`).
+- **Sample size & ceiling:** Round 2 had `n = 6` runs per arm across 3 tasks (`r2-t2` hit the 9.0 ceiling), so `pm-gate-v2` vs `placebo` is directionally strong (`+1.33` overall, `+2.0` to `+2.5` on non-ceiling greenfield tasks, `0.00` wrong claims) rather than crossing `p < 0.05` vs placebo (`p = 0.375`). By contrast, the negative results are statistically decisive: `pm-persona` lost `0/0/8` (`p = 0.0078`) and `current-100x` lost `0/0/14` across Rounds 1–2 (`p = 0.00012`).
 - **Length trade-off:** `pm-gate-v2` answers were `+30.0%` longer than `placebo` (triggering `prompt-bench`'s `>25%` length warning) because they added parity tables, copy maps, and live acceptance checklists. When implementing Section 6, tighten the prompt template so it stays under `+20%` length vs placebo.
-- **Single model family & plan-stage scope:** All 50 runs tested pre-code review and design plans on one model family; mechanical execution gates (`plan_dag` live-acceptance node, `plan_feature audit`) should be validated on the next real multi-lane `creator-os` build.
+- **Single model family & plan-stage scope:** All 68 runs tested pre-code review and design plans on one model family; mechanical execution gates (`plan_dag` live-acceptance node, `plan_feature audit`) should be validated on the next real multi-lane `creator-os` build.
 
-### Decisions Needed Before Implementing Core Changes
-1. **Approve Refined Option B (Sections 6.1–6.4)** — upgrade `requirements-intake`, `feature-planning` (`plan_feature`), `ui-guardrail`, `edge_cases_ui.json`, and `plan_dag`, with **no** new standalone `product-manager` skill/agent?
-2. **Solo-tier pruning scope:** Should `--tier solo` automatically suppress Data Residency, Multi-Tenant Auth, GDPR, and Cloud APM Class-C questions by default (keeping an override flag for regulated solo apps)?
-3. **Repo `DESIGN.md` taste-rule enforcement:** Should we add a real `design_taste` (or `ui_baseline --taste DESIGN.md`) check in `100x` so `creator-os/DESIGN.md` T1–T12 rules are mechanically surfaced in pre-code audits?
+### Decisions Resolved in PR #54 & PR #57
+1. **Approved Refined Option B (Sections 6.1–6.4)** — upgraded `requirements-intake`, `feature-planning`, `ui-guardrail`, `edge_cases_ui.json`, `baseline.json` v2, and `plan_dag`, with **no** new standalone `product-manager` skill/agent.
+2. **Prototype-tier pruning scope:** `--tier prototype` suppresses Data Residency, Multi-Tenant Auth, GDPR, and Cloud APM Class-C questions by default on local single-user apps (keeping explicit override for regulated apps).
+3. **Repo `DESIGN.md` taste-rule enforcement:** Shipped via `scripts/design_taste.py` (PR #54) and reused by `scripts/ux_pattern.py` (PR #57).
 
 ## Sources
 
 - `100x` repo audit: `skills/INDEX.md`, `skills/100x/SKILL.md`, `skills/requirements-intake/SKILL.md`, `skills/feature-planning/SKILL.md`, `skills/solution-architecture/SKILL.md`, `skills/design-craft/SKILL.md`, `skills/ui-guardrail/SKILL.md`, `skills/ux-audit/SKILL.md`, `skills/orchestrate/SKILL.md`, `agents/requirements-analyst.md`, `agents/solution-architect.md`, `agents/frontend-engineer.md`, `agents/qa-engineer.md`, `scripts/data/edge_cases_ui.json`, `scripts/data/baseline.json`.
-- `creator-os` audit (`2026-12-23` to `2026-12-29`): `/Users/gauravporwal/Sites/projects/gp/content/creator-os/DESIGN.md` (T1–T12), git commits (`7186a649`, `49a174c2`, `13647162`, `02670d0f`, `39cd9385`, `be36dc3e`, `c3f0813c`, `1cf866b8`, `5e7010ce`, `bc409539`), and 146 local session transcripts (`1f7873ac`, `67f26b3f`, `e6f075dd`, `1d21a776`, `4ed36ba4`, `bc245c4d`).
+- `creator-os` audit (`2026-12-23` to `2026-12-29`): `creator-os/DESIGN.md` (T1–T12), git commits (`7186a649`, `49a174c2`, `13647162`, `02670d0f`, `39cd9385`, `be36dc3e`, `c3f0813c`, `1cf866b8`, `5e7010ce`, `bc409539`), and 146 local session transcripts (`1f7873ac`, `67f26b3f`, `e6f075dd`, `1d21a776`, `4ed36ba4`, `bc245c4d`).
 - External PM & UX craft literature: Marty Cagan, *Four Big Risks* (SVPG, `svpg.com/four-big-risks`); Ryan Singer, *Shape Up — Chapter 4: Find the Elements (Breadboarding)* (`basecamp.com/shapeup`); Wharton, Rieman, Lewis & Polson (1994), *The Cognitive Walkthrough Method* & NN/g Cognitive Walkthrough guide; Teresa Torres, *Opportunity Solution Trees* (*Continuous Discovery Habits*); Shreyas Doshi, *LNO Effectiveness Framework* & *Pre-Mortems*; Linear Method (*Principles & Practices*, `linear.app/method`); Hong et al. (2023/2024), *MetaGPT* & Qian et al. (2024), *ChatDev* multi-agent analyses.
 - Blind benchmark studies: `SOURCE: original` — Round 1 (`pm-bench`, 32 runs, `seed=20261229`), Round 2 (`pm-bench-r2`, 18 runs, `seed=20261230`), and Round 3 (`pm-bench-v3-run`, 18 runs, `seed=20261231`, post-PR-#54 head-to-head) executed via `scripts/prompt_bench.py`.

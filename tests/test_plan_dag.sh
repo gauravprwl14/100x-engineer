@@ -334,6 +334,65 @@ python3 "$P" lint "$RS/no-converge.json" >"$O" 2>&1
 rc_is 1 $? "lint: spec-backed backend+UI plan without convergence task fails"
 has "no post-merge live-acceptance task depending on both"
 
+# Clean inputs: sequential BE -> FE (not parallel) and backend-only plans must pass
+python3 - "$RPLAN" "$RS/seq-be-fe.json" "$RS/be-only.json" "$RS/partial-conv.json" "$RS/non-qa-conv.json" <<'PY2'
+import json, sys
+base = json.load(open(sys.argv[1]))
+# 1. Sequential BE -> FE (T2 depends on T0 and T1; no parallel cross-layer lanes)
+seq = json.loads(json.dumps(base))
+seq["tasks"] = [t for t in seq["tasks"] if t["id"] != "T3"]
+seq["tasks"][2]["depends_on"] = ["T0", "T1"]
+seq["tasks"][2]["acceptance"] += ["AC-4", "AC-5", "AC-6"]
+json.dump(seq, open(sys.argv[2], "w"), indent=1)
+
+# 2. Backend-only plan (no UI lanes)
+be = json.loads(json.dumps(base))
+be["tasks"] = [be["tasks"][0]]
+be["tasks"][0]["acceptance"] = ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6"]
+json.dump(be, open(sys.argv[3], "w"), indent=1)
+
+# 3. 4-lane (2BE + 2FE) where QA only depends on 1BE + 1FE -> must fail
+partial = json.loads(json.dumps(base))
+partial["tasks"] = [
+    {"id": "B1", "owner": "backend-engineer", "files": ["src/api/a.ts"], "verify": ["true"], "acceptance": ["AC-1"]},
+    {"id": "B2", "owner": "backend-engineer", "files": ["src/api/b.ts"], "verify": ["true"], "acceptance": ["AC-2"]},
+    {"id": "F1", "owner": "frontend-engineer", "files": ["src/ui/a.tsx"], "verify": ["true"], "acceptance": ["AC-3"]},
+    {"id": "F2", "owner": "frontend-engineer", "files": ["src/ui/b.tsx"], "verify": ["true"], "acceptance": ["AC-4"]},
+    {"id": "Q1", "owner": "qa-engineer", "depends_on": ["B1", "F1"], "files": ["tests/e2e.ts"], "verify": ["true"], "acceptance": ["AC-5", "AC-6"]},
+]
+json.dump(partial, open(sys.argv[4], "w"), indent=1)
+
+# 4. Parallel BE + FE converged only into a second frontend-engineer task (no QA/verifier) -> must fail
+non_qa = json.loads(json.dumps(base))
+non_qa["tasks"] = [
+    {"id": "B1", "owner": "backend-engineer", "files": ["src/api/a.ts"], "verify": ["true"], "acceptance": ["AC-1", "AC-2"]},
+    {"id": "F1", "owner": "frontend-engineer", "files": ["src/ui/a.tsx"], "verify": ["true"], "acceptance": ["AC-3", "AC-4"]},
+    {"id": "F2", "owner": "frontend-engineer", "depends_on": ["B1", "F1"], "files": ["src/ui/b.tsx"], "verify": ["true"], "acceptance": ["AC-5", "AC-6"]},
+]
+json.dump(non_qa, open(sys.argv[5], "w"), indent=1)
+PY2
+python3 "$P" lint "$RS/seq-be-fe.json" >"$O" 2>&1
+rc_is 0 $? "lint: sequential BE -> FE plan (not parallel) passes convergence gate"
+python3 "$P" lint "$RS/be-only.json" >"$O" 2>&1
+rc_is 0 $? "lint: spec-backed backend-only plan passes convergence gate"
+python3 "$P" lint "$RS/partial-conv.json" >"$O" 2>&1
+rc_is 1 $? "lint: partial 4-lane convergence (missing B2/F2) fails"
+has "no post-merge live-acceptance task depending on both"
+python3 "$P" lint "$RS/non-qa-conv.json" >"$O" 2>&1
+rc_is 1 $? "lint: parallel BE+FE converged only into non-QA frontend task fails"
+has "no post-merge live-acceptance task depending on both"
+
+# Standalone (no --spec) parallel BE+FE without convergence warns (exit 0)
+cat > "$TMP/standalone-noconv.json" <<'JSON'
+{"schema": 1, "feature": "f", "tasks": [
+ {"id": "B1", "owner": "backend-engineer", "files": ["src/a.ts"], "verify": ["true"], "acceptance": ["AC-1"]},
+ {"id": "F1", "owner": "frontend-engineer", "files": ["src/b.tsx"], "verify": ["true"], "acceptance": ["AC-2"]}
+]}
+JSON
+python3 "$P" lint "$TMP/standalone-noconv.json" >"$O" 2>&1
+rc_is 0 $? "lint: standalone parallel BE+FE without convergence warns only"
+has "WARN"
+
 # --- the roster must track OPERATING-MODEL.md §1 ---
 python3 - "$ROOT" >"$O" 2>&1 <<'PY'
 import sys, pathlib

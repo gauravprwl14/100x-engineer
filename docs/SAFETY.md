@@ -173,7 +173,7 @@ cannot make the record writers write outside the project.
 
 ## The hooks
 
-Ten hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
+Eleven hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
 `${CLAUDE_PLUGIN_ROOT}/hooks/`.
 
 | hook | event | what it can do |
@@ -188,6 +188,7 @@ Ten hooks, registered in `hooks/hooks.json`, all run as `python3` scripts from
 | `work_brief.py` | `SessionStart` | add context only: when the session's `origin` remote and branch match a workstream in `~/.config/100x/work` (or `$HUNDREDX_WORK_DIR`), injects that workstream's brief; otherwise prints nothing; reads the record and runs `git remote get-url` / `git rev-parse`, writes nothing, no network |
 | `work_fork_guard.py` | `PreToolUse` (Agent, Task) | after a compaction, warn on a `fork` subagent (default) or block it when `fork_policy` is `refuse` (`~/.config/100x/work.json` or `HUNDREDX_FORK_POLICY`); reads the transcript, writes nothing, runs no subprocess |
 | `index_check.py` | `PostToolUse` (Write, Edit, MultiEdit) | add context only, never blocks: after a `.md` write, warns when a long multi-section file lacks `## Contents`, when its folder has 2+ docs and no `INDEX.md`, or when the folder's `INDEX.md` does not list it (OPERATING-MODEL §9); reads that file and lists its folder, writes nothing, runs no subprocess |
+| `ux_pattern_hook.py` | `UserPromptSubmit` | add context only, never blocks: on UI/agentic build or redesign prompts (outside fenced code and pasted blocks), nudges the exact `100x ux_pattern show` lookup and `DESIGN.md` taste-rule count; reads the bundled registry, optional `<records root>/ux_patterns.json` and `DESIGN.md` in-process, writes nothing, no network, no subprocess; `HUNDREDX_UX_PATTERN=off` turns it off |
 
 **What the gate is.** An integrity aid against a confused agent and against casual
 evasion: every natural way of phrasing a commit, push, PR or publish is meant to be

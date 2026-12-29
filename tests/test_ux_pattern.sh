@@ -70,6 +70,10 @@ mutate 'd["modules"][0]["decision_rules"][0] = "plain string"'
 rc_is 1 $? "lint rejects non-dict module decision_rules without crashing"
 has "$ERR" "decision_rule needs condition and rule"
 
+mutate 'd["archetypes"][0]["decision_rules"] = [{"bad": 1}, {"bad": 2}]'
+rc_is 1 $? "lint rejects malformed archetype decision_rules"
+has "$ERR" "decision_rule needs condition and rule"
+
 # ---------- 3. list & show ----------
 python3 "$U" list --world agentic >"$OUT" 2>"$ERR"
 rc_is 0 $? "list --world agentic succeeds"
@@ -183,6 +187,10 @@ assert d["archetype"].get("visual_refs"), d["archetype"]
 assert any(m.get("visual_refs") for m in d["modules"]), d["modules"]
 PY
 
+python3 "$U" resolve --taste "Redesign Idea Library filters with 50 tags like Myntra" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve: --taste before positional query does not swallow query"
+has "$OUT" "catalog-commerce-browse"
+
 # ---------- 5. DESIGN.md taste parsing (bullet and table formats) ----------
 cat > "$TMP/DESIGN.md" <<'MD'
 # Design Taste Log
@@ -200,6 +208,67 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 assert [r["id"] for r in d["rules"]] == ["T1", "T2", "T3"], d
 PY
+
+# Canonical design_taste 4-column ## Taste log must not be shadowed by earlier tables or fences
+cat > "$TMP/CANON_DESIGN.md" <<'MD'
+# Design system
+## Typography Scale
+| Token | Size | Role |
+|---|---|---|
+| T1 | 48px / 1.1 | Hero display |
+
+```css
+T2: 2rem;
+```
+
+## Taste log
+| id | rule | why | source |
+|---|---|---|---|
+| T1 | Never blur sibling cards on hover | Flickers while scanning 200 items | user, 2026-12-29 |
+| T2 | Keep search sticky | Scrolls off screen | user, 2026-12-29 |
+MD
+python3 "$U" taste "$TMP/CANON_DESIGN.md" --json >"$OUT" 2>"$ERR"
+rc_is 0 $? "taste delegates to canonical design_taste ## Taste log without shadowing"
+python3 - "$OUT" <<'PY' && ok "canonical Taste log keeps exact rule column without typography shadowing" || bad "canonical Taste log shadowed or merged"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["rules"] == [
+    {"id": "T1", "rule": "Never blur sibling cards on hover"},
+    {"id": "T2", "rule": "Keep search sticky"},
+], d
+PY
+
+# Fallback bullet/2-col ## Taste log must also stay scoped to ## Taste log and ignore earlier tables/fences
+cat > "$TMP/FALLBACK_DESIGN.md" <<'MD'
+# Design system
+## Typography Scale
+| T1 | 48px | Display |
+
+## Taste log
+```css
+T2: 2rem;
+```
+- **T1:** Use 1px hairlines instead of nested cards
+| T2 | Keep destructive actions separated |
+MD
+python3 "$U" taste "$TMP/FALLBACK_DESIGN.md" --json >"$OUT" 2>"$ERR"
+rc_is 0 $? "fallback ## Taste log ignores earlier typography table and code fence"
+python3 - "$OUT" <<'PY' && ok "fallback ## Taste log extracts exact T1/T2 rules" || bad "fallback ## Taste log mismatch"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["rules"] == [
+    {"id": "T1", "rule": "Use 1px hairlines instead of nested cards"},
+    {"id": "T2", "rule": "Keep destructive actions separated"},
+], d
+PY
+
+python3 "$U" resolve --design "$TMP/CANON_DESIGN.md" "Redesign filters with 50 tags" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve --design loads explicit DESIGN.md taste rules"
+has "$OUT" "Never blur sibling cards on hover"
+
+python3 "$U" resolve --design "$TMP/CANON_DESIGN.md" --no-taste "Redesign filters with 50 tags" >"$OUT" 2>"$ERR"
+rc_is 0 $? "resolve --no-taste suppresses taste rules"
+no "$OUT" "Never blur sibling cards on hover"
 
 # ---------- 6. Project-local override in <records root>/ux_patterns.json ----------
 PROJ="$TMP/proj"; mkdir -p "$PROJ/docs/engineering"
