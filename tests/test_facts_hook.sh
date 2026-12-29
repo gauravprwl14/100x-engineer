@@ -168,6 +168,73 @@ hook "$R" "what time is the standup today"; rc_is 0 "$RC" "a failing sweep exits
 python3 -c 'import json,sys; sys.exit("last_sweep" not in json.load(open(sys.argv[1])))' "$S" \
   && ok "last_sweep saved before the sweep's work" || bad "last_sweep missing after a failed sweep"
 
+echo "== empty store fast-path avoids spawning git"
+python3 - "$HOOK" "$ROOT/scripts" "$TMP/empty-fastpath" "$R" <<'PY' && ok "empty store + non-pushback short-circuits before facts.project_key" || bad "empty store fast-path"
+import importlib.util, os, sys
+hook_path, scripts_dir, empty_dir, repo_dir = sys.argv[1:5]
+sys.path.insert(0, scripts_dir)
+import facts
+spec = importlib.util.spec_from_file_location("fh", hook_path)
+fh = importlib.util.module_from_spec(spec); spec.loader.exec_module(fh)
+os.environ["HUNDREDX_FACTS_DIR"] = empty_dir
+orig = facts.project_key
+def boom(_cwd):
+    raise AssertionError("facts.project_key should not be called when store is empty")
+facts.project_key = boom
+try:
+    assert fh.main({"prompt": "what time is the standup today", "cwd": repo_dir}) is None
+    os.makedirs(empty_dir, exist_ok=True)
+    assert fh.main({"prompt": "what time is the standup today", "cwd": repo_dir}) is None
+finally:
+    facts.project_key = orig
+PY
+
+echo "== session_start fault isolation and single git rev-parse"
+python3 - "$ROOT/hooks/session_start.py" "$ROOT/scripts" "$TMP/wt-fault" <<'PY' && ok "session_start isolates workspace-bridge errors and resolves repo_root once" || bad "session_start fault isolation"
+import importlib.util, os, pathlib, subprocess, sys
+ss_path, scripts_dir, base = sys.argv[1:4]
+sys.path.insert(0, scripts_dir)
+import workspace
+spec = importlib.util.spec_from_file_location("ss", ss_path)
+ss = importlib.util.module_from_spec(spec); spec.loader.exec_module(ss)
+
+# Normal repo: _git_toplevel called once
+repo = pathlib.Path(base) / "repo"
+repo.mkdir(parents=True)
+subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+calls = []
+orig_top = ss._git_toplevel
+def count_top(cwd):
+    calls.append(cwd)
+    return orig_top(cwd)
+ss._git_toplevel = count_top
+try:
+    out = ss.main({"cwd": str(repo)})
+finally:
+    ss._git_toplevel = orig_top
+assert len(calls) == 1, f"expected 1 _git_toplevel call, got {len(calls)}"
+ctx = out["hookSpecificOutput"]["additionalContext"]
+assert "The 100x-engineer plugin is installed" in ctx
+
+# Linked worktree with broken workspace.find_workspace: standing context survives
+wt = pathlib.Path(base) / "wt"
+subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "init"], cwd=repo, check=True,
+               env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+subprocess.run(["git", "worktree", "add", "-q", "-b", "br", str(wt)], cwd=repo, check=True)
+orig_find = workspace.find_workspace
+def fail_find(_cwd):
+    raise RuntimeError("workspace broken")
+workspace.find_workspace = fail_find
+try:
+    out = ss.main({"cwd": str(wt)})
+finally:
+    workspace.find_workspace = orig_find
+ctx = out["hookSpecificOutput"]["additionalContext"]
+assert "The 100x-engineer plugin is installed" in ctx
+assert "Chat answers:" in ctx and "Choosing how to build:" in ctx
+PY
+
 echo "== registration"
 python3 - "$ROOT/hooks/hooks.json" <<'PY' && ok "facts_hook.py on UserPromptSubmit, timeout 5" || bad "facts_hook.py registration"
 import json, sys

@@ -82,6 +82,15 @@ import importlib.util, sys, time
 spec = importlib.util.spec_from_file_location("pc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 t = time.time(); m.asks("fix the header" + " " * 19000 + "x"); sys.exit(0 if time.time() - t < 0.5 else 1)
 PY
+python3 - "$HOOK" <<'PY' && ok "12KB unclosed '<a ' (and '<a>', '<aaa...') completes in <50ms" || bad "tag stripping is slow"
+import importlib.util, sys, time
+spec = importlib.util.spec_from_file_location("pc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+for payload in ("<a " * 4000, "<a>" * 4000, "<" + "a" * 12000):
+    t = time.perf_counter()
+    m.asks(payload)
+    assert (time.perf_counter() - t) * 1000 < 50, f"too slow on {payload[:6]!r}"
+assert m._strip_tags('before <system-reminder id="1">Also share the query?</system-reminder> after') == "before  after"
+PY
 THREE="Fix the header. Also share the query. And also run the tests."
 adds yes "three asks, the later two led by also -> note" "$THREE"
 out="$(send "$THREE")"

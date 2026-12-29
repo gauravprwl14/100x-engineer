@@ -69,6 +69,14 @@ def replies_to_recommendation(payload, prompt, pushback):
         return False
 
 
+def _has_any_store(store_dir):
+    try:
+        with os.scandir(store_dir) as entries:
+            return any(e.name.endswith(".json") and e.is_file() for e in entries)
+    except OSError:
+        return False
+
+
 def main(payload):
     if os.environ.get("HUNDREDX_FACTS", "").strip().lower() == "off":
         return None
@@ -78,13 +86,17 @@ def main(payload):
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
     import facts, pushback
+    is_pushback = pushback.classify(prompt) == "pushback"
+    has_stores = _has_any_store(facts.store_dir())
+    if not has_stores and not is_pushback:
+        return None
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else os.getcwd()
     found = facts.project_key(cwd)
     if not found:
         return None
     key, project = found
     context, notices = [], []
-    if facts.store_path(key).exists():
+    if has_stores and facts.store_path(key).exists():
         facts.maybe_sweep(key, project)
         live = facts.active(facts.load(key, project))
         if live:
@@ -95,7 +107,7 @@ def main(payload):
                 announced = facts.mark_used(key, project, {f["id"] for f in chosen}) or []
                 notices = [ANNOUNCE.format(id=f["id"], source=f.get("source"), text=f["text"])
                            for f in announced]
-    if replies_to_recommendation(payload, prompt, pushback):
+    if is_pushback and replies_to_recommendation(payload, prompt, pushback):
         context.append(CAPTURE)
     out = {}
     if context:
