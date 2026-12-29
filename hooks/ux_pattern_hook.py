@@ -32,7 +32,11 @@ SURFACE_RX = re.compile(
     r"filter|filters|facet|facets|tag\s+filter|tags|chip|chips|combobox|dropdown|modal|"
     r"drawer|card|cards|grid|feed|library|studio|carousel|thumbnail|thumbnails|layout|"
     r"checkout|onboarding|settings\s+page|form|wizard|stepper|button|buttons|picker|"
-    r"mockup|mock|preview|agentic|orchestrator|showrunner|workspace|canvas|artifact)\b",
+    r"mockup|mock|preview|agentic|orchestrator|showrunner|workspace|canvas|artifact|"
+    r"data\s+tables?|table\s+views?|bulk\s+actions?|empty\s+states?|bottom\s+sheets?|"
+    r"bottom\s+nav|pull\s+to\s+refresh|side\s+panels?|chrome\s+extensions?|"
+    r"browser\s+extensions?|content\s+scripts?|shadow\s+dom|"
+    r"(?:ui|page|dom|extension)\s+overlays?)\b",
     re.I,
 )
 # Skip pure git/PR/merge/review/status prompts even if a branch name contains a UI word.
