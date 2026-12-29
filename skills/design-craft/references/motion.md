@@ -22,8 +22,14 @@
   - Anchor popovers, dropdowns, menus, and tooltips to their trigger with `transform-origin: var(--transform-origin)` (modals stay centered) (`emilkowalski/skills@cdc447a:skills/animate/SKILL.md`).
   - Pressable feedback is `:active { transform: scale(0.97) }`; exit along the exact axis of entry; prefer CSS transitions + `@starting-style` over `@keyframes` for rapidly-triggered UI (toasts, toggles); mask stubborn crossfades with subtle `filter: blur(2px)` (`<20px`) (`emilkowalski/skills@cdc447a:skills/emil-design-eng/SKILL.md`).
 
-### Duration Budgets & Choreography
-- **Product UI cap: stay under 300ms:**
+### Duration Budgets & Choreography (Two Explicit Lanes)
+Split motion decisions by **surface lane** — never apply showcase durations to 100+/day
+product controls, and never confuse purposeful compositor-only showcase choreography with
+AI bounce/pulse slop (`emilkowalski/skills@cdc447a:skills/animate/SKILL.md`; `SOURCE: original`).
+
+#### Lane A — Utility / Operate UI (Product, Dashboards, Forms)
+- **Strict cap: stay under `300ms`**, zero bounce, and aggressive subtraction on 100+/day
+  interactions (all Emil Kowalski rules below remain unchanged):
 
 | Surface / Interaction | Duration Budget | Notes | Citation |
 |---|---|---|---|
@@ -35,6 +41,24 @@
 
 - **Asymmetric timing:** Slow and `linear` where the user decides (hold-to-confirm: `2s linear` via `clip-path: inset(0 100% 0 0)`), snappy `200ms ease-out` on cancel/release (`emilkowalski/skills@cdc447a:skills/emil-design-eng/SKILL.md`).
 - **Choreography discipline:** Enforce **one entrance per container** (never slide a panel AND stagger its children); make exits simultaneous and shorter; use `AnimatePresence mode="popLayout"` so exiting items vacate layout immediately; cap occasional group staggers at non-uniform shrinking `30–80ms` steps (`~300ms` total) without blocking interaction (`emilkowalski/skills@cdc447a:skills/choreograph/SKILL.md`).
+
+#### Lane B — Expressive / Showcase Choreography (Launch Pages, Interactive Portfolios, Explorers)
+- **Sanctioned `400–700ms` compositor-only choreography** using a signature deceleration curve
+  (`--ease-showcase: cubic-bezier(0.2, 0.9, 0.2, 1);`, zero overshoot/bounce) for low-frequency
+  spatial transitions (`SOURCE: original`; `skills/design-craft/references/interactive-craft.md`):
+
+| Showcase Move | Budget & Curve | Guardrails (mandatory) |
+|---|---|---|
+| Circular `clip-path` bento menu wipe | `450–600ms` `cubic-bezier(0.2, 0.9, 0.2, 1)` | Origin anchored to trigger; instant opacity fallback under reduced motion |
+| Masked display reveal | `500–700ms` `cubic-bezier(0.2, 0.9, 0.2, 1)` | `translateY(105%)` inside `overflow: clip`; never hide rest content without `.js` / `@starting-style` guard |
+| CSS `preserve-3d` physical tilt (book/box/tile) | `400–500ms` `cubic-bezier(0.2, 0.9, 0.2, 1)` | Gate hover with `@media (hover: hover) and (pointer: fine)`; mark `data-tactile="3d"` |
+| SVG `stroke-dashoffset` flow pulse | `600–1400ms` `linear` / `ease-out` | Signal active data flow in schematic `data-diagram` only; never decorative pulsing dots |
+| Ambient shader / Canvas2D backdrop | Continuous (`<=30–60fps`, paused offscreen) | Instant CSS poster first (`<1.2s` LCP), explicit Play/Pause (`❚❚`) control, static poster under `prefers-reduced-motion: reduce` |
+
+- **Non-negotiable Lane B floor:** Every ambient loop MUST expose an explicit Play/Pause control,
+  and every Lane B transition MUST collapse to an instant-static fallback (zero translation,
+  zero 3D tilt, static poster) under `@media (prefers-reduced-motion: reduce)`. Never leak Lane B
+  durations into Lane A controls (`⌘K` palettes, tabs, buttons, form inputs stay `<300ms` or `0ms`).
 
 ### Compositor-Only Performance (16.7ms @ 60Hz / 8ms @ 120Hz)
 - **Animate `transform` and `opacity` only** (sanctioned exceptions: `clip-path`, measured accordion `height`, and an out-of-flow childless pill's `width` to preserve corner radius). Ban `transition: all`, layout properties (`width`/`height`/`margin`/`padding`/`top`/`left`), animated `box-shadow` (use `filter: drop-shadow()` or crossfade a static layer), animated `BlurView` intensity, and Android `elevation` (`emilkowalski/skills@cdc447a:skills/animation-performance/SKILL.md`; `emilkowalski/skills@cdc447a:skills/animate-expo/SKILL.md`).
