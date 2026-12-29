@@ -10,13 +10,14 @@ It never loops: when Claude Code reports stop_hook_active (this hook already blo
 and the agent is stopping again), it lets the stop through. It fails open on any
 internal error, because a Stop hook that crashes would wedge every session.
 """
-import json, os, pathlib, sys
+import hashlib, json, os, pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+EMPTY_FP = hashlib.sha256(b"").hexdigest()
 
 
 def main():
-    from verify_fingerprint import EXCLUDE, _git, repo_root, snapshot
+    from _verify_fingerprint import repo_root, snapshot, tree_fingerprint
     from receipts import GateError, evaluate, load_key, load_policy, rerun_hint
 
     try:
@@ -38,26 +39,31 @@ def main():
     if policy is None or policy["mode"] != "block":
         return {}
 
-    status = _git(["status", "--porcelain", "-z", "--untracked-files=all"], root) or ""
-    changed = [rec[3:] for rec in status.split("\0") if len(rec) > 3]
-    if not [p for p in changed if p not in EXCLUDE]:
-        return {}                # nothing uncommitted: nothing left unverified
-
     snap = snapshot(root)
     if not snap:
         return {}
+    if not snap["unstaged"] and not snap["untracked"]:
+        head_fp = tree_fingerprint(root, (), "HEAD")
+        if (head_fp is not None and head_fp == snap["fingerprint"]) \
+                or (head_fp is None and snap["fingerprint"] == EMPTY_FP):
+            return {}            # nothing uncommitted: nothing left unverified
     try:
         key = load_key()
         result = evaluate(root, policy, snap["fingerprint"], key)
     except GateError:
-        result = {"fresh": {}, "missing": sorted(policy["required"])}
+        result = {"fresh": {}, "missing": sorted(policy["required"]), "problems": []}
     required = sorted(policy["required"])
     stale = (not result["fresh"]) or any(l not in result["fresh"] for l in required)
-    if not stale:
+    problems = result.get("problems") or []
+    if not (stale or problems):
         return {}
+    if problems:
+        details = "\n".join(f"- {p}" for p in problems)
+        lead = f"Verification did not pass for the current content:\n{details}\n"
+    else:
+        lead = "Files changed since the last verification, so the work is not proven. "
     return {"decision": "block",
-            "reason": "Files changed since the last verification, so the work is not "
-                      "proven. Run the required checks against the current content:\n"
+            "reason": f"{lead}Run the required checks against the current content:\n"
                       f"{rerun_hint(policy)}\n"
                       "If they cannot be run, tell the user what was not verified and "
                       "why instead of reporting the work as done."}

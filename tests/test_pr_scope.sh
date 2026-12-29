@@ -76,6 +76,39 @@ for d in api web worker infra; do commit "$d/x.txt" y; done
 expect 1 "diff across more than 3 unrelated areas warned" "\[wide-diff\].*api, app, infra, web, worker" - \
   --base main --strict
 
+echo "--- batched sibling scan (unrelated & stacked branches)"
+new_repo
+for i in 1 2 3 4 5 6 7 8; do
+  git checkout -qb "old/$i" main
+  commit "app/tagging/model.rb" "old-$i"
+done
+git checkout -q main; commit README.md "advance-main"
+git checkout -qb feat/sib main; commit app/tagging/model.rb "sib"
+git checkout -qb feat/cur main; commit app/reactions/model.rb "cur"; commit app/tagging/model.rb "leak"
+git checkout -qb feat/child feat/cur; commit app/reactions/model.rb "child"
+git checkout -q feat/cur
+expect 1 "batched scan skips old/child branches and flags real sibling" \
+  "app/tagging/model.rb: \[sibling-overlap\].*feat/sib" "old/\|feat/child" \
+  --base main --strict
+python3 - "$ROOT" "$TMP/r" <<'PY' && ok "batched scan avoids N+1 git calls for unrelated branches" || bad "too many git calls in batched scan"
+import os, subprocess, sys
+sys.path.insert(0, os.path.join(sys.argv[1], "scripts"))
+import pr_scope
+orig, calls = subprocess.run, 0
+def counted(cmd, *a, **kw):
+    global calls
+    if isinstance(cmd, (list, tuple)) and cmd and os.path.basename(str(cmd[0])) == "git":
+        calls += 1
+    return orig(cmd, *a, **kw)
+subprocess.run = counted
+try:
+    r = pr_scope.analyse(sys.argv[2], "main")
+finally:
+    subprocess.run = orig
+assert any(f["rule"] == "sibling-overlap" and "feat/sib" in f["message"] for f in r["findings"]), r
+assert calls <= 12, f"expected <= 12 git calls, got {calls}"
+PY
+
 echo "--- base resolution"
 new_repo; git checkout -qb feat/x; commit app/reactions/model.rb z
 expect 0 "default base falls back to main" "vs merge-base with main" -

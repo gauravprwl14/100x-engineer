@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run a verification command and write a signed, content-bound receipt."""
-import datetime, hashlib, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
+import contextlib, datetime, hashlib, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "hooks"))
-from verify_fingerprint import _git, fingerprint, repo_root
+from _verify_fingerprint import _git, fingerprint, repo_root
 from receipts import (POLICY, RECEIPT_VERSION, GateError, legacy_note, load_key,
                       load_policy, read_receipt, receipt_path, sign, signature_ok)
 from _paths import safe_write_text, show
@@ -166,19 +166,60 @@ def _check_receipt_path(root):
         raise Refusal(str(e))
 
 
+def _ensure_receipt_dir(root):
+    path = _check_receipt_path(root)
+    try:
+        os.mkdir(path.parent, 0o700)
+    except FileExistsError:
+        pass
+    except OSError as e:
+        raise Refusal(f"cannot create {path.parent} ({e})")
+    return _check_receipt_path(root)    # again: nothing may have swapped in a link
+
+
+@contextlib.contextmanager
+def _receipt_lock(root):
+    """Serialize concurrent read-merge-write updates so parallel checks do not
+    overwrite each other's entries in verification-receipt.json."""
+    path = _ensure_receipt_dir(root)
+    lock_path = path.parent / ".verification-receipt.lock"
+    fd = None
+    locked = False
+    try:
+        import fcntl
+        fd = os.open(lock_path,
+                     os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        locked = True
+    except (ImportError, OSError):
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            fd = None
+    try:
+        yield
+    finally:
+        if fd is not None:
+            if locked:
+                try:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except (ImportError, OSError):
+                    pass
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
 def _write_receipt(root, text):
     """Write through _paths.safe_write_text, contained in the resolved git directory
     rather than the worktree: a linked worktree's git directory is
     <main>/.git/worktrees/<name>/, outside the worktree it belongs to."""
-    path = _check_receipt_path(root)
-    gitdir = path.parent.parent
-    try:
-        if not path.parent.is_dir():
-            os.mkdir(path.parent, 0o700)
-    except OSError as e:
-        raise Refusal(f"cannot create {path.parent} ({e})")
-    path = _check_receipt_path(root)    # again: nothing may have swapped in a link
-    return safe_write_text(path, text, gitdir, origin="verified")
+    path = _ensure_receipt_dir(root)
+    return safe_write_text(path, text, path.parent.parent, origin="verified")
 
 
 def _display_path(path):
@@ -527,16 +568,6 @@ def main(argv):
         print(f"verified: tree changed during '{name}' -- receipt bound to post-run state",
               file=sys.stderr)
 
-    try:
-        existing = read_receipt(root) or {}
-    except GateError:
-        existing = {}                   # replaced below; nothing in it is carried
-    old = existing.get("checks")
-    # Carry forward only entries this key signed for this exact content; a stale or
-    # foreign entry would otherwise ride along under a fresh signature's file.
-    checks = {k: v for k, v in (old or {}).items()
-              if isinstance(v, dict) and v.get("fingerprint") == after
-              and signature_ok(key, k, v)}
     entry = {
         "argv": list(cmd), "command": shlex.join(cmd), "exit_code": rc,
         "fingerprint": after, "duration_s": dur, "exe": _display_path(exe_real),
@@ -544,10 +575,21 @@ def main(argv):
         "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }
     entry["sig"] = sign(key, name, entry)
-    checks[name] = entry
     try:                                # re-checked: the check itself may have planted a link
-        path = _write_receipt(root, json.dumps({"version": RECEIPT_VERSION,
-                                                "checks": checks}, indent=2) + "\n")
+        with _receipt_lock(root):
+            try:
+                existing = read_receipt(root) or {}
+            except GateError:
+                existing = {}           # replaced below; nothing in it is carried
+            old = existing.get("checks")
+            # Carry forward only entries this key signed for this exact content; a stale or
+            # foreign entry would otherwise ride along under a fresh signature's file.
+            checks = {k: v for k, v in (old or {}).items()
+                      if isinstance(v, dict) and v.get("fingerprint") == after
+                      and signature_ok(key, k, v)}
+            checks[name] = entry
+            path = _write_receipt(root, json.dumps({"version": RECEIPT_VERSION,
+                                                    "checks": checks}, indent=2) + "\n")
     except Refusal as e:
         print(f"verified: refusing to record `{name}`: {e}", file=sys.stderr)
         return 2

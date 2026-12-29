@@ -2188,15 +2188,19 @@ def collect_snippets(doc, repo, rev_flag=None):
         return {}
     sha = subject_of(doc).get("sha")
     default_rev = (sha if isinstance(sha, str) and SHA_RX.match(sha) else None) or rev_flag or "HEAD"
-    out, files = {}, {}
+    out, files, revs = {}, {}, {}
     for eid, e in obj(doc.get("evidence")).items():
         m = AT_RX.match(e["at"]) if isinstance(e, dict) and isinstance(e.get("at"), str) else None
         if not m:
             continue
-        rc, full, _ = git(repo, "rev-parse", "--verify", "--quiet", (m.group("rev") or default_rev) + "^{commit}")
-        if rc != 0:
+        rev = m.group("rev") or default_rev
+        if rev not in revs:
+            rc, full, _ = git(repo, "rev-parse", "--verify", "--quiet", rev + "^{commit}")
+            revs[rev] = full.strip() if rc == 0 else None
+        full = revs[rev]
+        if not full:
             continue
-        full, path, line = full.strip(), m.group("path"), int(m.group("line"))
+        path, line = m.group("path"), int(m.group("line"))
         if (full, path) not in files:
             rc, text, _ = git(repo, "show", f"{full}:{path}")
             files[(full, path)] = text.splitlines() if rc == 0 else None

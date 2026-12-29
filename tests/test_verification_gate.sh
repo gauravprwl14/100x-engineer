@@ -9,7 +9,7 @@ unset VERIFY_SKIP PYTEST_ADDOPTS PYTEST_PLUGINS NODE_OPTIONS GOFLAGS LD_PRELOAD 
 HOOK="$ROOT/hooks/require_verification.py"
 VERIFIED="$ROOT/scripts/verified.py"
 R="$TMP/repo"; OTHER="$TMP/elsewhere"; mkdir -p "$R/.claude" "$OTHER"
-cd "$R"
+cd "$R" || exit 1
 git init -q; git config user.email t@t; git config user.name t
 git symbolic-ref HEAD refs/heads/main     # independent of init.defaultBranch
 echo 'print("ok")' > pass_test.py
@@ -745,6 +745,33 @@ newrepo odd7; printf '{"scripts":{"test":"jest"}}\n' > "$NEW/package.json"; prin
 out="$(vinit "$NEW" --yes)"; rc=$?
 [ "$rc" -eq 2 ] && ! printf '%s' "$out" | grep -q Traceback && ok "init: --yes with .claude as a file fails cleanly" \
   || bad "init: --yes with .claude as a file (rc=$rc, got: $out)"
+
+echo "--- concurrent verified runs preserve all check entries"
+CONC="$TMP/concurrent"; mkdir -p "$CONC/.claude"
+(cd "$CONC" && git init -q && git config user.email t@t && git config user.name t \
+  && echo 'print("ok")' > pass_test.py \
+  && printf '{"required_checks": {"c1": "python3 pass_test.py", "c2": "python3 pass_test.py"}}\n' > .claude/verification-policy.json \
+  && git add -A && git commit -qm init)
+pids=()
+for n in c1 c2 c3 c4 c5 c6; do
+  (cd "$CONC" && python3 "$VERIFIED" --name "$n" -- python3 pass_test.py >/dev/null 2>&1) &
+  pids+=($!)
+done
+conc_rc=0
+for pid in "${pids[@]}"; do wait "$pid" || conc_rc=1; done
+[ "$conc_rc" -eq 0 ] && ok "concurrent verified runs all exit 0" || bad "concurrent verified runs all exit 0"
+python3 - "$CONC/.git/100x/verification-receipt.json" <<'PY' \
+  && ok "concurrent verified runs preserve every check entry without lost updates" \
+  || bad "concurrent verified runs preserve every check entry without lost updates"
+import json, sys
+checks = json.load(open(sys.argv[1]))["checks"]
+want = {"c1", "c2", "c3", "c4", "c5", "c6"}
+assert set(checks) == want, (sorted(checks), sorted(want))
+PY
+expect message "gate passes after concurrent required checks" "$C" "$CONC" "PASSED"
+[ -z "$(cd "$CONC" && git status --porcelain --untracked-files=all)" ] \
+  && ok "concurrent lock file stays outside the worktree" \
+  || bad "concurrent lock file stays outside the worktree"
 
 echo "--- fail open"
 printf 'not json at all' | python3 "$HOOK" >/dev/null 2>&1 && ok "malformed hook input exits 0" \

@@ -59,6 +59,21 @@ START, END = "<!-- recheck-prompt:start -->", "<!-- recheck-prompt:end -->"
 COMMAND = re.compile(r"/(?:100x:)?recheck\b", re.I)
 PROMPT_MARK = re.compile(r"assume this answer still has at least one mistake", re.I)
 DONE_LINE = re.compile(r"^[\s>*_`]*Re-check:", re.M)
+# Delegation signals shared with closing_report.py: a delegated or task-woken turn requires
+# a 4-section closing report (ADR-0012), so the <100-word trim demand must not contradict it.
+DELEGATE_TOOLS = {"Agent", "Task", "Workflow"}
+DELEGATE_SUFFIX = "delegate_task"
+RESEARCH_AGENTS = {"Explore", "Plan", "claude-code-guide", "web-fetch"}
+SUBAGENT_TOOLS = {"Agent", "Task"}
+NOTIFICATION = re.compile(r"<task-notification\b")
+
+
+def _delegates(block):
+    name = str(block.get("name") or "")
+    if name in SUBAGENT_TOOLS:
+        inp = block.get("input")
+        return not (isinstance(inp, dict) and inp.get("subagent_type") in RESEARCH_AGENTS)
+    return name in DELEGATE_TOOLS or name.endswith(DELEGATE_SUFFIX)
 
 
 def subagent_setting(value):
@@ -141,12 +156,8 @@ def blocks(entry):
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
-def current_turn(path, keep):
-    """Entries after the last real user prompt (oldest first), and whether it asked to re-check.
-
-    A real prompt is a user entry that carries no tool_result and is not isMeta (skill
-    bodies, command caveats); those belong to the turn they appear in.
-    """
+def _current_turn_with_prompt(path, keep):
+    """(turn entries oldest-first, asked to re-check?, woken by task-notification?)."""
     turn, asked = [], False
     for e in tail_entries(path, keep):
         if e.get("type") == "user":
@@ -154,9 +165,19 @@ def current_turn(path, keep):
             text = "\n".join(b.get("text") or "" for b in bs if b.get("type") == "text")
             asked = asked or bool(PROMPT_MARK.search(text))
             if not e.get("isMeta") and not any(b.get("type") == "tool_result" for b in bs):
-                return list(reversed(turn)), asked or bool(COMMAND.search(text))
+                return list(reversed(turn)), asked or bool(COMMAND.search(text)), bool(NOTIFICATION.search(text))
         turn.append(e)
-    return list(reversed(turn)), asked
+    return list(reversed(turn)), asked, False
+
+
+def current_turn(path, keep):
+    """Entries after the last real user prompt (oldest first), and whether it asked to re-check.
+
+    A real prompt is a user entry that carries no tool_result and is not isMeta (skill
+    bodies, command caveats); those belong to the turn they appear in.
+    """
+    turn, asked, _ = _current_turn_with_prompt(path, keep)
+    return turn, asked
 
 
 def scan(turn):
@@ -267,7 +288,7 @@ def main():
         path, keep = main_transcript(payload)
     if path is None:
         return {}
-    turn, asked = current_turn(path, keep)
+    turn, asked, woken = _current_turn_with_prompt(path, keep)
     edited, final, ran = scan(turn)
     # The transcript is written asynchronously and can lag the turn's last message; the
     # host passes that message directly, so it decides the length and Re-check: tests.
@@ -284,8 +305,14 @@ def main():
         guide = pathlib.Path(__file__).resolve().parent.parent / "docs" / "WRITING.md"
         parts.append(f"Writing check on your answer ({guide}): fix what is right, "
                      "ignore what is wrong.\n" + "\n".join(found))
+    closing_report_turn = (
+        os.environ.get("HUNDREDX_CLOSING_REPORT", "").strip().lower() != "off"
+        and (woken or any(_delegates(b) for e in turn if e.get("type") == "assistant"
+                          for b in blocks(e) if b.get("type") == "tool_use"))
+    )
     n = len(final.split())
-    if wanted and parts[0] and n > LONG_REPLY_WORDS and payload.get("hook_event_name") != "SubagentStop":
+    if wanted and parts[0] and n > LONG_REPLY_WORDS and not closing_report_turn \
+            and payload.get("hook_event_name") != "SubagentStop":
         parts.append(f"That answer ran {n} words. Cut the final one to under 100 words (140 for several "
                      "questions, 180 for a requested explanation): keep only the result, what the user "
                      "must do or decide, and one short line on what was not checked.")

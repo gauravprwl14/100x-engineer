@@ -8,7 +8,7 @@ export HUNDREDX_KEY_FILE="$TMP/key/receipt.key"
 STOP="$ROOT/hooks/stop_gate.py"
 SESSION="$ROOT/hooks/session_start.py"
 R="$TMP/repo"; OTHER="$TMP/elsewhere"; mkdir -p "$R/.claude" "$OTHER"
-cd "$R"
+cd "$R" || exit 1
 git init -q; git config user.email t@t; git config user.name t
 echo 'print("ok")' > pass_test.py
 echo 'x = 1' > app.py
@@ -59,6 +59,24 @@ expect none  "linked worktree: verified in its own git dir, allowed" "$W"
 echo legacy > .claude/verification-receipt.json
 expect block "a legacy .claude receipt is content, not a receipt"
 rm .claude/verification-receipt.json
+echo 'import sys; sys.exit(1)' > pass_test.py
+fresh
+expect block "failing check (exit_code != 0) blocks stop"
+fail_reason="$(python3 -c 'import json; print(json.dumps({"cwd":"'"$R"'","stop_hook_active":False}))' | python3 "$STOP")"
+printf '%s' "$fail_reason" | grep -q 'FAILED' && ok "failing check reason surfaces FAILED" \
+  || bad "failing check reason surfaces FAILED"
+echo 'print("ok")' > pass_test.py
+fresh
+expect none  "passing check after fix allows stop"
+printf '{"required_checks": {"test": "python3 pass_test.py"}, "max_age_minutes": 0.01}\n' > .claude/verification-policy.json
+git commit -qam "policy: short max_age"
+echo 'x = 5' > app.py
+fresh
+sleep 1
+expect block "expired check (older than max_age_minutes) blocks stop"
+exp_reason="$(python3 -c 'import json; print(json.dumps({"cwd":"'"$R"'","stop_hook_active":False}))' | python3 "$STOP")"
+printf '%s' "$exp_reason" | grep -q 'older than' && ok "expired check reason surfaces age problem" \
+  || bad "expired check reason surfaces age problem"
 printf '{"mode": "off"}\n' > .claude/verification-policy.json; git commit -qam off
 echo 'x = 4' > app.py
 expect none  "mode off: never blocks"

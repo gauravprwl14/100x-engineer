@@ -12,7 +12,7 @@ not more code here.
 """
 import datetime, hashlib, hmac, json, os, pathlib, secrets, shlex, stat, sys
 
-from verify_fingerprint import _git
+from _verify_fingerprint import _git
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 from _paths import user_path  # noqa: E402
 
