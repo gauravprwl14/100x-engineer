@@ -19,6 +19,11 @@ Pick components by **user job and data shape**, never by visual habit (`research
 | `accordion` | `2` | Optional FAQ objections or expandable service indexes where visitors scan titles first | Core value proposition every visitor must read | `4–8 × {title, body}` | `small-js` |
 | `stat-counters` | `2` | 3–4 sourced operational figures inside hairline cells or mini bar-sparklines (`5h 18m`, `40 sec`) | Unsourced/fabricated counts; never animate count-up on load on product UI | `3–4 × {value, unit, caption, source}` | `css` |
 | `tree-view` + `command-palette` | `1` | Developer docs & dense apps (`⌘K` + collapsible nav tree + `Copy page` + `llms.txt` + `69ch` prose + right TOC) | Marketing sites with `<8` pages | `{sections[], searchIndex[], headings[]}` | `small-js` |
+| `systems-composer` *(original)* | `—` | Interactive playgrounds/docs where clicking isometric/schematic nodes swaps stack parts and emits real output (`references/interactive-craft.md`) | Brochure pages with no real configurable artifact | `{slots[], options[], selectedMap, outputCode}` | `med-js` |
+| `tactile-3d-shelf` *(original)* | `—` | Curated libraries, toolkits, or books rendered as `preserve-3d` spines/boxes (`data-tactile="3d"`) with live "Light up" search | Dense tabular specs needing multi-column sorting | `N × {id, title, spineColor, tags[], detail}` | `css+js` |
+| `lens-picker-quiz` *(original)* | `—` | Multi-audience explorers where 2–3 constraint questions filter one shared dataset into a tailored path | Single-persona pages with one obvious CTA | `{questions[2–3], rules[], matchedIds[]}` | `small-js` |
+| `constellation-graph` *(original)* | `—` | Relationship maps showing dependencies/clusters as interactive `data-diagram` SVG nodes with keyboard + list fallback | Linear 3-step flows better served by an open node rail | `{nodes[], edges[], activeNodeId}` | `med-js` |
+| `floating-dock-bento` *(original)* | `—` | Long spatial portfolios/explorers pairing a `.inv`-inverting bottom pill dock (`↑`, lenses, `Ctrl K`) with a circular `clip-path` visual bento overlay | Dense SaaS apps already using a persistent left sidebar | `{sections[], activeId, progressPct, previews[]}` | `small-js` |
 
 **Standout outliers (`n=1`) worth adapting at principle level:**
 - **Playable product-as-hero:** Interactive mix-and-match garment configurator (`scoop`), draggable 8-course tasting turntable (`palazzo`), or live chaos→order SVG routing diagram (`metrivo-untangle`) — turns the hero into a 2-second demonstration.
@@ -37,6 +42,7 @@ Map every section to the visitor's silent question before writing markup (`resea
 | **E-commerce / Hospitality** (`n=3`) | `hero (configurator, turntable, or craft split)` → `category/flavour picker` → `new-in rail` → `editorial campaign` → `shop-the-look bundles` | Put real price (`€145` / `€610`) and direct conversion (`Add the look` / `Book a table`) in the first viewport. |
 | **Clinic / Local Service** (`n=1`) | `left-scrim clinical photo hero` → `treatment catalog` → `contrast benefits band` → `clinician portraits` → `reviews/FAQ` | Put a clickable phone number in the nav and pair standard booking with an urgent/emergency CTA above the fold. |
 | **Docs / Editorial Blog** (`n=2`) | **Docs:** `⌘K + llms.txt bar` → `left tree + 69ch prose + right TOC`. **Blog:** `split masthead + inline Subscribe` → `full-bleed lead + 3-up strip` → `2-col feed + topic/spotlight rail`. | Optimize for `<500ms` LCP (`docly` `296ms`), clear reading measure (`45–69ch`), and zero scroll-blocking motion. |
+| **Multi-Lens Interactive Explorer / Spatial Portfolio** *(SOURCE: original)* | `poster-first hero + primary lens switcher` → `guided path or lens-picker quiz` → `tactile 3D shelf ("Light up" filter)` → `systems composer / constellation graph` → `floating bottom dock + circular clip-path bento menu` | Render an instant static poster (`<1.2s` LCP), sync all lenses to one dataset, guarantee `scroll-padding-top` clearance above `<h2>`, and ship Pause (`❚❚`) + reduced-motion fallbacks (`references/interactive-craft.md`). |
 
 ## 3. Non-Slop Gradient & Photo-Scrim Recipes
 
@@ -64,7 +70,7 @@ In the 20-template audit, **0/20** used purple/indigo AI gradients; **11/18** me
 
 Before writing screens on a greenfield site or redesign, lock a **1-page decision sheet** (`SOURCE: original`, validated in `research/38-findings-anti-slop-design-corpus.md`):
 
-1. **Parse the brief (`<=6` lines):** audience, primary visitor job (`buy | book | try | subscribe | hire | read`), tone (`1–5`), real content/assets on hand, hard constraints.
+1. **Parse the brief (`<=6` lines):** the `100x design_taste brief new <file>` brief (user, frequency, one job, worst mistake, data extremes, success signal, references) is this step; add the tone (`1–5`), real content/assets on hand and hard constraints it does not hold. On a landing page, the job is the primary visitor job (`buy | book | try | subscribe | hire | read`).
 2. **Lock 8 explicit decisions:** `Theme DNA` (`100x design_theme deal`) · `Scrim/Gradient recipe` · `Type pairing` · `Journey blueprint` · `Components + data shapes` · `Motion budget + subtraction rules` · `Imagery/icon family` · `Copy fact sheet`.
 3. **Pass all 3 originality checks:**
    - **Max-1-system rule:** Borrow at most **one** major system (palette, type pairing, or layout rhythm) from any single reference; combine from independent sources.

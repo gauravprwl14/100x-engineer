@@ -17,6 +17,7 @@ rounds, never a push.
 
 | what | where |
 |---|---|
+| Taste loop for UI work: `design_taste` checks a design brief, keeps a taste log of the owner's rejected designs in `DESIGN.md`, mines past sessions for corrections (`--mention`, `--loose`), and inventories duplicate or raw UI primitives; `ui-guardrail` and `design-craft` call it. A 24-run blind bench found no gain over placebo yet | `scripts/design_taste.py`, `skills/ui-guardrail/`, `research/41-findings-taste-loop-bench.md`, ADR-0028 |
 | Replay bench: 20 cases that recreate the failures a user corrected most often, run as real `claude -p` sessions against a copied, editable setup (rules, plugin, system prompt, model), with six cases held out and a cap on the weekly limit used | `bench/replay/` |
 | Session-start reply rules: a word budget, how to answer a status or final-choice question, explanations built on one worked example, no second ask for an approved step, and a look at neighbouring folders before proposing a new tool | `hooks/session_start.py` |
 | The automatic re-check no longer adds a `Re-check:` line (a typed `/100x:recheck` still does) and states the length of an answer over 120 words. In the replay bench it had been making answers longer, median 158 to 198 words. `retro`'s R2 now has few samples | `hooks/recheck_gate.py`, `skills/recheck/` |

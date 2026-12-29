@@ -386,12 +386,20 @@ for k, u in enumerate(units):
 with open("src/adv0.tsx", "a") as f:
     f.write('\nexport const Z = () => <img src="/z.png" />;\n')
 EOF
-start=$(python3 -c 'import time; print(time.time())')
-python3 "$AC" >$OUT/ac.out 2>&1; got=$?
-secs=$(python3 -c "import time; print(round(time.time() - $start, 2))")
-if python3 -c "import sys; sys.exit(0 if $secs < 5 else 1)"; then
-  PASS=$((PASS+1)); printf '  ok   %-64s\n' "7 x 200KB adversarial files scanned in ${secs}s (< 5s)"
-else FAIL=$((FAIL+1)); printf '  FAIL %-64s\n' "adversarial files took ${secs}s (>= 5s)"; fi
+# CPU seconds, not wall clock: a loaded machine stretches wall time several-fold, CPU time stays put.
+# The checker before its per-tag rescan was bounded (c1cd3f4^) ran over 86s of CPU on this input before being stopped.
+ADV_MAX_CPU_SECS=10
+read -r got secs < <(python3 - "$AC" "$OUT/ac.out" <<'PYEOF'
+import resource, subprocess, sys
+with open(sys.argv[2], "w") as out:
+    rc = subprocess.run(["python3", sys.argv[1]], stdout=out, stderr=subprocess.STDOUT).returncode
+u = resource.getrusage(resource.RUSAGE_CHILDREN)
+print(rc, round(u.ru_utime + u.ru_stime, 2))
+PYEOF
+)
+if python3 -c "import sys; sys.exit(0 if $secs < $ADV_MAX_CPU_SECS else 1)"; then
+  PASS=$((PASS+1)); printf '  ok   %-64s\n' "7 x 200KB adversarial files scanned in ${secs}s CPU (< ${ADV_MAX_CPU_SECS}s)"
+else FAIL=$((FAIL+1)); printf '  FAIL %-64s\n' "adversarial files took ${secs}s CPU (>= ${ADV_MAX_CPU_SECS}s)"; fi
 if [ "$got" -eq 0 ] || [ "$got" -eq 1 ]; then PASS=$((PASS+1)); printf '  ok   %-64s\n' "adversarial run completed with a verdict (exit $got)"
 else FAIL=$((FAIL+1)); printf '  FAIL %-64s\n' "adversarial run crashed (exit $got)"; sed 's/^/       /' $OUT/ac.out; fi
 has "src/adv0.tsx:2: "

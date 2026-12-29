@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cairn Protocol Manual — Multi-Lens Data Explorer</title>
+  <style>
+    :root {
+      /* Tinted OKLCH palette centralized in :root (zero hex sprawl outside) */
+      --seed-accent: #0f626a;
+      --seed-paper: #f6f8f8;
+      --seed-ink: #131c1e;
+
+      --color-accent: var(--seed-accent);
+      --color-bg: color-mix(in oklch, var(--seed-paper) 97%, var(--color-accent) 3%);
+      --color-surface-1: color-mix(in oklch, var(--seed-paper) 92%, var(--color-accent) 8%);
+      --color-surface-2: color-mix(in oklch, var(--seed-paper) 85%, var(--color-accent) 15%);
+      --color-deep: color-mix(in oklch, var(--seed-ink) 90%, var(--color-accent) 10%);
+      --color-ink: color-mix(in oklch, var(--seed-ink) 94%, var(--color-accent) 6%);
+      --color-ink-muted: color-mix(in oklch, var(--seed-ink) 74%, var(--seed-paper) 26%);
+      --color-on-accent: color-mix(in oklch, var(--seed-paper) 98%, var(--color-accent) 2%);
+      --color-on-deep: color-mix(in oklch, var(--seed-paper) 96%, var(--color-accent) 4%);
+      --color-border: color-mix(in oklch, var(--color-ink) 16%, transparent);
+
+      /* 3 intentional non-monoculture stacks */
+      --font-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+      --font-body: 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --wrap-max: 1200px;
+      --header-h: 68px;
+      --radius-sm: 4px;
+      --radius-md: 10px;
+      --radius-pill: 999px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-h) + 24px);
+      overflow-x: clip;
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      scrollbar-color: var(--color-ink-muted) var(--color-surface-1);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.58;
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      overflow-x: clip;
+      caret-color: var(--color-accent);
+      text-wrap: pretty;
+    }
+
+    ::selection {
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: var(--wrap-max);
+      margin-inline: auto;
+      padding-inline: clamp(16px, 3vw, 32px);
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 200;
+      padding: 10px 16px;
+      min-height: 40px;
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      font-weight: 600;
+      transform: translateY(-160%);
+      transition: transform 160ms var(--ease-out);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      min-height: var(--header-h);
+      background-color: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: var(--header-h);
+      flex-wrap: wrap;
+      padding-block: 8px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      color: var(--color-ink);
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-accent);
+      display: inline-block;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn,
+    .btn-accent,
+    .tab-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-surface-1);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms var(--ease-out);
+    }
+
+    .btn:hover,
+    .tab-btn:hover {
+      background-color: var(--color-surface-2);
+    }
+
+    .btn:active,
+    .btn-accent:active,
+    .tab-btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-accent {
+      background-color: var(--color-accent);
+      border-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .btn-accent:hover {
+      background-color: var(--color-deep);
+      border-color: var(--color-deep);
+    }
+
+    .btn[aria-pressed="true"],
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--color-deep);
+      border-color: var(--color-deep);
+      color: var(--color-on-deep);
+    }
+
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink-muted);
+    }
+
+    /* Compact Masthead + Live Progress above 1280x800 fold */
+    .masthead {
+      padding-block: clamp(28px, 4svh, 48px) 24px;
+      border-bottom: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+    }
+
+    .masthead-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+      gap: 24px;
+      align-items: end;
+    }
+
+    .masthead h1 {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: clamp(2.25rem, 4.4vw, 3.6rem);
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+
+    .masthead-sub {
+      margin: 0 0 18px;
+      max-width: 54ch;
+      color: var(--color-ink-muted);
+      font-size: 1.05rem;
+    }
+
+    .masthead-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .progress-panel {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-surface-1);
+      border: 1px solid var(--color-border);
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-pct {
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .progress-meta {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--color-ink-muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-surface-2);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--color-accent);
+      transform-origin: left center;
+      transition: width 220ms linear;
+    }
+
+    .progress-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.875rem;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Lens Switcher Bar */
+    .lens-bar {
+      padding-block: 16px;
+      background-color: var(--color-surface-1);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .lens-bar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lens-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Lens View Sections */
+    .lens-section {
+      padding-block: 28px 48px;
+      background-color: var(--color-bg);
+    }
+
+    .lens-section[hidden] {
+      display: none;
+    }
+
+    .view-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .view-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+      letter-spacing: -0.025em;
+    }
+
+    .view-sub {
+      margin: 4px 0 0;
+      color: var(--color-ink-muted);
+      font-size: 0.95rem;
+    }
+
+    /* View 1: Guided Track */
+    .track-filters {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .entry-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .entry-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 14px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .check-btn {
+      appearance: none;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-surface-1);
+      color: var(--color-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 120ms var(--ease-out);
+    }
+
+    .check-btn:hover {
+      background-color: var(--color-surface-2);
+    }
+
+    .check-btn:active {
+      transform: scale(0.95);
+    }
+
+    .check-btn[aria-checked="true"] {
+      background-color: var(--color-accent);
+      border-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .entry-main h3 {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      letter-spacing: -0.015em;
+    }
+
+    .entry-main p {
+      margin: 0 0 8px;
+      color: var(--color-ink-muted);
+      font-size: 0.94rem;
+    }
+
+    .entry-tags {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--color-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag-pill {
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-surface-1);
+      border: 1px solid var(--color-border);
+      color: var(--color-ink);
+    }
+
+    .entry-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* View 2: Tactile Index Shelf */
+    .shelf-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .search-input {
+      width: min(380px, 100%);
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+    }
+
+    .spine-strip {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 8px;
+      padding: 18px 14px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-surface-1);
+      border: 1px solid var(--color-border);
+      margin-bottom: 20px;
+    }
+
+    .shelf-spine {
+      appearance: none;
+      min-height: 210px;
+      padding: 10px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 200ms var(--ease-out), opacity 180ms ease, background-color 160ms ease;
+    }
+
+    .shelf-spine[data-done="true"] {
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+      border-color: var(--color-accent);
+    }
+
+    .shelf-spine:hover {
+      transform: translateY(-6px);
+    }
+
+    .shelf-spine[aria-pressed="true"] {
+      transform: translateY(-10px);
+      outline: 2px solid var(--color-ink);
+      outline-offset: 2px;
+    }
+
+    .shelf-spine.is-dimmed {
+      opacity: 0.28;
+    }
+
+    .shelf-code {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shelf-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 0.82rem;
+      font-weight: 600;
+      max-height: 132px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .shelf-flag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .detail-panel {
+      padding: 20px 24px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-surface-1);
+      border: 1px solid var(--color-border);
+    }
+
+    .detail-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .detail-top h3 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    .detail-cmd {
+      margin: 14px 0 0;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-deep);
+      color: var(--color-on-deep);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    /* View 3: Relationship Matrix */
+    .topic-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .matrix-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+    }
+
+    .matrix-table {
+      width: 100%;
+      min-width: 660px;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .matrix-table th,
+    .matrix-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--color-border);
+      text-align: left;
+    }
+
+    .matrix-table th {
+      background-color: var(--color-surface-1);
+      font-weight: 600;
+    }
+
+    .matrix-col-btn {
+      appearance: none;
+      border: 0;
+      background-color: transparent;
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    .matrix-col-btn[aria-pressed="true"] {
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .matrix-row.is-muted {
+      opacity: 0.35;
+    }
+
+    .matrix-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      min-height: 28px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      background-color: var(--color-surface-2);
+      color: var(--color-ink);
+    }
+
+    .matrix-mark.is-done {
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .matrix-link-btn {
+      appearance: none;
+      border: 0;
+      background-color: transparent;
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 4px 6px;
+      text-align: left;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    /* View 4: Instant Command Search Overlay (zero animation per motion.md) */
+    .cmd-dialog {
+      width: min(620px, calc(100% - 24px));
+      padding: 0;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink);
+    }
+
+    .cmd-dialog::backdrop {
+      background-color: color-mix(in oklch, var(--seed-ink) 64%, transparent);
+    }
+
+    .cmd-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .cmd-head .search-input {
+      width: 100%;
+    }
+
+    .cmd-list {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+
+    .cmd-item-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background-color: transparent;
+      color: var(--color-ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      font-family: var(--font-body);
+      font-size: 0.94rem;
+      cursor: pointer;
+    }
+
+    .cmd-item-btn:hover,
+    .cmd-item-btn[aria-selected="true"] {
+      background-color: var(--color-surface-1);
+    }
+
+    .cmd-meta {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--color-ink-muted);
+      white-space: nowrap;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding-block: 32px;
+      border-top: 1px solid var(--color-border);
+      background-color: var(--color-bg);
+      color: var(--color-ink-muted);
+      font-size: 0.9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .footer-inner a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      color: var(--color-ink);
+    }
+
+    @media (max-width: 900px) {
+      .masthead-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .spine-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .entry-row {
+        grid-template-columns: 40px minmax(0, 1fr);
+      }
+
+      .entry-actions {
+        grid-column: 2;
+      }
+
+      .spine-strip {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
+
+      .shelf-spine {
+        min-height: 48px;
+        flex-direction: row;
+        padding: 10px 14px;
+      }
+
+      .shelf-title {
+        writing-mode: horizontal-tb;
+        transform: none;
+        max-height: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+
+      .shelf-spine:hover,
+      .shelf-spine[aria-pressed="true"] {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Cairn Protocol Manual</span>
+      </a>
+
+      <nav class="header-nav" aria-label="Explorer utilities">
+        <button type="button" class="btn" id="saved-only-btn" aria-pressed="false">Saved only</button>
+        <button type="button" class="btn" id="open-search-btn">
+          <span>Search</span>
+          <span class="kbd-hint">Ctrl K</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="masthead" id="top">
+      <div class="wrap masthead-grid">
+        <div>
+          <h1>Cairn protocol field manual.</h1>
+          <p class="masthead-sub">
+            Twelve distributed-systems chapters rendered across four synchronized views sharing live completion and bookmark state.
+          </p>
+          <div class="masthead-actions">
+            <button type="button" class="btn-accent" id="jump-next-btn">Continue next chapter</button>
+            <button type="button" class="btn" id="reset-progress-btn">Reset progress</button>
+          </div>
+        </div>
+
+        <aside class="progress-panel" aria-label="Reading progress">
+          <div class="progress-row">
+            <span class="progress-pct" id="progress-pct">0%</span>
+            <span class="progress-meta" id="progress-fraction">0 / 12 completed</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar" aria-label="Manual completion percentage">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="progress-foot">
+            <span id="saved-count">0 saved bookmarks</span>
+            <span id="minutes-left">196 min remaining</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <div class="lens-bar">
+      <div class="wrap lens-bar-inner">
+        <div class="lens-tabs" role="tablist" aria-label="Data lenses">
+          <button type="button" class="tab-btn" role="tab" id="tab-track" aria-controls="panel-track" aria-selected="true" data-lens="track">
+            1. Guided Track
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tab-shelf" aria-controls="panel-shelf" aria-selected="false" data-lens="shelf">
+            2. Index Shelf
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tab-matrix" aria-controls="panel-matrix" aria-selected="false" data-lens="matrix">
+            3. Relationship Matrix
+          </button>
+        </div>
+        <button type="button" class="btn" id="lens-search-btn">4. Instant Search</button>
+      </div>
+    </div>
+
+    <!-- Lens 1: Guided Track -->
+    <section class="lens-section" id="panel-track" role="tabpanel" aria-labelledby="tab-track">
+      <div class="wrap">
+        <div class="view-head">
+          <div>
+            <h2>Guided reading track</h2>
+            <p class="view-sub">Check off chapters as you complete each verification exercise; all views update live.</p>
+          </div>
+        </div>
+
+        <div class="track-filters" role="group" aria-label="Filter by curriculum track">
+          <button type="button" class="btn" data-track-filter="all" aria-pressed="true">All tracks</button>
+          <button type="button" class="btn" data-track-filter="consensus" aria-pressed="false">Consensus</button>
+          <button type="button" class="btn" data-track-filter="storage" aria-pressed="false">Storage</button>
+          <button type="button" class="btn" data-track-filter="transport" aria-pressed="false">Transport</button>
+        </div>
+
+        <ol class="entry-list" id="track-list" aria-live="polite"></ol>
+      </div>
+    </section>
+
+    <!-- Lens 2: Tactile Index Shelf -->
+    <section class="lens-section" id="panel-shelf" role="tabpanel" aria-labelledby="tab-shelf" hidden>
+      <div class="wrap">
+        <div class="view-head">
+          <div>
+            <h2>Tactile index shelf</h2>
+            <p class="view-sub">Every chapter stands on one strip; completed chapters shift to accent ink.</p>
+          </div>
+        </div>
+
+        <div class="shelf-bar">
+          <label for="shelf-search">Highlight chapters</label>
+          <input
+            type="search"
+            id="shelf-search"
+            class="search-input"
+            placeholder="Filter by topic, code, or keyword..."
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="spine-strip" id="spine-strip" data-tactile="shelf" role="group" aria-label="Chapter spines"></div>
+
+        <article class="detail-panel" id="shelf-detail" aria-live="polite">
+          <div class="detail-top">
+            <div>
+              <h3 id="detail-title">Quorum Intersection Proofs</h3>
+              <p class="view-sub" id="detail-summary"></p>
+            </div>
+            <div class="entry-actions">
+              <button type="button" class="btn-accent" id="detail-complete-btn" aria-pressed="false">Mark complete</button>
+              <button type="button" class="btn" id="detail-save-btn" aria-pressed="false">Save bookmark</button>
+            </div>
+          </div>
+          <div class="entry-tags" id="detail-tags"></div>
+          <pre class="detail-cmd"><code id="detail-cmd"></code></pre>
+        </article>
+      </div>
+    </section>
+
+    <!-- Lens 3: Relationship Matrix -->
+    <section class="lens-section" id="panel-matrix" role="tabpanel" aria-labelledby="tab-matrix" hidden>
+      <div class="wrap">
+        <div class="view-head">
+          <div>
+            <h2>Topic relationship matrix</h2>
+            <p class="view-sub">Select a topic to highlight every cross-linked chapter across consensus, storage, and transport.</p>
+          </div>
+        </div>
+
+        <div class="topic-bar" id="topic-bar" role="group" aria-label="Highlight topic"></div>
+
+        <div class="matrix-scroll">
+          <table class="matrix-table" aria-label="Chapter to topic cross-reference matrix">
+            <thead>
+              <tr id="matrix-head-row">
+                <th scope="col">Chapter</th>
+                <th scope="col">Track</th>
+              </tr>
+            </thead>
+            <tbody id="matrix-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lens 4: Instant Search Overlay -->
+  <dialog class="cmd-dialog" id="cmd-search" aria-labelledby="cmd-title">
+    <div class="cmd-head">
+      <label id="cmd-title" for="cmd-input">Find</label>
+      <input
+        type="search"
+        id="cmd-input"
+        class="search-input"
+        placeholder="Search chapters, tracks, or topics..."
+        autocomplete="off"
+      >
+      <button type="button" class="btn" id="cmd-close-btn" aria-label="Close search overlay">Close</button>
+    </div>
+    <ul class="cmd-list" id="cmd-list" role="listbox" aria-label="Search results"></ul>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>Cairn Protocol Manual. Single JSON dataset powering four synchronized views.</span>
+      <a href="#top">Return to top</a>
+    </div>
+  </footer>
+
+  <!-- Single canonical structured JSON dataset -->
+  <script type="application/json" id="explorer-data">
+    {
+      "topics": ["Replication", "Durability", "Ordering", "Backpressure", "Recovery", "Observability"],
+      "entries": [
+        {
+          "id": "ch-01",
+          "code": "C-01",
+          "title": "Quorum Intersection Proofs",
+          "track": "consensus",
+          "trackLabel": "Consensus",
+          "durationMin": 14,
+          "topics": ["Replication", "Ordering"],
+          "summary": "Deriving read and write quorum sizes so every new leader observes the latest committed term.",
+          "verifyCmd": "cairn-lab verify --suite quorum-intersection --nodes 5"
+        },
+        {
+          "id": "ch-02",
+          "code": "C-02",
+          "title": "Leader Election Timeouts",
+          "track": "consensus",
+          "trackLabel": "Consensus",
+          "durationMin": 16,
+          "topics": ["Ordering", "Recovery", "Observability"],
+          "summary": "Tuning randomized election windows against network RTT variance to avoid split votes.",
+          "verifyCmd": "cairn-lab verify --suite split-vote-jitter --seed 42"
+        },
+        {
+          "id": "ch-03",
+          "code": "C-03",
+          "title": "Log Prefix Matching",
+          "track": "consensus",
+          "trackLabel": "Consensus",
+          "durationMin": 18,
+          "topics": ["Replication", "Ordering", "Recovery"],
+          "summary": "Fast backtracking on conflict term and index when a partitioned follower rejoins.",
+          "verifyCmd": "cairn-lab verify --suite conflict-backtrack --fault partition"
+        },
+        {
+          "id": "ch-04",
+          "code": "C-04",
+          "title": "Joint Consensus Reconfiguration",
+          "track": "consensus",
+          "trackLabel": "Consensus",
+          "durationMin": 20,
+          "topics": ["Replication", "Recovery"],
+          "summary": "Adding and retiring voters safely without opening a two-leader quorum window.",
+          "verifyCmd": "cairn-lab verify --suite membership-swap --voters 3,5"
+        },
+        {
+          "id": "ch-05",
+          "code": "S-01",
+          "title": "Segmented Write-Ahead Logs",
+          "track": "storage",
+          "trackLabel": "Storage",
+          "durationMin": 15,
+          "topics": ["Durability", "Recovery"],
+          "summary": "CRC32C framed append segments, fsync batching, and truncated tail detection on boot.",
+          "verifyCmd": "cairn-lab verify --suite wal-torn-tail --frames 400"
+        },
+        {
+          "id": "ch-06",
+          "code": "S-02",
+          "title": "Snapshot Stream Checkpoints",
+          "track": "storage",
+          "trackLabel": "Storage",
+          "durationMin": 17,
+          "topics": ["Replication", "Durability", "Recovery"],
+          "summary": "Compacting old log prefixes into chunked snapshots with resumable offset cursors.",
+          "verifyCmd": "cairn-lab verify --suite snapshot-resume --drop-rate 0.1"
+        },
+        {
+          "id": "ch-07",
+          "code": "S-03",
+          "title": "Idempotency Key Tables",
+          "track": "storage",
+          "trackLabel": "Storage",
+          "durationMin": 14,
+          "topics": ["Durability", "Ordering"],
+          "summary": "Storing client request fingerprints alongside state transitions to make retries safe.",
+          "verifyCmd": "cairn-lab verify --suite idempotent-retry --dupes 50"
+        },
+        {
+          "id": "ch-08",
+          "code": "S-04",
+          "title": "Disk Stall Detection",
+          "track": "storage",
+          "trackLabel": "Storage",
+          "durationMin": 16,
+          "topics": ["Durability", "Backpressure", "Observability"],
+          "summary": "Separating slow fsync stalls from network disconnects using write-latency histograms.",
+          "verifyCmd": "cairn-lab verify --suite fsync-stall-probe --delay-ms 450"
+        },
+        {
+          "id": "ch-09",
+          "code": "T-01",
+          "title": "Credit-Based Flow Control",
+          "track": "transport",
+          "trackLabel": "Transport",
+          "durationMin": 15,
+          "topics": ["Backpressure", "Ordering"],
+          "summary": "Granting explicit receiver window credits so fast producers cannot exhaust node RAM.",
+          "verifyCmd": "cairn-lab verify --suite credit-window --max-inflight 64"
+        },
+        {
+          "id": "ch-10",
+          "code": "T-02",
+          "title": "Deadline Propagation",
+          "track": "transport",
+          "trackLabel": "Transport",
+          "durationMin": 13,
+          "topics": ["Backpressure", "Observability"],
+          "summary": "Carrying remaining millisecond budgets across hops to drop already-expired work early.",
+          "verifyCmd": "cairn-lab verify --suite deadline-cascade --hops 4"
+        },
+        {
+          "id": "ch-11",
+          "code": "T-03",
+          "title": "Adaptive Retry Budgets",
+          "track": "transport",
+          "trackLabel": "Transport",
+          "durationMin": 18,
+          "topics": ["Backpressure", "Recovery", "Observability"],
+          "summary": "Capping retry volume at ten percent of active requests to stop retry storms.",
+          "verifyCmd": "cairn-lab verify --suite retry-budget --cap 0.10"
+        },
+        {
+          "id": "ch-12",
+          "code": "T-04",
+          "title": "Structured Trace Contexts",
+          "track": "transport",
+          "trackLabel": "Transport",
+          "durationMin": 20,
+          "topics": ["Ordering", "Observability"],
+          "summary": "Attaching causal span identifiers and term numbers to RPC envelopes for post-fault triage.",
+          "verifyCmd": "cairn-lab verify --suite trace-envelope --spans 120"
+        }
+      ]
+    }
+  </script>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "cairn_explorer_state_v1";
+      const data = JSON.parse(document.getElementById("explorer-data").textContent);
+      const ENTRIES = data.entries;
+      const TOPICS = data.topics;
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              completed: new Set(Array.isArray(parsed.completed) ? parsed.completed : []),
+              saved: new Set(Array.isArray(parsed.saved) ? parsed.saved : [])
+            };
+          }
+        } catch (_err) {
+          /* Ignore restricted storage environments */
+        }
+        return { completed: new Set(["ch-01", "ch-05"]), saved: new Set(["ch-01"]) };
+      }
+
+      function persistState() {
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              completed: Array.from(state.completed),
+              saved: Array.from(state.saved)
+            })
+          );
+        } catch (_err) {
+          /* Ignore restricted storage environments */
+        }
+      }
+
+      const persisted = loadState();
+      const state = {
+        completed: persisted.completed,
+        saved: persisted.saved,
+        lens: "track",
+        trackFilter: "all",
+        savedOnly: false,
+        shelfQuery: "",
+        selectedId: ENTRIES[0].id,
+        activeTopic: "all"
+      };
+
+      function toggleCompleted(id) {
+        if (state.completed.has(id)) state.completed.delete(id);
+        else state.completed.add(id);
+        persistState();
+        renderAll();
+      }
+
+      function toggleSaved(id) {
+        if (state.saved.has(id)) state.saved.delete(id);
+        else state.saved.add(id);
+        persistState();
+        renderAll();
+      }
+
+      function switchLens(nextLens) {
+        state.lens = nextLens;
+        document.querySelectorAll("[data-lens]").forEach((tab) => {
+          const active = tab.getAttribute("data-lens") === nextLens;
+          tab.setAttribute("aria-selected", String(active));
+        });
+        ["track", "shelf", "matrix"].forEach((key) => {
+          document.getElementById(`panel-${key}`).hidden = key !== nextLens;
+        });
+      }
+
+      function renderProgress() {
+        const doneCount = state.completed.size;
+        const total = ENTRIES.length;
+        const pct = Math.round((doneCount / total) * 100);
+        const minsLeft = ENTRIES.reduce((acc, e) => acc + (state.completed.has(e.id) ? 0 : e.durationMin), 0);
+
+        document.getElementById("progress-pct").textContent = `${pct}%`;
+        document.getElementById("progress-fraction").textContent = `${doneCount} / ${total} completed`;
+        document.getElementById("progress-fill").style.width = `${pct}%`;
+        document.getElementById("progress-bar").setAttribute("aria-valuenow", String(pct));
+        document.getElementById("saved-count").textContent = `${state.saved.size} saved bookmark${state.saved.size === 1 ? "" : "s"}`;
+        document.getElementById("minutes-left").textContent = `${minsLeft} min remaining`;
+      }
+
+      function renderTrackView() {
+        const list = document.getElementById("track-list");
+        const visible = ENTRIES.filter((e) => {
+          if (state.trackFilter !== "all" && e.track !== state.trackFilter) return false;
+          if (state.savedOnly && !state.saved.has(e.id)) return false;
+          return true;
+        });
+
+        list.innerHTML = "";
+        if (!visible.length) {
+          const empty = document.createElement("li");
+          empty.className = "entry-row";
+          empty.innerHTML = `<span></span><div class="entry-main"><h3>No matching chapters</h3><p>Clear the saved filter or switch tracks to view all chapters.</p></div>`;
+          list.appendChild(empty);
+          return;
+        }
+
+        visible.forEach((e) => {
+          const done = state.completed.has(e.id);
+          const isSaved = state.saved.has(e.id);
+          const li = document.createElement("li");
+          li.className = "entry-row";
+          li.innerHTML = `
+            <button type="button" class="check-btn" role="checkbox" aria-checked="${done}" aria-label="Mark ${e.title} complete" data-toggle-done="${e.id}">
+              ${done ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.2L6.4 11.5L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ""}
+            </button>
+            <div class="entry-main">
+              <h3>${e.code}: ${e.title}</h3>
+              <p>${e.summary}</p>
+              <div class="entry-tags">
+                <span class="tag-pill">${e.trackLabel}</span>
+                <span>${e.durationMin} min</span>
+                ${e.topics.map((t) => `<span class="tag-pill">${t}</span>`).join("")}
+              </div>
+            </div>
+            <div class="entry-actions">
+              <button type="button" class="btn" aria-pressed="${isSaved}" data-toggle-save="${e.id}">
+                ${isSaved ? "Saved" : "Save"}
+              </button>
+            </div>
+          `;
+          list.appendChild(li);
+        });
+
+        list.querySelectorAll("[data-toggle-done]").forEach((btn) => {
+          btn.addEventListener("click", () => toggleCompleted(btn.getAttribute("data-toggle-done")));
+        });
+        list.querySelectorAll("[data-toggle-save]").forEach((btn) => {
+          btn.addEventListener("click", () => toggleSaved(btn.getAttribute("data-toggle-save")));
+        });
+      }
+
+      function renderShelfView() {
+        const strip = document.getElementById("spine-strip");
+        const q = state.shelfQuery.trim().toLowerCase();
+        strip.innerHTML = "";
+
+        ENTRIES.forEach((e) => {
+          const hay = `${e.code} ${e.title} ${e.trackLabel} ${e.topics.join(" ")} ${e.summary}`.toLowerCase();
+          const match = (!q || hay.includes(q)) && (!state.savedOnly || state.saved.has(e.id));
+          const done = state.completed.has(e.id);
+          const isSaved = state.saved.has(e.id);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "shelf-spine";
+          if (!match) btn.classList.add("is-dimmed");
+          btn.setAttribute("data-done", String(done));
+          btn.setAttribute("aria-pressed", String(e.id === state.selectedId));
+          btn.innerHTML = `
+            <span class="shelf-code">${e.code}</span>
+            <span class="shelf-title">${e.title}</span>
+            <span class="shelf-flag">${isSaved ? "SAV" : (done ? "OK" : "--")}</span>
+          `;
+          btn.addEventListener("click", () => {
+            state.selectedId = e.id;
+            renderShelfView();
+          });
+          strip.appendChild(btn);
+        });
+
+        const cur = ENTRIES.find((e) => e.id === state.selectedId) || ENTRIES[0];
+        const curDone = state.completed.has(cur.id);
+        const curSaved = state.saved.has(cur.id);
+
+        document.getElementById("detail-title").textContent = `${cur.code}: ${cur.title}`;
+        document.getElementById("detail-summary").textContent = cur.summary;
+        document.getElementById("detail-cmd").textContent = cur.verifyCmd;
+
+        const doneBtn = document.getElementById("detail-complete-btn");
+        doneBtn.setAttribute("aria-pressed", String(curDone));
+        doneBtn.textContent = curDone ? "Completed" : "Mark complete";
+
+        const saveBtn = document.getElementById("detail-save-btn");
+        saveBtn.setAttribute("aria-pressed", String(curSaved));
+        saveBtn.textContent = curSaved ? "Saved" : "Save bookmark";
+
+        const tags = document.getElementById("detail-tags");
+        tags.innerHTML = `<span class="tag-pill">${cur.trackLabel}</span><span>${cur.durationMin} min</span>` +
+          cur.topics.map((t) => `<span class="tag-pill">${t}</span>`).join("");
+      }
+
+      function renderMatrixView() {
+        const topicBar = document.getElementById("topic-bar");
+        topicBar.innerHTML = "";
+
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "btn";
+        allBtn.textContent = "All topics";
+        allBtn.setAttribute("aria-pressed", String(state.activeTopic === "all"));
+        allBtn.addEventListener("click", () => {
+          state.activeTopic = "all";
+          renderMatrixView();
+        });
+        topicBar.appendChild(allBtn);
+
+        TOPICS.forEach((topic) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn";
+          btn.textContent = topic;
+          btn.setAttribute("aria-pressed", String(state.activeTopic === topic));
+          btn.addEventListener("click", () => {
+            state.activeTopic = topic;
+            renderMatrixView();
+          });
+          topicBar.appendChild(btn);
+        });
+
+        const headRow = document.getElementById("matrix-head-row");
+        headRow.innerHTML = '<th scope="col">Chapter</th><th scope="col">Track</th>';
+        TOPICS.forEach((topic) => {
+          const th = document.createElement("th");
+          th.scope = "col";
+          const colBtn = document.createElement("button");
+          colBtn.type = "button";
+          colBtn.className = "matrix-col-btn";
+          colBtn.textContent = topic;
+          colBtn.setAttribute("aria-pressed", String(state.activeTopic === topic));
+          colBtn.addEventListener("click", () => {
+            state.activeTopic = state.activeTopic === topic ? "all" : topic;
+            renderMatrixView();
+          });
+          th.appendChild(colBtn);
+          headRow.appendChild(th);
+        });
+
+        const tbody = document.getElementById("matrix-body");
+        tbody.innerHTML = "";
+        ENTRIES.forEach((e) => {
+          const matchTopic = state.activeTopic === "all" || e.topics.includes(state.activeTopic);
+          const matchSaved = !state.savedOnly || state.saved.has(e.id);
+          const done = state.completed.has(e.id);
+          const tr = document.createElement("tr");
+          tr.className = "matrix-row";
+          if (!matchTopic || !matchSaved) tr.classList.add("is-muted");
+
+          const titleTd = document.createElement("td");
+          const jumpBtn = document.createElement("button");
+          jumpBtn.type = "button";
+          jumpBtn.className = "matrix-link-btn";
+          jumpBtn.textContent = `${e.code}: ${e.title}`;
+          jumpBtn.addEventListener("click", () => {
+            state.selectedId = e.id;
+            switchLens("shelf");
+            renderShelfView();
+          });
+          titleTd.appendChild(jumpBtn);
+          tr.appendChild(titleTd);
+
+          const trackTd = document.createElement("td");
+          trackTd.textContent = e.trackLabel;
+          tr.appendChild(trackTd);
+
+          TOPICS.forEach((topic) => {
+            const td = document.createElement("td");
+            if (e.topics.includes(topic)) {
+              td.innerHTML = `<span class="matrix-mark ${done ? "is-done" : ""}" title="${e.title} covers ${topic}">${done ? "OK" : "IN"}</span>`;
+            } else {
+              td.textContent = "-";
+            }
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderAll() {
+        renderProgress();
+        renderTrackView();
+        renderShelfView();
+        renderMatrixView();
+      }
+
+      // Wire controls
+      document.querySelectorAll("[data-lens]").forEach((tab) => {
+        tab.addEventListener("click", () => switchLens(tab.getAttribute("data-lens")));
+      });
+
+      document.querySelectorAll("[data-track-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.trackFilter = btn.getAttribute("data-track-filter");
+          document.querySelectorAll("[data-track-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderTrackView();
+        });
+      });
+
+      const savedOnlyBtn = document.getElementById("saved-only-btn");
+      savedOnlyBtn.addEventListener("click", () => {
+        state.savedOnly = !state.savedOnly;
+        savedOnlyBtn.setAttribute("aria-pressed", String(state.savedOnly));
+        renderAll();
+      });
+
+      document.getElementById("shelf-search").addEventListener("input", (e) => {
+        state.shelfQuery = e.target.value;
+        renderShelfView();
+      });
+
+      document.getElementById("detail-complete-btn").addEventListener("click", () => toggleCompleted(state.selectedId));
+      document.getElementById("detail-save-btn").addEventListener("click", () => toggleSaved(state.selectedId));
+
+      document.getElementById("jump-next-btn").addEventListener("click", () => {
+        const next = ENTRIES.find((e) => !state.completed.has(e.id)) || ENTRIES[0];
+        state.selectedId = next.id;
+        switchLens("shelf");
+        renderShelfView();
+      });
+
+      document.getElementById("reset-progress-btn").addEventListener("click", () => {
+        state.completed.clear();
+        state.saved.clear();
+        persistState();
+        renderAll();
+      });
+
+      // View 4: Instant Search Overlay (Ctrl/Cmd+K or /)
+      const cmdDialog = document.getElementById("cmd-search");
+      const cmdInput = document.getElementById("cmd-input");
+      const cmdList = document.getElementById("cmd-list");
+      let activeIdx = 0;
+
+      function openCmd() {
+        if (!cmdDialog.open) cmdDialog.showModal();
+        cmdInput.value = "";
+        activeIdx = 0;
+        renderCmd("");
+        cmdInput.focus();
+      }
+
+      function renderCmd(query) {
+        const q = query.trim().toLowerCase();
+        const matches = ENTRIES.filter((e) => {
+          const hay = `${e.code} ${e.title} ${e.trackLabel} ${e.topics.join(" ")} ${e.summary}`.toLowerCase();
+          return !q || hay.includes(q);
+        });
+        cmdList.innerHTML = "";
+        matches.forEach((e, idx) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cmd-item-btn";
+          btn.setAttribute("role", "option");
+          btn.setAttribute("aria-selected", String(idx === activeIdx));
+          const status = state.completed.has(e.id) ? "Done" : `${e.durationMin}m`;
+          btn.innerHTML = `<span>${e.code}: ${e.title}</span><span class="cmd-meta">${e.trackLabel}, ${status}</span>`;
+          btn.addEventListener("click", () => {
+            state.selectedId = e.id;
+            cmdDialog.close();
+            switchLens("shelf");
+            renderShelfView();
+          });
+          li.appendChild(btn);
+          cmdList.appendChild(li);
+        });
+      }
+
+      cmdInput.addEventListener("input", (e) => {
+        activeIdx = 0;
+        renderCmd(e.target.value);
+      });
+
+      cmdInput.addEventListener("keydown", (e) => {
+        const btns = cmdList.querySelectorAll(".cmd-item-btn");
+        if (!btns.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % btns.length;
+          btns.forEach((b, i) => b.setAttribute("aria-selected", String(i === activeIdx)));
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + btns.length) % btns.length;
+          btns.forEach((b, i) => b.setAttribute("aria-selected", String(i === activeIdx)));
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          btns[activeIdx].click();
+        }
+      });
+
+      document.getElementById("open-search-btn").addEventListener("click", openCmd);
+      document.getElementById("lens-search-btn").addEventListener("click", openCmd);
+      document.getElementById("cmd-close-btn").addEventListener("click", () => cmdDialog.close());
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          openCmd();
+        } else if (e.key === "/" && !e.target.matches("input,textarea") && !cmdDialog.open) {
+          e.preventDefault();
+          openCmd();
+        }
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

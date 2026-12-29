@@ -55,7 +55,7 @@ Scanning all 146 `creator-os` / `content` JSONL transcripts created between Dec 
 | **Skill tool (all planning & UI skills)** | `requirements-intake`, `feature-planning`, `solution-architecture`, `ui-guardrail`, `ui-baseline`, `ux-audit`, `qa-strategy` | **0** | **0% passive activation** |
 | Bash CLI (hook/workflow-driven) | `plan_feature` | 30 | **Ran because the pipeline calls it** |
 | Bash CLI | `plan_dag` (10), `agent_report` (7), `ui_baseline` (5), `prd` (3), `design_slop` (2) | 27 | Mechanical gates actually execute |
-| Bash CLI | `ux_audit` (0), `testplan` (0), `design_taste` (0) | 0 | **Bonus defect:** `creator-os/DESIGN.md` cites `100x design_taste`, which does not exist in `100x` |
+| Bash CLI | `ux_audit` (0), `testplan` (0), `design_taste` (0) | 0 | **Bonus defect:** `creator-os/DESIGN.md` cited `100x design_taste` before it existed on `main` *(update: PR #54 subsequently merged `scripts/design_taste.py` onto `main`)* |
 
 **Key lesson:** Any new PM guidance that lives only in a standalone `SKILL.md` relying on model self-selection will inherit this **0/146 activation rate**. Gates only protect users when wired into tools that already fire (`plan_feature`, `plan_dag`, `agent_report`, `ui_baseline`/`pre_pr`).
 
