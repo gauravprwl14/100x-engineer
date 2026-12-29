@@ -387,7 +387,7 @@ with open("src/adv0.tsx", "a") as f:
     f.write('\nexport const Z = () => <img src="/z.png" />;\n')
 EOF
 # CPU seconds, not wall clock: a loaded machine stretches wall time several-fold, CPU time stays put.
-# A per-tag rescan of the file costs minutes of CPU on this input.
+# The checker before its per-tag rescan was bounded (c1cd3f4^) ran over 86s of CPU on this input before being stopped.
 ADV_MAX_CPU_SECS=10
 read -r got secs < <(python3 - "$AC" "$OUT/ac.out" <<'PYEOF'
 import resource, subprocess, sys
