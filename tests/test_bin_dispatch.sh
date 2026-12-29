@@ -34,7 +34,29 @@ git -C "$REPO" add -A
 "$BIN" 01_harvest_candidates >/dev/null 2>&1; [ $? -eq 2 ] && ok "research pipeline script is not a tool" || bad "pipeline script exposed"
 "$BIN" _mutation_guard >/dev/null 2>&1; [ $? -eq 2 ] && ok "private helper is not a tool" || bad "helper exposed"
 [ "$("$BIN" root)" = "$ROOT" ] && ok "100x root prints the plugin root" || bad "100x root"
+"$BIN" --help | grep -q "100x root" && ok "100x --help documents 100x root" || bad "100x --help omits 100x root"
 "$BIN" list | grep -qx "  a11y_check" && ok "100x list names the tools" || bad "100x list"
+"$BIN" list --describe | grep -qE "^  a11y_check  +.+" && ok "100x list --describe prints 1-line descriptions" || bad "100x list --describe"
+
+# typo and hyphen-to-underscore recovery keep exit 2 and suggest the real tool on stderr
+"$BIN" plan-feature >"$OUT/typo1.out" 2>"$OUT/typo1.err"; rc=$?
+[ "$rc" -eq 2 ] && grep -q "did you mean 'plan_feature'?" "$OUT/typo1.err" \
+  && ok "plan-feature exits 2 and suggests plan_feature" \
+  || { bad "plan-feature typo recovery (rc=$rc)"; cat "$OUT/typo1.err"; }
+"$BIN" autopilt >"$OUT/typo2.out" 2>"$OUT/typo2.err"; rc=$?
+[ "$rc" -eq 2 ] && grep -q "did you mean 'autopilot'?" "$OUT/typo2.err" \
+  && ok "autopilt exits 2 and suggests autopilot" \
+  || { bad "autopilt typo recovery (rc=$rc)"; cat "$OUT/typo2.err"; }
+
+# runpy wrappers report their real 100x CLI name in --help
+"$BIN" design_slop_check --help >"$OUT/slop.out" 2>&1; rc=$?
+[ "$rc" -eq 0 ] && head -1 "$OUT/slop.out" | grep -q "usage: 100x design_slop_check" \
+  && ok "design_slop_check --help shows '100x design_slop_check'" \
+  || { bad "design_slop_check --help prog (rc=$rc)"; head -2 "$OUT/slop.out"; }
+"$BIN" design_theme --help >"$OUT/theme.out" 2>&1; rc=$?
+[ "$rc" -eq 0 ] && head -1 "$OUT/theme.out" | grep -q "usage: 100x design_theme" \
+  && ok "design_theme --help shows '100x design_theme'" \
+  || { bad "design_theme --help prog (rc=$rc)"; head -2 "$OUT/theme.out"; }
 
 # maintainer tools check this plugin, not the user's project: hidden from `list`,
 # shown by `list --all`, still runnable by name

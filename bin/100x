@@ -30,15 +30,73 @@ user_tools() {
   done
 }
 
+describe_tools() {
+  python3 -c '
+import ast, pathlib, sys
+scripts = pathlib.Path(sys.argv[1])
+names = [line.strip() for line in sys.stdin if line.strip()]
+width = max((len(n) for n in names), default=0)
+try:
+    for name in names:
+        doc = ""
+        try:
+            mod = ast.parse((scripts / f"{name}.py").read_text(encoding="utf-8", errors="replace"))
+            first = (ast.get_docstring(mod) or "").strip().splitlines()
+            doc = first[0].strip() if first else ""
+        except (OSError, SyntaxError):
+            doc = ""
+        print(f"  {name:<{width}}  {doc}" if doc else f"  {name}")
+except BrokenPipeError:
+    pass
+' "$SCRIPTS"
+}
+
+suggest_tool() {
+  local raw="$1"
+  local fixed="${raw//-/_}"
+  if [[ "$fixed" =~ ^[a-z][a-z0-9_]*$ ]] && [ -f "$SCRIPTS/$fixed.py" ]; then
+    echo "$fixed"
+    return 0
+  fi
+  if [[ "$raw" == */* ]] || [[ "$raw" == .* ]] || ! command -v python3 >/dev/null 2>&1; then
+    return 0
+  fi
+  python3 - "$SCRIPTS" "$fixed" <<'PY'
+import difflib, pathlib, sys
+scripts, target = pathlib.Path(sys.argv[1]), sys.argv[2]
+tools = sorted(p.stem for p in scripts.glob("[a-z]*.py"))
+matches = difflib.get_close_matches(target, tools, n=1, cutoff=0.6)
+if matches:
+    print(matches[0])
+PY
+}
+
 if [ $# -eq 0 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "list" ]; then
   echo "usage: 100x <tool> [args...]   (plugin root: $ROOT)"
-  if [ "${1:-}" = "list" ] && [ "${2:-}" = "--all" ]; then
+  echo "builtins: 100x list [--all] [--describe] | 100x root"
+  show_all=0
+  show_desc=0
+  if [ "${1:-}" = "list" ]; then
+    for arg in "${@:2}"; do
+      [ "$arg" = "--all" ] && show_all=1
+      [ "$arg" = "--describe" ] && show_desc=1
+    done
+  fi
+  if [ "$show_all" -eq 1 ]; then
     echo "tools (including maintainer tools):"
-    all_tools | sed 's/^/  /'
+    if [ "$show_desc" -eq 1 ]; then
+      all_tools | describe_tools
+    else
+      all_tools | sed 's/^/  /'
+    fi
   else
     echo "tools:"
-    user_tools | sed 's/^/  /'
-    echo "maintainer tools that check this plugin itself: 100x list --all"
+    if [ "$show_desc" -eq 1 ]; then
+      user_tools | describe_tools
+    else
+      user_tools | sed 's/^/  /'
+    fi
+    echo "descriptions: 100x list --describe; maintainer tools that check this plugin itself: 100x list --all"
   fi
   [ $# -eq 0 ] && exit 2
   exit 0
@@ -47,7 +105,12 @@ fi
 tool="$1"; shift
 if [ "$tool" = "root" ]; then echo "$ROOT"; exit 0; fi
 if ! [[ "$tool" =~ ^[a-z][a-z0-9_]*$ ]] || [ ! -f "$SCRIPTS/$tool.py" ]; then
-  echo "100x: unknown tool '$tool' — run '100x list'" >&2
+  suggestion="$(suggest_tool "$tool")"
+  if [ -n "$suggestion" ]; then
+    echo "100x: unknown tool '$tool' — did you mean '$suggestion'? (run '100x list')" >&2
+  else
+    echo "100x: unknown tool '$tool' — run '100x list'" >&2
+  fi
   exit 2
 fi
 command -v python3 >/dev/null 2>&1 || { echo "100x: python3 is required" >&2; exit 127; }

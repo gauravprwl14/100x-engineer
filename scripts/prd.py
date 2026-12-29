@@ -650,7 +650,7 @@ def cmd_index(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    n = sub.add_parser("new"); n.add_argument("name")
+    n = sub.add_parser("new", help="scaffold a new PRD under the records root"); n.add_argument("name")
     n.add_argument("--kind", default="product")
     n.add_argument("--stack", default=None)
     n.add_argument("--tier", "--scale", dest="tier", default=None,
@@ -663,16 +663,16 @@ def main():
     n.add_argument("--dry-run", action="store_true",
                     help="print what would be created; write nothing")
     n.set_defaults(fn=cmd_new)
-    au = sub.add_parser("audit")
+    au = sub.add_parser("audit", help="check a PRD for missing sections, metrics or risks")
     au.add_argument("dir", help="the PRD directory, its prd.md, prds/<name> under the "
                                 "records root, or the bare name")
     au.set_defaults(fn=cmd_audit)
-    al = sub.add_parser("align")
+    al = sub.add_parser("align", help="verify traceability between a PRD and a feature spec")
     al.add_argument("prd_dir", help="as for audit")
     al.add_argument("spec_dir", help="the spec directory, its spec.md, specs/<name>, or "
                                      "the bare name")
     al.set_defaults(fn=cmd_align)
-    ix = sub.add_parser("index")
+    ix = sub.add_parser("index", help="regenerate prds/INDEX.md")
     ix.add_argument("--dry-run", action="store_true",
                      help="print the index diff; write nothing")
     ix.set_defaults(fn=cmd_index)

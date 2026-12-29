@@ -46,6 +46,7 @@ Small tasks skip the agents: the router decides when one person in one session i
 | | or from a shell: `claude plugin marketplace add gauravprwl14/100x-engineer`, then `claude plugin install 100x@100x-engineer` | the install id is `<plugin>@<marketplace>`, and both are named `100x-engineer` |
 | 1b. update | `claude plugin marketplace update 100x-engineer`, then `claude plugin update 100x@100x-engineer` (in a session: `/plugin marketplace update 100x-engineer`) | see the update table below |
 | 1c. optional | `claude plugin install learn@100x-engineer` (in a session: `/plugin install learn@100x-engineer`) | a second, independent plugin in the same marketplace: `/learn:guide` builds visual learning guides from RFCs, design docs and transcripts. Not loaded by `100x` and not counted in its skills; see `plugins/learn/README.md` |
+| 1d. optional | `100x verified init --yes` | scaffolds `.claude/verification-policy.json` from your repo's test/lint scripts so the commit gate blocks instead of only warning |
 | 2. ask | `/100x:100x <what you want>` | e.g. `/100x:100x Add tagging to albums` |
 | 3. answer | at most five questions, each with a recommendation | or reply "go with your recommendations" |
 
@@ -196,7 +197,7 @@ has its own. A `.claude/verification-receipt.json` left by 0.1 is ignored, with 
 | `[skip-verify]` in the commit message | a human is asked to approve; the agent cannot approve its own bypass |
 | `PreToolUse` hook on `gh pr create` (`pre_pr_gate.py`) | only where a `.100x-pre-pr.json` exists in the repo or a folder above it (none means off): denies once with the review and docs work the diff's size calls for (skip, docs check, or review plus docs check), until `100x pre_pr record`. A workspace sets it once; a repo overrides keys. `[skip-pre-pr]` asks a human; `HUNDREDX_PRE_PR=off` turns it off |
 | `Stop` hook | in block mode, stops the turn ending once if there are changes and no matching receipt |
-| `SessionStart` hook | adds six lines naming `/100x:100x` and `100x list`, so the router stays reachable when many skills are installed |
+| `SessionStart` hook | adds standing-context lines naming `/100x:100x`, `100x list`, the operating model and communication rules, plus conditional notices for missing verification policy, external worktrees and active autopilot runs/policies |
 | `PostToolUse` hook (Write, Edit, MultiEdit) | after a `.md` write, adds a warning (never blocks) when a long multi-section file has no `## Contents`, or its folder's `INDEX.md` is missing or does not list it (OPERATING-MODEL §9) |
 | `PreToolUse` hook (MCP `publish_version`, `publish_files`, `edit_version`) | adds `artifact_check` warnings about the page to the context (never blocks, makes no permission decision) |
 | an internal hook error, or no `python3` | **fails open**: no decision, the gate goes quiet |
@@ -264,7 +265,7 @@ which check this plugin itself rather than your code. Every tool runs by name ei
 | maintainer only (`100x list --all`) | `agents_lint`, `lint_skills`, `pushback`, `run_evals`, `safety_audit`, `skill_triggers` |
 
 ```bash
-bash tests/run_all.sh    # 82 test suites, the seeded-defect evals and the lints
+bash tests/run_all.sh    # 85 test suites, the seeded-defect evals and the lints
 ```
 
 How the diff checkers behave, whichever one runs:
@@ -282,9 +283,9 @@ How the diff checkers behave, whichever one runs:
 
 ## Honest limitations
 
-- **Trigger routing is a lexical proxy.** Top-3 on the main fixture (69 prompts, visible
-  while descriptions were written): 100% full, 97% truncated with competitors. On the
-  holdout (21 prompts): 62% full, 48% truncated with competitors. Misses are word-form
+- **Trigger routing is a lexical proxy.** Top-3 on the main fixture (78 prompts, visible
+  while descriptions were written): 100% full, 96% truncated with competitors. On the
+  holdout (21 prompts): 52% full, 43% truncated with competitors. Misses are word-form
   gaps (golang/go, crashes/crash) a bag-of-words scorer cannot close.
 - **The commit gate is an integrity aid, not a security boundary.** It catches every
   natural phrasing of a commit, push, PR or publish, denies an edit chained into the same

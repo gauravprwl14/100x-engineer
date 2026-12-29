@@ -801,10 +801,16 @@ def cmd_preview(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    n = sub.add_parser("new")
+    n = sub.add_parser("new", help="scaffold a new UX audit workspace")
     n.add_argument("slug")
+    sub_help = {
+        "map": "validate map.json (and optionally render Mermaid flow)",
+        "check": "validate map, findings, verdicts and preview inputs",
+        "score": "resolve verdicts, compute scorecard and write report.md",
+        "preview": "build standalone before/after HTML preview page",
+    }
     for name in ("map", "check", "score", "preview"):
-        s = sub.add_parser(name)
+        s = sub.add_parser(name, help=sub_help[name])
         s.add_argument("dir")
         s.add_argument("--repo", help="repository the evidence paths are relative to (default: the git root)")
         if name == "map":
