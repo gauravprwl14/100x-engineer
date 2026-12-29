@@ -31,7 +31,7 @@ explains the relationship even if you blur the text:
 - **One focal point per frame:** Remove every border, shadow, pill, eyebrow chip, and
   decorative icon that does not speed up recognition (navigation, status, or action).
 
-## 3. Six Aesthetic Archetypes Mapped to Verified OKLCH Themes
+## 3. Seven Aesthetic Archetypes Mapped to Verified OKLCH Themes
 
 Pick **one** archetype per project. Every preset maps to a WCAG-verified tinted OKLCH theme
 in `skills/design-craft/themes/catalog.json` (never raw `#000000`/`#ffffff` grounds, never
@@ -45,6 +45,7 @@ in `skills/design-craft/themes/catalog.json` (never raw `#000000`/`#ffffff` grou
 | **Technical Blueprint** | Architecture pages, technical docs | `terminal-slate-devtool`, `architectural-sand` | Schematic SVG geometry, monospace annotations, dimension/boundary lines, explicit callout brackets |
 | **Data Journalism** | Analytics, finance, benchmark reports | `parchment-product`, `fintech-clarity-light` | Warm neutral canvas, muted data inks, serif headline + sans labels, proportional charts with inline labels |
 | **Whiteboard Sketch** | Social carousels, human explanations | `editorial-paper` (or off-white dot-grid canvas) | Organic single-stroke geometry, restrained marker ink palette (ink + 1-2 semantic inks), zero UI chrome |
+| **Tactile Interactive Lab** | Interactive portfolios, developer playgrounds, multi-lens explorers | `editorial-paper`, `hardware-monochrome`, `vermilion-poster` | Chameleon `color-mix(in oklch, ...)` chapter washes with verified `>=4.5:1` ink pairs, `preserve-3d` shelf (`data-tactile="3d"`), isometric `data-diagram` composer, `.inv` floating dock + circular `clip-path` bento menu (`references/interactive-craft.md`; `templates/tactile-showcase.html`) |
 
 ## 4. Purposeful Compositor-Only Motion Graphics
 

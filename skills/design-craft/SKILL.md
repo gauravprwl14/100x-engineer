@@ -46,7 +46,8 @@ Pick the single matching surface before writing markup and read **only** that re
 | **Mobile (SwiftUI / Compose)** | `skills/design-craft/references/mobile-native.md` | HIG / Liquid Glass, Material 3 dynamic color, zero cross-platform costume |
 | **Motion (any surface)** | `skills/design-craft/references/motion.md` | `ease-out` enters/exits, springs, compositor-only, subtraction gate |
 | **Patterns & brief (on demand)** | `skills/design-craft/references/patterns.md` | Component → use-case matrix, journey blueprints, photo scrims, Mode C originality check |
-| **Visuals & metaphors (on demand)** | `skills/design-craft/references/visuals.md` | 7 spatial metaphors, 60/40 blur test, inline chart labels, 6 OKLCH aesthetic presets |
+| **Visuals & metaphors (on demand)** | `skills/design-craft/references/visuals.md` | 7 spatial metaphors, 60/40 blur test, inline chart labels, 7 OKLCH aesthetic presets |
+| **Interactive craft & templates** | `skills/design-craft/references/interactive-craft.md` & `skills/design-craft/templates/INDEX.md` | Chameleon palettes, multi-lens explorers, `preserve-3d` objects, poster-first canvas, floating dock + bento menu |
 
 ## Zero-friction auto-inference router
 
@@ -62,6 +63,7 @@ with a 1-line steering header (`Style: <Archetype / theme> | Structure: <Posture
 | **Architecture / tech docs** | **Technical Blueprint** (`terminal-slate-devtool` / `architectural-sand`) | Schematic SVG geometry, monospace annotations, 60/40 visual-to-text |
 | **Analytics / finance / reports** | **Data Journalism** (`parchment-product` / `fintech-clarity-light`) | Proportional charts with direct inline labels (no legends) |
 | **Social carousel / explainer** | **Whiteboard Sketch** or **Swiss Editorial** | 60/40 geometry + whitespace, 1 spatial metaphor per frame (`references/visuals.md`) |
+| **Interactive portfolio / playground / explorer** | **Tactile Interactive Lab** (`editorial-paper` / `hardware-monochrome`) | Multi-lens data explorer, chameleon chapter washes, `preserve-3d` shelf & systems composer (`references/interactive-craft.md`) |
 
 ## Rules
 
@@ -79,18 +81,22 @@ with a 1-line steering header (`Style: <Archetype / theme> | Structure: <Posture
    *Enforced by:* `100x design_theme deal --surface <surface> --domain <domain>` and
    `100x design_slop_check --only slop-token-drift-hex-sprawl`
 
-2. **Ban AI-slop palettes, gradient text, glow halos, noun-in-a-box grids, and tilted text.**
+2. **Ban AI-slop palettes, gradient text, glow halos, noun-in-a-box grids, and tilted text gimmicks.**
    Never ship `background-clip: text` gradients, purple/violet/indigo-to-blue/cyan gradients,
    Tailwind Slate + Electric Blue (`#0F172A` + `#2563EB` / `bg-slate-950` + `blue-600`),
    `blur(>40px)` floating glow orbs, 3-column icon-on-top feature card walls, decorative
-   icons above headings, or tilted/rotated text gimmicks (`rotate-*` on headings/cards) unless
-   explicitly specified by a client brand brief. Keep ONE unmistakable focal point per fold.
+   icons above headings, or flat 2D tilted/rotated text gimmicks (`rotate-*` on headings/cards)
+   unless explicitly specified by a client brand brief. Intentional `transform-style: preserve-3d`
+   tactile physical objects (`data-tactile="3d"`) and schematic interactive diagrams
+   (`data-diagram` / `data-spatial`) are permitted. Keep ONE unmistakable focal point per fold.
    *Enforced by:* `100x design_slop_check --only slop-ai-gradient-palette,slop-glow-halo,slop-pure-absolute-stock-swatch,slop-noun-in-a-box-grid,slop-tilted-text-gimmick`
 
 3. **Use tinted OKLCH neutrals, a single disciplined accent, and 3-step surface ladders.**
    Tint light/dark grounds (`chroma >= 0.0015`, never pure `#000`/`#fff`) toward the theme's hue,
-   keep `gray-on-color` contrast violations at zero, and prefer
-   tonal surface steps or 1px hairlines over heavy drop shadows and nested cards.
+   keep `gray-on-color` contrast violations at zero, and prefer tonal surface steps or 1px
+   hairlines over heavy drop shadows and nested cards. Contextual per-chapter/domain palette
+   switching via `color-mix(in oklch, ...)` is permitted when every state keeps OKLCH neutral
+   tinting and explicit WCAG AA `>= 4.5:1` contrast (`--color-accent-ink`).
    *Enforced by:* `100x design_slop_check --only slop-pure-absolute-stock-swatch,slop-gray-on-color,slop-nested-cards-side-stripe,slop-glassmorphism-heavy-shadow`
 
 4. **Pair intentional typography and kill eyebrow/emoji chrome.** Avoid monoculture
@@ -106,10 +112,14 @@ with a 1-line steering header (`Style: <Archetype / theme> | Structure: <Posture
    URLs (`pravatar`/`dicebear`), placeholder image hosts, and drawn browser chrome.
    *Enforced by:* `100x design_slop_check --only slop-banned-copy-cliches,slop-fake-metrics-cast,slop-placeholder-assets-contacts,slop-copy-cadence-punctuation`
 
-6. **Keep motion crisp, compositor-only, and subtract noise.** Animate `transform` and
-   `opacity` only (ban `transition: all`, bounce easing, decorative pulsing dots, and
-   `ease-in` UI exits); stay under `300ms` for product UI; honour `prefers-reduced-motion`
-   and delete animations on 100+/day actions, keyboard shortcuts, and repeated scroll reveals.
+6. **Keep motion crisp, compositor-only, and split by surface lane.** Animate `transform`,
+   `opacity`, and `clip-path` only (ban `transition: all`, bounce easing, decorative pulsing
+   dots, and `ease-in` UI exits). Follow **Lane A** (`<300ms`, delete animations on 100+/day
+   actions, shortcuts, and repeated scroll reveals) for product/operate UI; **Lane B**
+   (`400–700ms` compositor-only showcase choreography — circular `clip-path` wipes, masked
+   reveals, hover-guarded `preserve-3d` tilts, SVG flow pulses) is permitted on launch pages
+   and interactive explorers ONLY with an explicit pause control for ambient loops and a full
+   `prefers-reduced-motion: reduce` static fallback (`references/motion.md`).
    *Enforced by:* `100x design_slop_check --only slop-motion-bounce-pulse,slop-a11y-focus-overflow-static`
 
 7. **Ship native idioms on mobile, never stretched web layouts.** In React Native/Expo,

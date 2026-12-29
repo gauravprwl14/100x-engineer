@@ -243,6 +243,24 @@ cat >"$TMP/clean_css_descendant.css" <<'EOF'
 EOF
 expect_clean "CSS descendant dial & close rotation inside .card" slop-tilted-text-gimmick "$TMP/clean_css_descendant.css"
 
+cat >"$TMP/bad_flat_css_tilt.css" <<'EOF'
+.hero-card { transform: rotate(-3deg); }
+EOF
+expect_detect "flat 2D CSS tilted card" slop-tilted-text-gimmick "$TMP/bad_flat_css_tilt.css"
+
+cat >"$TMP/clean_tactile_3d.html" <<'EOF'
+<html><head><style>
+  .book-card { transform-style: preserve-3d; transform: rotate(-4deg); }
+  [data-tactile="3d"] .box-card { transform: rotate(3deg); }
+  .iso-card { transform-style: preserve-3d; }
+  .iso-card { transform: rotate(-5deg); }
+</style></head><body>
+  <article data-tactile="3d" class="book-card -rotate-3"><h3>Field Guide</h3></article>
+  <div class="card [transform-style:preserve-3d] rotate-2">Boxed Kit</div>
+</body></html>
+EOF
+expect_clean "preserve-3d & data-tactile=3d physical objects" slop-tilted-text-gimmick "$TMP/clean_tactile_3d.html"
+
 cat >"$TMP/bad_glass.tsx" <<'EOF'
 export const Grid = () => (
   <div>
@@ -453,6 +471,40 @@ cat >"$TMP/clean_barchart.html" <<'EOF'
 </body></html>
 EOF
 expect_clean "bar-chart SVG exemption" slop-copy-cadence-punctuation "$TMP/clean_barchart.html"
+
+cat >"$TMP/clean_schematic_svg.html" <<'EOF'
+<html><body>
+  <svg data-diagram="constellation" viewBox="0 0 400 300" aria-label="Architecture constellation">
+    <line x1="40" y1="40" x2="200" y2="120" stroke="#333"/>
+    <circle cx="40" cy="40" r="14" fill="#1b4332"/><circle cx="200" cy="120" r="14" fill="#8a1e31"/>
+    <circle cx="320" cy="80" r="14" fill="#234a66"/><circle cx="120" cy="220" r="14" fill="#d13010"/>
+    <rect x="20" y="160" width="32" height="18" fill="#1b4332"/><rect x="80" y="160" width="48" height="18" fill="#8a1e31"/>
+    <rect x="160" y="200" width="60" height="18" fill="#234a66"/><rect x="260" y="200" width="24" height="18" fill="#d13010"/>
+  </svg>
+  <svg viewBox="0 0 400 300" aria-label="Interactive node graph">
+    <path d="M40 40 L200 120" stroke="#333" fill="none"/>
+    <g role="button" tabindex="0"><circle cx="40" cy="40" r="14" fill="#1b4332"/></g>
+    <a href="#runtime"><circle cx="200" cy="120" r="14" fill="#8a1e31"/></a>
+    <circle cx="320" cy="80" r="14" fill="#234a66"/><circle cx="120" cy="220" r="14" fill="#d13010"/>
+    <rect x="20" y="160" width="32" height="18" fill="#1b4332"/><rect x="80" y="160" width="48" height="18" fill="#8a1e31"/>
+    <rect x="160" y="200" width="60" height="18" fill="#234a66"/><rect x="260" y="200" width="24" height="18" fill="#d13010"/>
+  </svg>
+</body></html>
+EOF
+expect_clean "interactive & data-diagram schematic SVG exemption" slop-copy-cadence-punctuation "$TMP/clean_schematic_svg.html"
+
+cat >"$TMP/bad_static_cartoon_svg.html" <<'EOF'
+<html><body>
+  <svg viewBox="0 0 320 280">
+    <path d="M20 20 Q60 60 100 20" stroke="#222" fill="none"/>
+    <circle cx="50" cy="50" r="12" fill="#111"/><circle cx="90" cy="50" r="12" fill="#222"/>
+    <ellipse cx="70" cy="90" rx="22" ry="10" fill="#333"/><polygon points="10,10 30,20 10,30" fill="#444"/>
+    <rect x="10" y="120" width="22" height="14" fill="#111"/><rect x="50" y="120" width="44" height="14" fill="#222"/>
+    <rect x="110" y="120" width="64" height="14" fill="#333"/><rect x="190" y="120" width="18" height="14" fill="#444"/>
+  </svg>
+</body></html>
+EOF
+expect_detect "static non-interactive primitive-pile cartoon SVG" slop-copy-cadence-punctuation "$TMP/bad_static_cartoon_svg.html"
 
 cat >"$TMP/CleanEventsScreen.tsx" <<'EOF'
 import { View, Pressable, Text } from 'react-native';
