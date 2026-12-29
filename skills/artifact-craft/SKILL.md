@@ -35,7 +35,10 @@ is a study guide or cheat sheet from a document (→ `learn:guide`); it is one d
 | 8 | term tooltip | define a word where it first appears | `.term` |
 
 Copy the parts you need from [assets/kit.html](assets/kit.html) with their CSS and script.
-Take only the parts that carry content; most pages need three or four.
+Take only the parts that carry content; most pages need three or four. For conceptual
+diagrams, infographics, or comparison visuals on the page, pick a spatial metaphor (60/40
+geometry-to-text, direct inline chart labels instead of legends, zero decorative boxes)
+from `skills/design-craft/references/visuals.md`.
 
 ## Rules
 
@@ -97,6 +100,7 @@ still be unclear, wrong or ugly, and markup built by script is not seen.
 ## Sources
 
 - Page order, the eight parts, the 90-word and 1500-word limits: SOURCE: original.
+- Spatial-metaphor visual grammar and inline-labeled chart guidance: `skills/design-craft/references/visuals.md` (`research/42-findings-universal-anti-slop-bench.md`).
 - Toggle buttons with `aria-pressed`: https://www.w3.org/WAI/ARIA/apg/patterns/button/
 - Dismissible hover and focus content (tooltip closes on Escape): WCAG 2.2 success criterion
   1.4.13, https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus
