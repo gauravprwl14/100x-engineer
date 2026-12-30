@@ -40,6 +40,7 @@ after and Try it as a user: four headings at most, so Not verified is a bold lin
 Refs #<issue>                        (or: Closes #<issue>; stacked: "Merge after #<PR>")
 ## Summary
 <the reason first: the problem or root cause; then what this does. 3 sentences at most>
+
 **Intent:** <who ends up able to do what, and the one thing left alone on purpose. 1 line>
 | Part | Change |                    (Adds, Changes, Removes, Does not touch: 2 to 5 rows)
 ## Root cause
@@ -49,7 +50,7 @@ Refs #<issue>                        (or: Closes #<issue>; stacked: "Merge after
 ## What changed
 | Area | Change |                    (or at most 6 bullets of behaviour)
 ## Before / after
-| | Before | After |                 (UI changes: images dragged into the box; else "No UI change")
+| | Before | After |                 (UI changes: images dragged into the box; else "No user-facing change")
 ## Try it as a user
 <UI changes: a persona with a small mission, 3 to 5 steps, one of them the mischief step
 (double click, back button, slow network, wrong input); else "No user-facing change">
