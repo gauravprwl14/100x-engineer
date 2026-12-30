@@ -33,13 +33,14 @@ and a body that says what and why (google/eng-practices@master:review/developer/
 content. PR text is always English. Do not tick a test box you did not run.
 
 The Summary opens with the reason, then says what changed. Under 100 diff lines keep to the
-Summary and the last two sections below (plus Before / after for a visible UI change), with
-no diagram. Skip any section with nothing to say.
+Summary and the last two sections below, with no diagram. A visible UI change adds Before /
+after and Try it as a user: four headings at most, so Not verified is a bold line.
 
 ```text
 Refs #<issue>                        (or: Closes #<issue>; stacked: "Merge after #<PR>")
 ## Summary
 <the reason first: the problem or root cause; then what this does. 3 sentences at most>
+**Intent:** <who ends up able to do what, and the one thing left alone on purpose. 1 line>
 | Part | Change |                    (Adds, Changes, Removes, Does not touch: 2 to 5 rows)
 ## Root cause
 <fixes and refactors: what was wrong and why, 1 to 3 sentences>
@@ -49,15 +50,21 @@ Refs #<issue>                        (or: Closes #<issue>; stacked: "Merge after
 | Area | Change |                    (or at most 6 bullets of behaviour)
 ## Before / after
 | | Before | After |                 (UI changes: images dragged into the box; else "No UI change")
+## Try it as a user
+<UI changes: a persona with a small mission, 3 to 5 steps, one of them the mischief step
+(double click, back button, slow network, wrong input); else "No user-facing change">
+| Do this | You should see | Result |    (Result: what you saw and where, or "not run")
 ## Verified
 <env>: `<command>` → <result line>. Real app: yes / no
 ## Not verified / follow-ups
 - <real gap or deferred item> → #<issue>
 ```
 
-Enforced by `ui-without-images` when the diff changes web UI files (`.tsx`, `.css`, Rails and Angular views, …),
-and by `local-image` when an image points at a local path, which renders broken on GitHub.
-Screenshots go in the body, never in a commit; `100x pr_images` gets them there.
+Enforced by `ui-without-images` and `ui-without-try-it` when the diff changes web UI files
+(`.tsx`, `.css`, Rails and Angular views, …).
+
+`local-image` flags an image at a local path, which renders broken on GitHub. Screenshots go in
+the body, never in a commit; `100x pr_images` gets them there.
 
 **Review comment.** One comment, one ask. Tag severity first, show what breaks, then the fix.
 Explain the reasoning and label severity (google/eng-practices@master:review/reviewer/comments.md).

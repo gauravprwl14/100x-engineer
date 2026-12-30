@@ -1,9 +1,9 @@
 ---
 name: pr-description
 description: >
-  PR description, pull request body, commit message or review reply: summary table, root cause,
-  a diagram when logic changes, before/after images for UI, real output under Verified, no
-  process noise. Not for reviewing a PR (→ pr-review).
+  PR description, pull request body, commit message or review reply: reason and intent first,
+  summary table, root cause, a diagram when logic changes, before/after images for UI, a
+  "Try it as a user" walkthrough, real output under Verified, no process noise. Not for reviewing a PR (→ pr-review).
 ---
 
 # PR description
@@ -31,7 +31,8 @@ pushing (→ `diff-review`); designing the repo's PR template or merge checks
 | 3 | Pick the shape by N: under 100 lines use the short form below; 100 or more use the full template in `docs/WRITING.md`. Either way the Summary opens with the reason |
 | 4 | Run `100x prose_check --kind pr --diff-lines N body.md` (commits: `--kind commit`; replies: `--kind reply`) |
 | 5 | Fix what it reports, or keep a finding only with a reason you can state |
-| 6 | Under Verified, paste the commands you ran and their output lines; never tick a test box you did not run |
+| 6 | Write the Summary with its **Intent:** line (rule 12). For a change a user can see, write the "Try it as a user" steps (rule 13) and run them yourself in the real app before opening the PR |
+| 7 | Under Verified, paste the commands you ran and their output lines; never tick a test box you did not run |
 
 ## Short form (under 100 diff lines)
 
@@ -41,13 +42,24 @@ Refs #88
 ## Summary
 The invite email went out twice on a double click, because the Send handler had no guard while
 the request was in flight. The button now disables itself until the request settles.
+**Intent:** a manager who clicks too fast sends one invite, not two. Retry on failure is untouched.
+
+## Try it as a user
+You are Maya, a manager who sends a lot of invites and clicks too fast.
+
+| Do this | You should see | Result |
+|---|---|---|
+| Type a colleague's email, click Send once | "Invite sent" toast, one email arrives | saw it, local app |
+| Now hammer Send five times in a row (the mischief step) | Button greys out after click one, still one email | saw it, local app |
+| Set the network to Slow 3G and send | Button stays grey until the toast shows | not run |
 
 ## Verified
 `pnpm vitest run InviteForm` → 6 tests passed.
-
-## Not verified
-- A request slower than 10 s: the button stays disabled, no test.
+**Not verified:** the Slow 3G step above, and a request slower than 10 s: the button stays disabled, no test.
 ```
+
+Four headings is the most a PR under 100 diff lines keeps (`heading-overload`), so Not verified
+is a bold line here; Before / after, when images are needed, is the fourth heading.
 
 ## Screenshots
 
@@ -72,8 +84,9 @@ GitHub's PR editor; `100x pr_images` never uploads, calls `gh` or touches the ne
    team's template broke the team's reading habit.
 
 2. The body is at most max(2500, 12 × diff lines) chars; image lines are not counted. Under
-   100 diff lines it is short: Summary, Verified and Not verified, plus Before / after for a
-   visible UI change, and nothing else. Cut process notes, history and restated diff first.
+   100 diff lines it is short: Summary (with its Intent line) and Verified, with Not verified as
+   a bold line. A visible UI change adds Before / after and Try it as a user, four headings at
+   most, and nothing else. Cut process notes, history and restated diff first.
    *Enforced by:* `100x prose_check --kind pr --diff-lines N` (`body-budget`, `history-section`)
    `SOURCE: original (private-repo PR communication survey: 120 human PRs, 251 inline review comments)`: best bodies ran a median 812 chars for
    315 diff lines, worst ones 4,420 chars for 107.
@@ -134,6 +147,25 @@ GitHub's PR editor; `100x pr_images` never uploads, calls `gh` or touches the ne
     *Enforced by:* `100x prose_check --kind pr` (`local-image`), `100x pr_images check`; the rest by review
     `SOURCE: original` (a user decision, 2026-11-26).
 
+12. The Summary carries one **Intent:** line after the what-changed sentence: who ends up able to
+    do what, and the one thing this PR leaves alone on purpose. The reason says what was wrong;
+    the intent says what should be true afterwards, so a reviewer can hold the diff against it.
+    One line, plain words, no "improve" or "better" without the thing that gets better.
+    *Enforced by:* review
+    `SOURCE: original` (a user decision, 2026-12-30).
+
+13. A change a user can see or feel gets a `## Try it as a user` section: a named persona with a
+    small mission, then 3 to 5 steps as a table of Do this | You should see | Result. One step is
+    the mischief step: the double click, the back button, the slow network, the empty or wrong
+    input. Keep it fun and concrete: verbs a person does, one line per cell, no test-case ids.
+    The author runs the steps in the real app before opening the PR; Result says what they saw
+    and where ("saw it, local app") or `not run`, and a `not run` step also goes under Not
+    verified. A step never carries a pass nobody ran (rule 4). An invisible change writes
+    "No user-facing change".
+    *Enforced by:* `100x prose_check --kind pr` (`ui-without-try-it`); the persona, mischief step
+    and run-it-yourself by review
+    `SOURCE: original` (a user decision, 2026-12-30).
+
 ## Verify
 
 ```bash
@@ -158,7 +190,12 @@ This skill rejects:
 - **"Verified everything works"** with nothing run → rule 4; paste the command and its output.
 - **`- [x] Tests pass` ticked by the agent** → rule 4; the box becomes a command and its output.
 - **"Fixed, thanks"** on a review thread → rule 6; name the sha.
-- **Overriding the team's template** with generic headings → rule 1.
+- **A Summary that says what was wrong but not what should now be true** → rule 12; add the
+  Intent line.
+- **"Test the form" as the whole testing note on a UI change** → rule 13; name a persona, give
+  steps with what they should see, and include one step that tries to break it.
+- **A Try it table with every Result "pass"** and no sign anyone ran it → rules 4 and 13; write
+  what you saw and where, or `not run`.
 
 Known limits: `prose_check` measures size and proof, not truth; a pasted output line can still
 come from another commit. `verification-gate` binds results to the code.

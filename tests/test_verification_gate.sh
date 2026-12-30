@@ -518,6 +518,7 @@ U="$OTHER/r5"; mkdir -p "$U/src"
   && git checkout -qb feat/ui && echo b >> src/App.tsx && git commit -qam u)
 out="$(run "$U" "gh pr create --base main --title t --body $(q "$CLEAN")")"
 has   "gh pr create: the diff's files reach prose_check (UI diff, no image -> flagged)" "$out" "ui-without-images.*src/App.tsx"
+has   "gh pr create: a UI diff with no Try it section is flagged" "$out" "ui-without-try-it.*src/App.tsx"
 out="$(run "$W" "gh pr create --base main --title t --body $(q "$CLEAN")")"
 lacks "gh pr create: a diff with no UI file is not flagged" "$out" "ui-without-images"
 printf '%s\n' "$SLOP" > "$TMP/body.md"

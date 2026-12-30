@@ -162,6 +162,29 @@ assert not rule(body, ["api/filter.py", "README.md"])
 assert not rule(body, None), "no file list must mean no check"
 PY
 
+echo "--- ui-without-try-it: a UI diff has a Try it as a user section, or says there is no user-facing change"
+python3 - "$ROOT/scripts" <<'PY' >"$OUT/pc.out" 2>&1 && ok "flags a UI diff with no Try it section; passes the heading, 'No user-facing change', tests-only and non-UI" || bad "ui-without-try-it: $(cat "$OUT/pc.out")"
+import sys
+sys.path.insert(0, sys.argv[1])
+from prose_check import check_text
+rule = lambda text, files: [f for f in check_text(text, "pr", changed_files=files) if f["rule"] == "ui-without-try-it"]
+body = "closes #1\n\n- Adds the filter.\n"
+assert rule(body, ["src/Filter.tsx", "api/filter.py"]), "UI diff without Try it not flagged"
+assert rule(body, ["app/views/users/index.html.erb"]), "Rails view not treated as UI"
+assert not rule(body + "\n## Try it as a user\nYou are Maya.\n", ["src/Filter.tsx"]), "heading not accepted"
+assert not rule(body + "\n### try it\n", ["src/Filter.tsx"]), "lower-case, deeper heading not accepted"
+assert not rule(body + "\nNo user-facing change.\n", ["src/Filter.tsx"])
+assert not rule(body + "\nNo UI change.\n", ["src/Filter.tsx"])
+assert rule(body + "\nI will try it later.\n", ["src/Filter.tsx"]), "prose mention must not count as the section"
+assert rule(body + "\n```\n## Try it as a user\n```\n", ["src/Filter.tsx"]), "heading inside a code fence counted"
+assert rule(body + "\n<!--\n## Try it as a user\n-->\n", ["src/Filter.tsx"]), "heading inside an HTML comment counted"
+images = lambda text, files: [f for f in check_text(text, "pr", changed_files=files) if f["rule"] == "ui-without-images"]
+assert not images(body + "\nNo user-facing change.\n", ["src/Filter.tsx"]), "rule 13's phrase must also satisfy the image check"
+assert not rule(body, ["src/Filter.test.tsx", "src/__tests__/a.tsx", "e2e/f.spec.ts"])
+assert not rule(body, ["api/filter.py", "README.md"])
+assert not rule(body, None), "no file list must mean no check"
+PY
+
 echo "--- local-image: a PR body image must be hosted, not a path on disk"
 python3 - "$ROOT/scripts" <<'PY' >"$OUT/pc.out" 2>&1 && ok "flags local and empty image targets; passes http(s), fenced, code-span and commented ones" || bad "local-image: $(cat "$OUT/pc.out")"
 import sys
