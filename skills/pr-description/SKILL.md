@@ -42,6 +42,7 @@ Refs #88
 ## Summary
 The invite email went out twice on a double click, because the Send handler had no guard while
 the request was in flight. The button now disables itself until the request settles.
+
 **Intent:** a manager who clicks too fast sends one invite, not two. Retry on failure is untouched.
 
 ## Try it as a user
@@ -143,7 +144,7 @@ GitHub's PR editor; `100x pr_images` never uploads, calls `gh` or touches the ne
     and width, desktop and phone. GitHub hosts them, attached in the PR editor (Screenshots);
     never commit them, push a screenshots branch, use another host, or leave an image pointing
     at a local path. Say so when they come from a fixture page and not the real app. A minor or
-    invisible change writes "No UI change".
+    invisible change writes "No user-facing change" (the linter also accepts "No UI change").
     *Enforced by:* `100x prose_check --kind pr` (`local-image`), `100x pr_images check`; the rest by review
     `SOURCE: original` (a user decision, 2026-11-26).
 

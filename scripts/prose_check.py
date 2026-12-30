@@ -409,7 +409,7 @@ def check_ui_images(doc):
     if not ui or IMAGE_RX.search(doc.text) or NO_UI_RX.search(doc.text):
         return []
     return [flag("ui-without-images", 1, f"{len(ui)} UI file(s) changed (e.g. {ui[0]}) but "
-                 "the body has no Before / after image; attach them, or write \"No UI change\"")]
+                 "the body has no Before / after image; attach them, or write \"No user-facing change\"")]
 
 
 def check_ui_try_it(doc):
